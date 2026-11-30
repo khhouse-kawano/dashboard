@@ -143,6 +143,23 @@ const narrow = (rows: DynamicRow[], needed: (row: DynamicRow) => boolean): Dynam
  * ⚠️ 絞るのは重い契約者の3つの一覧だけ。担当営業・店舗・課・予算・不動産企画係は全件のまま（数百件で軽い。画面が期で絞る）。
  * ⚠️ year は「Y 年5月期」の Y（例 2026 = 2025/06〜2026/05）。
  */
+/**
+ * v2.2.312 一部だけ返す（part）。画面は事業ごとに順に読み、読んだ事業から表に出す。
+ *   base … 担当営業・店舗・課・予算 ／ order … 注文の契約者（master_data）／ spec … 建売（master_data_kaeru）
+ *   used … 中古（master_data_resale）／ realty … 不動産企画係の商談案件（brokerage_listings）
+ * ⚠️ part が無いときは今までどおり全部を返す（予備・古い画面のため）。⚠️ 契約者の絞り方（narrow）は全部のときと同じ。
+ */
+const COMPANY_PARTS: Record<string, { key: string; sql: string; narrow: boolean }[]> = {
+  base: [
+    { key: 'staff', sql: STAFF_SQL, narrow: false }, { key: 'shop', sql: SHOP_SQL, narrow: false },
+    { key: 'section', sql: SECTION_SQL, narrow: false }, { key: 'achievement', sql: ACHIEVEMENT_SQL, narrow: false },
+  ],
+  order: [{ key: 'contract', sql: CONTRACT_SQL, narrow: true }],
+  spec: [{ key: 'contract_kaeru', sql: CONTRACT_KAERU_SQL, narrow: true }],
+  used: [{ key: 'contract_resale', sql: CONTRACT_RESALE_SQL, narrow: true }],
+  realty: [{ key: 'realty_deals', sql: REALTY_DEALS_SQL, narrow: false }],
+};
+
 export const runCompanyYear = async (body: Record<string, unknown>): Promise<CompanyResult> => {
   const year = Number(body.year);
   if (!Number.isInteger(year) || year < 2000 || year > 2100) {
@@ -150,6 +167,16 @@ export const runCompanyYear = async (body: Record<string, unknown>): Promise<Com
   }
   const now = new Date();
   const months = new Set([...fiscalMonths(year), ...fiscalMonths(year - 1), `${now.getFullYear()}-${pad2(now.getMonth() + 1)}`]);
+  const part = typeof body.part === 'string' ? body.part : '';
+  if (part !== '') {
+    const items = COMPANY_PARTS[part];
+    if (!items) return { httpStatus: 400, body: { status: 'error', message: 'part が正しくありません（base・order・spec・used・realty）。' } };
+    const needed = neededFor(months);
+    const rows = await Promise.all(items.map((it) => query<DynamicRow>(it.sql)));
+    const out: Record<string, unknown> = { year, part };
+    items.forEach((it, i) => { out[it.key] = it.narrow ? narrow(rows[i], needed) : rows[i]; });
+    return { httpStatus: 200, body: out };
+  }
   const result = await runCompany();
   const all = result.body as Record<string, DynamicRow[]>;
   const needed = neededFor(months);

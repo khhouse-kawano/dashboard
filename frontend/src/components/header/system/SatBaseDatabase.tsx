@@ -4,6 +4,7 @@ import AuthContext from '../../../context/AuthContext';
 import SatBaseImport from './SatBaseImport';
 import { useListUrlSync } from '../../database/listUrl';
 import { useDebounce } from '../../database/useDebounce';
+import { useNearBottom } from '../../../shared/hooks/useNearBottom';
 import {
     filterAndSortSatbase, satbaseKpiOf, satbaseOptionsOf, SATBASE_SORT_KEYS,
     type SatbaseKpi, type SatbaseOptions,
@@ -279,17 +280,14 @@ const SatBaseDatabase = () => {
         () => (serverMode ? serverOptions : satbaseOptionsOf(allRows)),
         [serverMode, serverOptions, allRows]);
 
-    /** 表の下の端に近づいたら次の30件（スクロールのたびと、読み終わったとき。⚠️ 1画面に収まって下の端が見えたままのときも続けて読む） */
-    const loadMoreIfNearBottom = () => {
-        const el = scrollRef.current;
-        if (!el || loading || !hasMore || el.scrollHeight - el.scrollTop - el.clientHeight >= LOAD_MORE_MARGIN) return;
-        if (serverMode) void fetchPage(loadedRows.length, PAGE_SIZE, false);
-        else setShownCount(c => c + PAGE_SIZE);
-    };
-    useEffect(() => {
-        loadMoreIfNearBottom();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [loading, rows.length, totalCount]);
+    /** 表の下の端に近づいたら次の30件（スクロールのたびと、読み終わったとき。⚠️ 1画面に収まって下の端が見えたままのときも続けて読む）。v2.2.312 共通のフックに */
+    const { onScroll: loadMoreIfNearBottom } = useNearBottom({
+        ref: scrollRef, margin: LOAD_MORE_MARGIN, enabled: !loading && hasMore, recheck: [loading, rows.length, totalCount],
+        onReach: () => {
+            if (serverMode) void fetchPage(loadedRows.length, PAGE_SIZE, false);
+            else setShownCount(c => c + PAGE_SIZE);
+        },
+    });
 
     const shownColumns = useMemo(() => COLUMNS.filter(c => visible.includes(c.key)), [visible]);
 

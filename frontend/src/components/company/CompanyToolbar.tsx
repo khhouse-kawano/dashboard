@@ -3,6 +3,7 @@ import { getYears } from '../../utils/getYears';
 import { REALTY_NAME } from './companyAggregate';
 import type { Section, Shop } from './companyTypes';
 import { descending } from '../../utils/descending';
+import DataLoading from '../../shared/ui/DataLoading';
 
 /**
  * 全社報告用フォーマットの上のバー（v2.2.264 で Company.tsx から分けた）。見た目は反響一覧（list）のバーに寄せている。
@@ -30,7 +31,7 @@ type Props = {
     onLastYear: () => void;
     onCancel: () => void;
     onMulti: () => void;
-    /** v2.2.300 年度の契約を読んでいる途中（⚠️ 期の右に「読み込み中…」を出す） */
+    /** 年度の契約を読んでいる途中（⚠️ 期の右に「データ取得中…」を出し、ランキング・4半期サマリーを押せなくする。v2.2.312 から全部の事業を読み終えるまで） */
     loading: boolean;
 };
 
@@ -44,7 +45,7 @@ const CompanyToolbar = ({ category, targetYear, divisionArray, sectionList, shop
                     {descending(getYears()).map(year => <option key={year} value={year}>{year}年5月期</option>)}
                 </select>
             </div>
-            {loading && <span className="co_note" role="status">読み込み中…</span>}
+            {loading && <DataLoading label="データ取得中…" />}
             <div className="m-1">
                 <select className="target" aria-label="事業部へ移る" onChange={(e) => onJump(e.target.value)}>
                     <option value="">事業部を選択</option>
@@ -65,8 +66,9 @@ const CompanyToolbar = ({ category, targetYear, divisionArray, sectionList, shop
                         <option key={index} value={shop.shop}>{shop.brand === 'KHF' && `${shop.division}_`}{shop.shop}</option>)}
                 </select>
             </div>
-            {hasSummary && <button type="button" className={btnClass} onClick={onRanking}>契約棟数ランキング</button>}
-            {hasSummary && <button type="button" className={btnClass} onClick={onQuarter}>4半期サマリー</button>}
+            {/* ⚠️ v2.2.312 ランキング・4半期サマリーは全部の事業の数字を使うので、読み終えるまで押せない */}
+            {hasSummary && <button type="button" className={btnClass} onClick={onRanking} disabled={loading} title={loading ? '全部の事業を読み終えると押せます' : undefined}>契約棟数ランキング</button>}
+            {hasSummary && <button type="button" className={btnClass} onClick={onQuarter} disabled={loading} title={loading ? '全部の事業を読み終えると押せます' : undefined}>4半期サマリー</button>}
             <label className="co_check"><input type="checkbox" checked={showLastYear} onChange={onLastYear} />昨年実績を表示</label>
             <label className="co_check"><input type="checkbox" checked={showCancel} onChange={onCancel} />キャンセル数を表示</label>
             {canMerge && <label className="co_check"><input type="checkbox" checked={showMulti} onChange={onMulti} />併売店をまとめる</label>}

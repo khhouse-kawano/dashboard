@@ -3,6 +3,7 @@ import Modal from 'react-bootstrap/Modal';
 import apiClient from '../../../utils/apiClient';
 import { filterReportShops, sortShops } from '../ambassador/useAmbassadorMaster';
 import type { MasterShop } from '../ambassador/useAmbassadorMaster';
+import { useNearBottom } from '../../../shared/hooks/useNearBottom';
 
 /**
  * 集客イベントの広告費入力。
@@ -336,12 +337,11 @@ const EventBudget = () => {
      * ⚠️ 要件どおり15件ずつ。⚠️ 末尾の40px手前で足す。0にすると
      *   スクロールしきったときにしか発火せず、体感で引っかかる。
      */
-    const onListScroll = () => {
-        const el = listRef.current;
-        if (el === null) return;
-        if (el.scrollTop + el.clientHeight < el.scrollHeight - 40) return;
-        setVisible(prev => (prev >= entries.length ? prev : prev + PAGE));
-    };
+    // ⚠️ v2.2.312 共通のフックに（動きは今までどおり：スクロールしたときだけ・末尾の40px手前）
+    const { onScroll: onListScroll } = useNearBottom({
+        ref: listRef, margin: 40, enabled: true,
+        onReach: () => setVisible(prev => (prev >= entries.length ? prev : prev + PAGE)),
+    });
 
     // -----------------------------------------------------------------------
     // 新規入力
