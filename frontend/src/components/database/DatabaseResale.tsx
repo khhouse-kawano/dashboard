@@ -23,6 +23,7 @@ import { DBK_CSS } from './databaseListStyle';
 import { readListUrl, useListUrlSync, useOnListChange } from './listUrl';
 import { isRecordSearch, RecordCell, RECORD_COL_WIDTH, RECORD_CSS, recordErrorOf, RecordSearchCard, readRecordMatch, recordMatchParam, recordWordsOf, type RecordMap, type RecordMatch } from './recordSearch';
 import { useCallStatusOptions, withCurrent } from './callStatusOptions';
+import { mediumLabel, mediumIncludes } from '../../shared/format/mediumLabel';
 
 /**
  * v2.2.292 中古だけの列の固定（左から 編集・複製・店舗・顧客名）。⚠️ DBK_CSS の dbk_fix の後ろに置いて上書きする。
@@ -93,7 +94,8 @@ const DatabaseResale = ({ onReload, key }: Props) => {
     const [selectedRegister, setSelectedRegister] = useState<string>(initUrl.get('register'))
     const [selectedReserve, setSelectedReserve] = useState<string>(initUrl.get('reserve'))
     const [selectedRank, setSelectedRank] = useState<string>(initUrl.get('rank'))
-    const [selectedMedium, setSelectedMedium] = useState<string>(initUrl.get('medium'))
+    // ⚠️ v2.2.314: 前に共有されたアドレス（medium=公式LINE）も ALLGRIT にそろえて開く（選択肢の値は ALLGRIT）
+    const [selectedMedium, setSelectedMedium] = useState<string>(mediumLabel(initUrl.get('medium')))
     const [selectedStatus, setSelectedStatus] = useState<string>(initUrl.get('status'))
     // ⚠️ v2.2.292 文字の検索は打ち終わってから（300ms）絞る（② に1文字ごとに問い合わせないため。注文・建売と同じ）
     const nameSearch = useDebounce(initUrl.get('name'), 300);
@@ -226,7 +228,7 @@ const DatabaseResale = ({ onReload, key }: Props) => {
                     ? ((item.reserved_interview ?? '') !== '' && (item.interview ?? '') === '')
                     : (selectedReserve ? strIncludes(item.interview, dateFormate(selectedReserve)) : true))
                 && (selectedRank ? arrIncludes(item.rank, selectedRank) : true)
-                && (selectedMedium === 'SUUMO(ポータル反響)' ? (item.medium === 'SUUMO' && !item.hp_campaign) : selectedMedium ? arrIncludes(item.medium, selectedMedium) : true)
+                && (selectedMedium === 'SUUMO(ポータル反響)' ? (item.medium === 'SUUMO' && !item.hp_campaign) : selectedMedium ? mediumIncludes(item.medium, selectedMedium) : true)
                 && (selectedStatus ? arrIncludes(item.status, selectedStatus) : true)
                 // ⚠️ v2.2.187: 氏名②（customer_2）も名前検索の対象（⚠️ この画面は空白を消さずに比べる既存の規則に合わせる）
                 && (searchedName ? (strIncludes(item.customer, formattedName) || strIncludes(item.customer_2, formattedName)) : true)
@@ -617,7 +619,7 @@ const DatabaseResale = ({ onReload, key }: Props) => {
                         <div className="m-1">
                             <select className="target" value={selectedMedium} onChange={(e) => setSelectedMedium(e.target.value)}>
                                 <option value="">販促媒体を選択</option>
-                                {mediumArray.map((item, index) => <option key={index} value={item}>{item}</option>)}
+                                {[...new Set(mediumArray.map(mediumLabel))].map(item => <option key={item} value={item}>{item}</option>)}
                             </select>
                         </div>
                         <div className="m-1">
@@ -790,7 +792,7 @@ const DatabaseResale = ({ onReload, key }: Props) => {
                                             <td>{formate(firstDate)}</td>
                                             <td>{formate(nextDate)}</td>
                                             <td>{(item.rank ?? '').replace('ランク', '')}</td>
-                                            <td>{item.medium}</td>
+                                            <td>{mediumLabel(item.medium)}</td>
                                             <td style={{ textAlign: 'left' }}>{item.full_address}</td>
                                             <td style={{ textAlign: 'left' }}>{item.mail}<br />{item.phone_number}</td>
                                             <td style={{ cursor: 'pointer' }} onClick={() => handleGarbage(item.id, item.customer)}>{trash === 1 ? <i className="fa-solid fa-ban"></i> : <i className="fa-solid fa-rotate-left"></i>}</td>

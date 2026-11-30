@@ -3,6 +3,7 @@ import Modal from 'react-bootstrap/Modal';
 import apiClient from '../../utils/apiClient';
 import { removeAllSpaces } from './databaseUtils';
 import LedgerPropertyStatus from './LedgerPropertyStatus';
+import { mediumLabel } from '../../shared/format/mediumLabel';
 
 const styles = {
     label: { color: '#303030', fontSize: '11px', marginBottom: '4px', letterSpacing: '.6px', fontWeight: '500', display: 'flex', alignItems: 'center' },
@@ -356,7 +357,7 @@ const PropertyRegister = ({ targetPropertyId, setTargetPropertyId, editData, set
                                             onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                                         >
                                             <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', width: '100%' }}>
-                                                <span style={{ fontWeight: 'bold', color: '#4a5568' }}>{c.name} : {c.shop}</span> <span style={{ color: '#a0aec0' }}>({c.medium}) _ {c.status}</span>
+                                                <span style={{ fontWeight: 'bold', color: '#4a5568' }}>{c.name} : {c.shop}</span> <span style={{ color: '#a0aec0' }}>({mediumLabel(c.medium)}) _ {c.status}</span>
                                             </div>
                                         </li>
                                     ))}

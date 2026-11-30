@@ -4,6 +4,7 @@ import {
     XAxis, YAxis, CartesianGrid, Tooltip, Legend, ReferenceLine,
 } from 'recharts';
 import { CLAUDE_ORANGE } from './ClaudeIcon';
+import { mediumLabel } from '../../../shared/format/mediumLabel';
 
 /**
  * 分析結果の描画。
@@ -303,7 +304,7 @@ const InquiryTrendCharts: React.FC<{ snapshot: InquiryTrendSnapshot }> = ({ snap
                         <Tooltip contentStyle={{ fontSize: '12px' }} />
                         <Legend wrapperStyle={{ fontSize: '11px' }} />
                         {mediumMonthly.map((m, i) => (
-                            <Line key={m.medium} type="monotone" dataKey={m.medium}
+                            <Line key={m.medium} type="monotone" dataKey={m.medium} name={mediumLabel(m.medium)}
                                 stroke={SERIES_COLORS[i % SERIES_COLORS.length]} strokeWidth={1.8} dot={false} />
                         ))}
                     </LineChart>

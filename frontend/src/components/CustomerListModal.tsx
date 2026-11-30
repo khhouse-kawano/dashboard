@@ -4,6 +4,7 @@ import Table from 'react-bootstrap/Table';
 import { ModalBody } from 'react-bootstrap';
 import InterviewLog from './InterviewLog';
 import { CustomerName, isDelete } from '../utils/deletedCustomer';
+import { mediumLabel } from '../shared/format/mediumLabel';
 
 /**
  * KPIの歩留まりに該当する顧客の一覧モーダル。
@@ -121,7 +122,7 @@ const CustomerListModal: React.FC<Props> = ({ show, label, list, onHide, onSelec
                                     <td>{item.interview || '-'}</td>
                                     <td>{item.status}</td>
                                     <td>{item.rank}</td>
-                                    <td>{item.medium}</td>
+                                    <td>{mediumLabel(item.medium)}</td>
                                     <td>{isDelete(item)
                                         ? <div className="text-secondary text-center">-</div>
                                         : <div className="bg-danger text-white rounded text-center px-3 py-1 mx-auto" style={{ width: 'fit-content', cursor: 'pointer' }}

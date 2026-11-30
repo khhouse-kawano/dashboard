@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import apiClient from '../../utils/apiClient';
+import { mediumLabel } from '../../shared/format/mediumLabel';
 
 /**
  * 重複の札とモーダル（v2.2.276 新規。反響一覧の注文・建売・中古で共通。ListOrder / ListKaeru / ListResale）。
@@ -110,7 +111,7 @@ const DuplicateBadge: React.FC<Props> = ({ brand, id, count, name }) => {
                                                     <td><span className={`dupb_brand is_${item.brand}`}>{BRAND_LABEL[item.brand]}</span></td>
                                                     <td>{item.shop || item.category || ''}{item.staff ? <div className="dupb_sub">{item.staff}</div> : null}</td>
                                                     <td className="dupb_date">{item.inquiry_date}</td>
-                                                    <td>{item.response_medium || item.medium || ''}</td>
+                                                    <td>{mediumLabel(item.response_medium || item.medium || '')}</td>
                                                     <td>{item.name}</td>
                                                     <td className="dupb_match">
                                                         {item.by_mail && <span className="dupb_tag">メール</span>}

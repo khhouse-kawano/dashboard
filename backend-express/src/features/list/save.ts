@@ -5,6 +5,7 @@ import { logger } from '../../utils/logger';
 import { MASTER_DATA_COLUMNS } from '../information/masterDataColumns';
 import type { ListResult } from './index';
 import { portalMarkSql } from './portal';
+import { allgritSyncValues } from './allgritSync';
 
 /**
  * 反響一覧の書き込み（list/ListOrder.tsx / ListKaeru.tsx / ListResale.tsx）。
@@ -481,6 +482,18 @@ export const runListInsert = async (body: unknown): Promise<ListResult> => {
   try {
     const pgId = await withTransaction(async (tx) => {
       const exists = await tx.query<DynamicRow>(`SELECT id FROM ${table} WHERE id = ?`, [id]);
+
+      // v2.2.314: ALLGRIT の反響なら、反響の remarks と allGrit_db の値を足す（allgritSync.ts）
+      const extra = await allgritSyncValues(tx, { category, inquiryId, table, id, exists: exists.length > 0, data });
+      for (const [column, value] of Object.entries(extra)) {
+        const index = columns.indexOf(column);
+        if (index === -1) {
+          columns.push(column);
+          values.push(value);
+        } else {
+          values[index] = value;
+        }
+      }
 
       if (exists.length > 0) {
         // ⚠️ 更新する列が無ければ UPDATE しない（PHP と同じ）

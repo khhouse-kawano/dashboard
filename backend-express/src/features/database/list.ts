@@ -55,6 +55,13 @@ const clean = (v: unknown): string => s(v).replace(/[\s　]+/g, '');
 const kataToHira = (v: string): string => v.replace(/[ァ-ヶ]/g, (m) => String.fromCharCode(m.charCodeAt(0) - 0x60));
 /** 画面の strIncludes / arrIncludes（⚠️ 行の値は文字列なので arrIncludes も部分一致） */
 const includes = (value: unknown, sub: string): boolean => (sub ? s(value).includes(sub) : true);
+/**
+ * 媒体の部分一致（v2.2.314）。⚠️ 「公式LINE」と「ALLGRIT」は同じ媒体なので、両方を ALLGRIT にそろえてから比べる。
+ *   顧客には両方の表記が入っていて、媒体マスタ（選択肢）は「公式LINE」。そろえないと ALLGRIT の顧客が出ない。
+ * ⚠️ 画面の予備の絞り込み（frontend/src/shared/format/mediumLabel.ts の mediumIncludes）と同じにすること。
+ */
+const mediumLabel = (v: string): string => v.split('公式LINE').join('ALLGRIT');
+const mediumIncludes = (value: unknown, sub: string): boolean => (sub ? mediumLabel(s(value)).includes(mediumLabel(sub)) : true);
 /** 'YYYY/MM' → 'YYYY-MM'（画面の dateFormate） */
 const dateFormate = (v: string): string => v.replace(/\//g, '-');
 /** 重複の判定に使う形（画面の normalize） */
@@ -149,7 +156,7 @@ export const runDatabaseList = async (category: DatabaseCategory | 'used', p: Da
       ? (s(c.reserved_interview) !== '' && s(c.interview) === '')
       : (reserve ? includes(c.interview, dateFormate(reserve)) : true))
     && includes(c.rank, rank)
-    && (medium === 'SUUMO(ポータル反響)' ? c.portal_site === 'SUUMO' : includes(c.medium, medium))
+    && (medium === 'SUUMO(ポータル反響)' ? c.portal_site === 'SUUMO' : mediumIncludes(c.medium, medium))
     && includes(c.status, status)
     && (nameKey ? (clean(c.customer).includes(nameKey) || clean(c.customer_2).includes(nameKey)) : true)
     && (kanaKey ? kataToHira(clean(c.customer_contacts_name_kana)).includes(kanaKey) : true)
@@ -274,7 +281,7 @@ const runOrderList = async (p: DatabaseListParams): Promise<DatabaseListResult> 
       ? (s(c.reserved_interview) !== '' && s(c.interview) === '')
       : (reserve ? includes(c.interview, dateFormate(reserve)) : true))
     && includes(c.rank, rank)
-    && (medium === 'SUUMO(ポータル反響)' ? c.portal_site === 'SUUMO' : includes(c.medium, medium))
+    && (medium === 'SUUMO(ポータル反響)' ? c.portal_site === 'SUUMO' : mediumIncludes(c.medium, medium))
     && includes(c.introduction_person_category, introductory)
     && includes(c.status, status)
     && (name ? (clean(c.customer).includes(nameKey) || clean(c.customer_2).includes(nameKey)) : true)
@@ -399,7 +406,7 @@ const runUsedList = async (p: DatabaseListParams): Promise<DatabaseListResult> =
       ? (s(c.reserved_interview) !== '' && s(c.interview) === '')
       : (reserve ? includes(c.interview, dateFormate(reserve)) : true))
     && includes(c.rank, rank)
-    && (medium === 'SUUMO(ポータル反響)' ? (c.medium === 'SUUMO' && !c.hp_campaign) : includes(c.medium, medium))
+    && (medium === 'SUUMO(ポータル反響)' ? (c.medium === 'SUUMO' && !c.hp_campaign) : mediumIncludes(c.medium, medium))
     && includes(c.status, status)
     && (name ? (includes(c.customer, namePart) || includes(c.customer_2, namePart)) : true)
     && (staffText ? includes(c.staff, staffText) : true)

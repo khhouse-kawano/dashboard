@@ -12,6 +12,7 @@ import { GoogleMapContext } from "../../context/GoogleMapContext";
 import { getYearMonthArray } from "../../utils/getYearMonthArray";
 import { useIsSp } from '../../utils/isSp';
 import { descending } from '../../utils/descending';
+import { mediumLabel } from '../../shared/format/mediumLabel';
 
 type CustomerItem = Record<string, string>;
 
@@ -315,7 +316,7 @@ const MapOrder: React.FC = () => {
                                 <Form.Select size="sm" value={targetMedium} onChange={(e) => setTargetMedium(e.target.value)} style={{ fontSize: '12px' }}>
                                     <option value="">販促媒体を選択</option>
                                     {medium.map((item, index) => (
-                                        <option key={`medium-${index}`} value={item.medium}>{item.medium}</option>
+                                        <option key={`medium-${index}`} value={item.medium}>{mediumLabel(item.medium)}</option>
                                     ))}
                                 </Form.Select>
                             </Col>
