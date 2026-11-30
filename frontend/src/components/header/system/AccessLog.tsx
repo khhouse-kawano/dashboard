@@ -1,5 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import apiClient from '../../../utils/apiClient';
+import { usePagedList } from '../../../shared/hooks/usePagedList';
+import { useListUrlSync } from '../../database/listUrl';
+import { compareBy } from './headerPageRules';
 import { GUIDE_SCREENS } from '../../guide/guideScreens';
 import { HEADER_SCREENS } from '../headerScreens';
 import { REALTY_MENU } from '../../realty/RealtyMenu';
@@ -36,15 +39,14 @@ interface LogRow {
 interface PathRow { path: string; views: number; staffCount: number; avgSeconds: number | null; lastAt: string }
 interface StaffRow { staffId: number; staffName: string; views: number; screens: number; lastAt: string }
 
-interface ListResponse {
-    status: string;
+/** 最初のページだけに届く KPI・画面ごと・担当者ごとの集計（v2.2.319。明細の行は rows で30件ずつ） */
+interface ListMeta {
     from: string;
     to: string;
     totals: { views: number; staffCount: number; screens: number };
     byPath: PathRow[];
     byStaff: StaffRow[];
     staffNames: string[];
-    rows: LogRow[];
     truncated: boolean;
     maxRows: number;
     keepMonths: number;
@@ -52,6 +54,20 @@ interface ListResponse {
 
 type Tab = 'path' | 'staff' | 'rows';
 type Filter = { from: string; to: string; staff: string; path: string; q: string };
+/** ② に送る条件（⚠️ キーは URL と同じ。sort・dir は明細の並べ替え） */
+type Conditions = Filter & { sort: string; dir: string };
+const DEFAULT_ROWS_SORT = { key: 'openedAt', dir: 'desc' };
+
+/** ② に届かないときの予備：今までの POST の access_log_list を読み、明細を ② と同じ式で並べる */
+const loadAllLogs = async (p: Record<string, string>) => {
+    const res = await apiClient.post('', {
+        request: 'access_log_list', from: p.from ?? '', to: p.to ?? '', staff: p.staff ?? '', path: p.path ?? '', q: p.q ?? '',
+    });
+    const { rows = [], status, ...meta } = res.data ?? {};
+    if (status !== 'ok') throw new Error('unexpected response');
+    const sorted = [...(rows as LogRow[])].sort(compareBy(p.sort ?? DEFAULT_ROWS_SORT.key, (p.dir ?? DEFAULT_ROWS_SORT.dir) === 'asc' ? 'asc' : 'desc'));
+    return { rows: sorted, meta };
+};
 
 const DIVISION: Record<string, string> = { order: '注文', spec: '建売', used: '中古', all: '全事業', realty: '不動産企画係' };
 
@@ -99,59 +115,72 @@ const sortRows = <T,>(list: T[], { key, order }: SortState): T[] => {
 };
 
 const AccessLog = () => {
-    const [filter, setFilter] = useState<Filter>({ from: '', to: '', staff: '', path: '', q: '' });
-    const [data, setData] = useState<ListResponse | null>(null);
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState('');
-    const [tab, setTab] = useState<Tab>('path');
-    const [sort, setSort] = useState<Record<Tab, SortState>>({
+    /** 開いたときの URL の条件（⚠️ state の初期値にだけ使う） */
+    const [initUrl] = useState(() => new URLSearchParams(window.location.search));
+    const urlValue = (key: string) => initUrl.get(key) ?? '';
+    const initial: Conditions = {
+        from: urlValue('from'), to: urlValue('to'), staff: urlValue('staff'), path: urlValue('path'), q: urlValue('q'),
+        sort: urlValue('sort') || DEFAULT_ROWS_SORT.key, dir: urlValue('dir') === 'asc' ? 'asc' : urlValue('dir') === 'desc' ? 'desc' : DEFAULT_ROWS_SORT.dir,
+    };
+    /** 入力欄（⚠️ 「表示」・選択で cond に移す） */
+    const [filter, setFilter] = useState<Filter>({ from: initial.from, to: initial.to, staff: initial.staff, path: initial.path, q: initial.q });
+    /** ② に送っている条件（⚠️ 変わったら明細を初めの30件から読み直す） */
+    const [cond, setCond] = useState<Conditions>(initial);
+    const [tab, setTab] = useState<Tab>(initial.path !== '' || initial.staff !== '' ? 'rows' : 'path');
+    /** 画面ごと・担当者ごとの並べ替え（⚠️ 集計は全部届くので画面で並べる。明細は cond の sort・dir で ② が並べる） */
+    const [sort, setSort] = useState<Record<'path' | 'staff', SortState>>({
         path: { key: 'views', order: 'desc' },
         staff: { key: 'views', order: 'desc' },
-        rows: { key: 'openedAt', order: 'desc' },
     });
 
     const screenNames = useMemo(buildScreenNames, []);
     const screenName = useCallback((path: string) => screenNames.get(path) ?? '', [screenNames]);
 
-    /** ⚠️ 期間・担当者・画面・キーワードは ② で絞る（明細は新しい順に上限まで返るため） */
-    const load = useCallback(async (next: Filter) => {
-        setLoading(true);
-        setError('');
-        try {
-            const res = await apiClient.post('', { request: 'access_log_list', ...next });
-            const body = res.data as ListResponse;
-            if (body?.status !== 'ok') throw new Error('unexpected response');
-            setData(body);
-            setFilter({ ...next, from: body.from, to: body.to });
-        } catch (e) {
-            console.error('アクセス記録の取得に失敗しました:', e);
-            setError('アクセス記録を読み込めませんでした。時間をおいて「表示」を押してください。');
-        } finally {
-            setLoading(false);
-        }
-    }, []);
+    /** ② に送る条件・URL（⚠️ 空の条件と既定の並びは出さない。⚠️ 期間が空なら ② が直近7日にする） */
+    const listParams = useMemo(() => {
+        const p: Record<string, string> = {};
+        (['from', 'to', 'staff', 'path', 'q'] as const).forEach((k) => { if (cond[k] !== '') p[k] = cond[k]; });
+        if (cond.sort !== DEFAULT_ROWS_SORT.key || cond.dir !== DEFAULT_ROWS_SORT.dir) { p.sort = cond.sort; p.dir = cond.dir; }
+        return p;
+    }, [cond]);
+    useListUrlSync(listParams, 1, 20, []);
 
-    // ⚠️ 開いたときは期間を ② に任せる（直近7日）
-    useEffect(() => { void load({ from: '', to: '', staff: '', path: '', q: '' }); }, [load]);
+    /**
+     * v2.2.319 ② の access_log_page（GET）で、明細を並べた30件ずつ読む。明細の表の下までスクロールすると続きを読む（usePagedList）。
+     * ⚠️ KPI・画面ごと・担当者ごとは最初のページだけ届く（meta）。⚠️ ② に届かないときは今までの POST の access_log_list に切り替える。
+     */
+    const tableWrapRef = useRef<HTMLDivElement>(null);
+    const { rows, total, meta, loading, error, onScroll } = usePagedList<LogRow>({
+        request: 'access_log_page', params: listParams, scrollRef: tableWrapRef, fallback: loadAllLogs, scrollEnabled: tab === 'rows',
+    });
+    const data = meta.totals ? (meta as unknown as ListMeta) : null;
 
-    const apply = (patch: Partial<Filter> = {}) => void load({ ...filter, ...patch });
+    // ⚠️ 期間を空で送ったときは ② が決めた期間（直近7日）を入力欄に出す
+    useEffect(() => {
+        if (data && filter.from === '' && filter.to === '') setFilter((f) => ({ ...f, from: data.from, to: data.to }));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [data]);
+
+    const apply = (patch: Partial<Filter> = {}) => {
+        const next = { ...filter, ...patch };
+        setFilter(next);
+        setCond((c) => ({ ...c, ...next }));
+    };
 
     const th = (t: Tab, label: string, key: string, width?: number, numeric = false) => {
-        const active = sort[t].key === key;
+        const current: SortState = t === 'rows' ? { key: cond.sort, order: cond.dir === 'asc' ? 'asc' : 'desc' } : sort[t];
+        const active = current.key === key;
+        const next: SortState = active ? { key, order: current.order === 'asc' ? 'desc' : 'asc' } : { key, order: numeric || key.endsWith('At') ? 'desc' : 'asc' };
         return (
             <th className={`al_th al_th_sort${numeric ? ' al_num' : ''}`} style={{ width }} title="クリックで並べ替え"
-                onClick={() => setSort((p) => ({
-                    ...p,
-                    [t]: active ? { key, order: p[t].order === 'asc' ? 'desc' : 'asc' } : { key, order: numeric || key.endsWith('At') ? 'desc' : 'asc' },
-                }))}>
-                {label}<span className={`al_sort_icon${active ? ' is_active' : ''}`}>{active ? (sort[t].order === 'asc' ? '▲' : '▼') : '⇅'}</span>
+                onClick={() => (t === 'rows' ? setCond((c) => ({ ...c, sort: next.key, dir: next.order })) : setSort((p) => ({ ...p, [t]: next })))}>
+                {label}<span className={`al_sort_icon${active ? ' is_active' : ''}`}>{active ? (current.order === 'asc' ? '▲' : '▼') : '⇅'}</span>
             </th>
         );
     };
 
     const byPath = useMemo(() => sortRows(data?.byPath ?? [], sort.path), [data, sort.path]);
     const byStaff = useMemo(() => sortRows(data?.byStaff ?? [], sort.staff), [data, sort.staff]);
-    const rows = useMemo(() => sortRows(data?.rows ?? [], sort.rows), [data, sort.rows]);
 
     const kpi = (label: string, value: string) => (
         <div className="al_kpi_card">
@@ -292,7 +321,7 @@ const AccessLog = () => {
                         </div>
 
                         <div className="al_tabs" role="tablist">
-                            {([['path', '画面ごと', byPath.length], ['staff', '担当者ごと', byStaff.length], ['rows', '明細', rows.length]] as [Tab, string, number][]).map(([k, label, n]) => (
+                            {([['path', '画面ごと', byPath.length], ['staff', '担当者ごと', byStaff.length], ['rows', '明細', total]] as [Tab, string, number][]).map(([k, label, n]) => (
                                 <button key={k} type="button" role="tab" aria-selected={tab === k} className={`al_tab${tab === k ? ' is_active' : ''}`}
                                     onClick={() => setTab(k)}>
                                     {label}<span className="al_tab_count">{n.toLocaleString()}</span>
@@ -300,7 +329,7 @@ const AccessLog = () => {
                             ))}
                         </div>
 
-                        <div className="al_table_wrap">
+                        <div className="al_table_wrap" ref={tableWrapRef} onScroll={onScroll}>
                             <table className="al_table">
                                 {tab === 'path' && (
                                     <>
@@ -377,6 +406,11 @@ const AccessLog = () => {
                                                     <td className="al_td" title={r.userAgent}>{device(r.userAgent)}</td>
                                                 </tr>
                                             ))}
+                                            {rows.length > 0 && (rows.length < total || loading) && (
+                                                <tr><td className="al_td al_empty" colSpan={6}>
+                                                    {loading ? '読み込み中…' : `${rows.length.toLocaleString()} / ${total.toLocaleString()} 行を表示中（下までスクロールすると続きを読みます）`}
+                                                </td></tr>
+                                            )}
                                         </tbody>
                                     </>
                                 )}

@@ -234,6 +234,33 @@ export const runAuthAccessTimes = async (): Promise<{ status: 'ok'; times: Recor
   return { status: 'ok', times };
 };
 
+/**
+ * 指定した人だけの総アクセス時間（v2.2.319。header_auth_page が1ページ分＝30人だけを返すため）。
+ * ⚠️ 計算とキャッシュは runAuthAccessTimes と同じ（accessTimeCache を共有。heartbeat が同じなら計算し直さない）。
+ */
+export const runAuthAccessTimesFor = async (ids: number[]): Promise<Record<number, number>> => {
+  const times: Record<number, number> = {};
+  if (ids.length === 0) return times;
+  const marks = await query<HeartbeatRow>(
+    `SELECT id, heartbeat FROM staff WHERE id IN (${ids.map(() => '?').join(',')})`,
+    ids
+  );
+  for (const row of marks) {
+    const heartbeat = String(row.heartbeat ?? '');
+    const cached = accessTimeCache.get(row.id);
+    if (cached !== undefined && cached.heartbeat === heartbeat) {
+      times[row.id] = cached.seconds;
+      continue;
+    }
+    // ⚠️ 1人ずつ取る（runAuthAccessTimes と同じ理由。log が大きい）
+    const [logRow] = await query<LogRow>('SELECT log FROM staff WHERE id = ? LIMIT 1', [row.id]);
+    const seconds = totalAccessSeconds(logRow?.log);
+    accessTimeCache.set(row.id, { heartbeat, seconds });
+    times[row.id] = seconds;
+  }
+  return times;
+};
+
 // ---------------------------------------------------------------------------
 // 新規作成
 // ---------------------------------------------------------------------------

@@ -1,15 +1,30 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useContext, useRef } from 'react';
 import Table from 'react-bootstrap/Table';
 import BsForm from 'react-bootstrap/Form';
-import { headers } from '../../../utils/headers';
 import AuthContext from '../../../context/AuthContext';
 import apiClient from '../../../utils/apiClient';
+import { usePagedList } from '../../../shared/hooks/usePagedList';
 
 type Shop = Record<string, string>;
 
+/** v2.2.319 絞り込みは無い（② の header_shop_page に送る条件も無い） */
+const NO_PARAMS: Record<string, string> = {};
+
+/** ② に届かないときの予備：今までの POST（① の header_shop_edit.php）で全件 */
+const loadAllShops = async () => {
+    const response = await apiClient.post('', { request: "header_shop_edit" });
+    return { rows: (response.data.shop || response.data.shops || []) as Shop[], meta: {} };
+};
+
 const EditShop = () => {
-    const [shopList, setShopList] = useState<Shop[]>([]);
-    const [originalShopList, setOriginalShopList] = useState<Shop[]>([]);
+    /**
+     * v2.2.319 ② の header_shop_page（GET）で30件ずつ読み、表の下までスクロールすると続きを読む（usePagedList）。
+     * ⚠️ ② に届かないときは今までの POST の header_shop_edit（全件）に切り替える。
+     */
+    const scrollRef = useRef<HTMLDivElement>(null);
+    const { rows: shopList, total, loading, error, hasMore, onScroll, reload, patchRows: setShopList } = usePagedList<Shop>({
+        request: 'header_shop_page', params: NO_PARAMS, scrollRef, fallback: loadAllShops,
+    });
     const [newShop, setNewShop] = useState(false);
 
     const [newShopData, setNewShopData] = useState<Shop>({
@@ -28,20 +43,6 @@ const EditShop = () => {
     const safeFormate = (value: string) => {
         return value ?? '';
     };
-
-    useEffect(() => {
-        const fetchData = async () => {
-            try {
-                const response = await apiClient.post('', { request: "header_shop_edit" });
-                const shops = response.data.shop || response.data.shops || [];
-                setOriginalShopList(shops);
-                setShopList(shops);
-            } catch (err) {
-                console.error(err);
-            }
-        };
-        fetchData();
-    }, []);
 
     // 2. 既存行の自動アップデート用（テキストはonBlur、トグルはonChangeで発火）
     const handleChange = (id: string, key: string, value: string) => {
@@ -76,12 +77,8 @@ const EditShop = () => {
             const response = await apiClient.post('', postData);
 
             if (response.data.status === 'success') {
-                // 採番されたIDをマージして一覧の先頭に追加
-                const newId = response.data.id ?? String(Date.now());
-                const createdRecord = { ...newShopData, id: newId };
-
-                setOriginalShopList(prev => [createdRecord, ...prev]);
-                setShopList(prev => [createdRecord, ...prev]);
+                // ⚠️ v2.2.319 一覧は30件ずつ読むので、先頭に足さずに読み込み済みの範囲を読み直す（足すと続きの読み込みが1件ずれる）
+                reload();
                 setNewShop(false);
 
                 // フォームのリセット
@@ -114,7 +111,7 @@ const EditShop = () => {
                 {/* 上部コントロールバー */}
                 <div className="d-flex align-items-center mb-3">
                     <div className="text-muted fw-bold" style={{ fontSize: '14px' }}>
-                        店舗一覧 ({shopList.length} 件)
+                        店舗一覧 ({total} 件)
                     </div>
                     <div className="ms-auto">
                         {newShop ? (
@@ -134,10 +131,12 @@ const EditShop = () => {
                     </div>
                 </div>
 
-                {/* テーブル領域 */}
-                <div className="table-responsive">
+                {error !== '' && <div className="alert alert-danger py-2" style={{ fontSize: '12px' }}>{error}</div>}
+
+                {/* テーブル領域（⚠️ v2.2.319 この枠の中のスクロールで続きを読む。見出しは枠の上に固定） */}
+                <div className="table-responsive" ref={scrollRef} onScroll={onScroll} style={{ maxHeight: '70vh', overflowY: 'auto' }}>
                     <Table hover className="align-middle mb-0" style={{ minWidth: '1300px' }}>
-                        <thead>
+                        <thead style={{ position: 'sticky', top: 0, zIndex: 10 }}>
                             <tr className="text-secondary border-bottom" style={{ fontSize: '12px', backgroundColor: '#f8f9fa' }}>
                                 <th className="py-3" style={{ width: '110px' }}>ブランド</th>
                                 <th className="py-3" style={{ width: '160px' }}>店舗名</th>
@@ -257,6 +256,11 @@ const EditShop = () => {
                                     </td>
                                 </tr>
                             ))}
+                            {(loading || hasMore) && (
+                                <tr><td colSpan={8} className="text-center text-muted py-3" style={{ fontSize: '12px' }}>
+                                    {loading ? '読み込み中…' : `${shopList.length} / ${total} 件（下へスクロールすると続きを読みます）`}
+                                </td></tr>
+                            )}
                         </tbody>
                     </Table>
                 </div>
