@@ -47,7 +47,7 @@ import type { Achievement, Customer, RealtyDeal, Section, Shop, Staff } from './
  *   ・② に届かないときは、今までの company（POST・① の予備あり）で全年度を1回だけ読み、以後は読み直さない（画面が期で絞る）
  *
  * ⚠️ v2.2.312 事業ごとに順に読む（company_year に part を付ける。partOrderOf）
- *   ・担当・店舗・予算（base）→ ログイン中の事業の表の並びの順に、注文・建売・中古・不動産企画係を1つずつ。1つ表に出し終えてから次を読む
+ *   ・5つ（担当・店舗・予算／注文／建売／中古／不動産企画係）の GET は同時に送る。表に出すのは、担当・店舗・予算 → ログイン中の事業の表の並びの順に1つずつ（前を出し終えてから次）
  *   ・まだ読んでいない事業部は、表がその場所に「データ取得中」を出す（共通の部品 shared/ui/DataLoading.tsx）。グループの行は全部を読むまで待つ
  *   ・ランキング・4半期サマリーは、全部を読み終えるまで押せない（全部の事業の数字を使うため）
  *
@@ -81,7 +81,7 @@ const isCompanyBody = (body: unknown): body is CompanyBody => {
  * v2.2.312 事業ごとに順に読む（② の company_year に part を付ける）。
  *   base … 担当営業・店舗・課・予算 ／ order … 注文（master_data）／ spec … 建売（master_data_kaeru）
  *   used … 中古（master_data_resale）／ realty … 不動産企画係（brokerage_listings）
- * ⚠️ 1つ読んで表に出し終えてから（描き終えるのを待って）次を読む。まだ読んでいない事業部は表が「データ取得中」を出す。
+ * ⚠️ GET は同時に送り、表には1つずつ順に出す（前を描き終えるのを待ってから次）。まだ出していない事業部は表が「データ取得中」を出す。
  */
 type ContractPart = 'order' | 'spec' | 'used';
 type Part = 'base' | ContractPart | 'realty';
@@ -168,11 +168,16 @@ const Company = () => {
             try {
                 if (serverMode) {
                     try {
-                        // ⚠️ v2.2.312 事業の順に1つずつ読み、表に出し終えてから次へ（期を変えたら初めから）
+                        // ⚠️ v2.2.312 5つの GET は同時に送る（1つずつ待つと ① を通る待ち時間が5回分たまり、前の1回で読む形より遅くなった）。
+                        //   ⚠️ 表に出すのは事業の順のまま：前の部分を出し終えるまで、届いていても次は出さない（期を変えたら初めから）
                         setLoadedParts([]);
                         setContracts(EMPTY_CONTRACTS);
-                        for (const part of partOrderOf(category)) {
-                            const response = await apiClient.get('', { params: { request: 'company_year', year: targetYear, part } });
+                        const order = partOrderOf(category);
+                        const requests = order.map(part => apiClient.get('', { params: { request: 'company_year', year: targetYear, part } }));
+                        // ⚠️ 途中で失敗したとき、残りの失敗が「捕まえていない失敗」にならないように
+                        requests.forEach(r => r.catch(() => undefined));
+                        for (const [i, part] of order.entries()) {
+                            const response = await requests[i];
                             if (seq !== loadSeqRef.current) return;
                             if (!isPartBody(part, response?.data)) throw new Error(`invalid company_year response (${part})`);
                             applyPart(part, response.data);
