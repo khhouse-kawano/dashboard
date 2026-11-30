@@ -577,10 +577,16 @@ export const buildRows = (input: BuildInput): RowModel[] => {
         });
     };
 
-    if (realtyPlace === 'first') realtyRows();
+    /** v2.2.312 rows の from 番目から後ろで、事業部の入っていない行に division を付ける（⚠️ 先に付いた不動産企画係の行は変えない） */
+    const tagDivision = (from: number, division: string) => {
+        for (let i = from; i < rows.length; i++) rows[i].division ??= division;
+    };
+    const realtyStart = rows.length;
+    if (realtyPlace === 'first') { realtyRows(); tagDivision(realtyStart, REALTY_NAME); }
 
     // ── 事業部 → 課 → 店舗
     divisionArray.forEach(division => {
+        const divisionStart = rows.length;
         const isUsed = division === USED_DIVISION;
         const level = agg.divisions[division];
         // ⚠️ v2.2.264: 中古リノベの事業部の予算には、不動産企画係の予算を入れない（不動産企画係は別の事業部として出すため）。
@@ -653,10 +659,11 @@ export const buildRows = (input: BuildInput): RowModel[] => {
             else usedShopRows(`${section.name}-`);
         });
 
-        if (isUsed && realtyPlace === 'afterUsed') realtyRows();
+        tagDivision(divisionStart, division);
+        if (isUsed && realtyPlace === 'afterUsed') { const s = rows.length; realtyRows(); tagDivision(s, REALTY_NAME); }
     });
 
-    if (realtyPlace === 'last') realtyRows();
+    if (realtyPlace === 'last') { const s = rows.length; realtyRows(); tagDivision(s, REALTY_NAME); }
 
     return rows;
 };

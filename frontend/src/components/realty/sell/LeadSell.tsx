@@ -18,6 +18,7 @@ import LeadCall, { CallLog } from '../common/LeadCall';
 import DocumentViewer from '../documents/DocumentViewer';
 import { openNavi } from '../navi/naviHost';
 import { sameName } from '../callq/callqLogic';
+import { useNearBottom } from '../../../shared/hooks/useNearBottom';
 
 export type SellLead = {
   internal_id: string;
@@ -261,15 +262,8 @@ const LeadSell = () => {
     fetchData();
   }, []);
 
-  useEffect(() => {
-    const handleScroll = () => {
-      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 100) {
-        setDisplayLimit(prev => prev + 15);
-      }
-    };
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+  // ⚠️ v2.2.312 共通のフックに（画面全体のスクロール・下の端から100px）
+  useNearBottom({ margin: 100, enabled: true, onReach: () => setDisplayLimit(prev => prev + 15) });
 
   /** ⚠️ v2.2.225: 期間の選択肢（以前のアプリと同じ: 月別（今期）／通期／全期間） */
   const periodOptions = useMemo(() => periodGroups(settings.fiscalStart, leads as unknown as Row[]), [settings.fiscalStart, leads]);

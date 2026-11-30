@@ -2,6 +2,7 @@ import React, { memo, useEffect, useRef } from 'react';
 import { RANKS } from './companyAggregate';
 import { dateFormate } from './companyUtils';
 import type { Customer, Head, InputCell, NumCell, RowModel } from './companyTypes';
+import DataLoading from '../../shared/ui/DataLoading';
 
 /**
  * 全社報告用フォーマットの表（v2.2.264 で Company.tsx から分けた）。
@@ -120,9 +121,41 @@ type Props = {
     showCancel: boolean;
     onOpen: (list: Customer[]) => void;
     onCommit: CommitBudget;
+    /**
+     * v2.2.312 まだ読んでいない事業部（Company.tsx が事業ごとに順に読む）。⚠️ GROUP_PENDING が入っていればグループの行も待つ。
+     * ⚠️ その事業部の行は描かず、事業部の場所に「データ取得中」を1行だけ出す（0件に見えないように）
+     */
+    pending: ReadonlySet<string>;
 };
 
-const CompanyTable = ({ rows, monthArray, targetYear, showLastYear, showCancel, onOpen, onCommit }: Props) => (
+/** グループの行（全部の事業を足した行）を待つ印 */
+export const GROUP_PENDING = 'グループ';
+
+/** 待っている事業部の行を「データ取得中」1行にまとめる（⚠️ 区切りの余白・事業部の名前の見出しは残す） */
+const renderRows = (rows: RowModel[], pending: ReadonlySet<string>, cellProps: Omit<RowProps, 'row'>) => {
+    const out: React.ReactNode[] = [];
+    const shown = new Set<string>();
+    for (const row of rows) {
+        const key = row.division ?? GROUP_PENDING;
+        if (!pending.has(key)) {
+            out.push(<Row key={row.key} row={row} {...cellProps} />);
+            continue;
+        }
+        if (shown.has(key)) continue;
+        shown.add(key);
+        out.push(
+            <React.Fragment key={`pending-${key}`}>
+                {row.gapBefore && (
+                    <tr className={`co_gap co_gap${row.gapBefore}`} aria-hidden="true"><td colSpan={COLUMN_COUNT} data-label={row.gapLabel ?? ''}></td></tr>
+                )}
+                <DataLoading variant="row" colSpan={COLUMN_COUNT} label={`${key === GROUP_PENDING ? 'グループ全体' : key}：データ取得中…`} />
+            </React.Fragment>,
+        );
+    }
+    return out;
+};
+
+const CompanyTable = ({ rows, monthArray, targetYear, showLastYear, showCancel, onOpen, onCommit, pending }: Props) => (
     <div className="co_scroll">
         <div className="co_pad">
         <div className="co_card">
@@ -136,7 +169,7 @@ const CompanyTable = ({ rows, monthArray, targetYear, showLastYear, showCancel, 
                         <td className="co_sep"></td>
                         {RANKS.map(r => <td className="co_m" key={r}>{r}</td>)}
                     </tr>
-                    {rows.map(row => <Row key={row.key} row={row} showLastYear={showLastYear} showCancel={showCancel} onOpen={onOpen} onCommit={onCommit} />)}
+                    {renderRows(rows, pending, { showLastYear, showCancel, onOpen, onCommit })}
                 </tbody>
             </table>
         </div>

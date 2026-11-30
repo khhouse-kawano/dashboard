@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import Card from 'react-bootstrap/Card';
 import apiClient from '../../utils/apiClient';
 import { useIsSp } from '../../utils/isSp';
+import { useNearBottom } from '../../shared/hooks/useNearBottom';
 
 // ==========================================
 // 💡 型定義
@@ -83,15 +84,8 @@ const InsideSales = () => {
     // ==========================================
     // 💡 スクロール監視 (無限スクロール)
     // ==========================================
-    useEffect(() => {
-        const handleScroll = () => {
-            if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 100) {
-                setDisplayLimit(prev => prev + 10);
-            }
-        };
-        window.addEventListener('scroll', handleScroll);
-        return () => window.removeEventListener('scroll', handleScroll);
-    }, []);
+    // ⚠️ v2.2.312 共通のフックに（画面全体のスクロール・下の端から100px）
+    useNearBottom({ margin: 100, enabled: true, onReach: () => setDisplayLimit(prev => prev + 10) });
 
     // 表示条件変更時に表示上限をリセット
     useEffect(() => {

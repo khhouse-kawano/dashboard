@@ -5,6 +5,7 @@ import { errorText, fmtNum, landGet, landPost, mapUrlOf, monthLabel, useLandMast
 import { DueBadge, LoadState, MapLink, SelSelect, SortTh } from './LandParts';
 import LandDealModal from './LandDealModal';
 import { downloadCsv, fetchAllRows, stamp } from './landCsv';
+import { useNearBottom } from '../../shared/hooks/useNearBottom';
 import { LAND_CSS, REPLY_CLASS, STATUS_CLASS } from './landStyle';
 import { fyMonths, m2ToTsubo } from './landLogic';
 
@@ -81,15 +82,10 @@ const LandDeals = () => {
 
     const total = meta?.total ?? 0;
     const hasMore = rows.length < total;
-    const loadMoreIfNearBottom = () => {
-        const el = scrollRef.current;
-        if (!el || loading || !hasMore || el.scrollHeight - el.scrollTop - el.clientHeight >= LOAD_MORE_MARGIN) return;
-        void fetchPage(rows.length, PAGE_SIZE, false);
-    };
-    useEffect(() => {
-        loadMoreIfNearBottom();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [loading, rows.length, total]);
+    const { onScroll: loadMoreIfNearBottom } = useNearBottom({
+        ref: scrollRef, margin: LOAD_MORE_MARGIN, enabled: !loading && hasMore, recheck: [loading, rows.length, total],
+        onReach: () => { void fetchPage(rows.length, PAGE_SIZE, false); },
+    });
 
     /** 今の条件で全件を CSV に（移行元の「案件」「決済完了案件」の書き出しと同じ列） */
     const [exporting, setExporting] = useState(false);

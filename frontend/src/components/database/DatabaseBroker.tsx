@@ -16,6 +16,7 @@ import type { Row, StaffSetting } from '../realty/summary/kpi';
 import { useListUrlSync } from './listUrl';
 import { useDebounce } from './useDebounce';
 import { filterAndSortLedgers, LEDGER_SORT_KEYS, type LedgerSortKey } from './brokerLedgerFilter';
+import { useNearBottom } from '../../shared/hooks/useNearBottom';
 
 export interface BrokerData {
     internal_id: number;
@@ -420,15 +421,10 @@ const DatabaseBroker = () => {
         if (serverMode) fetchPage(loadedRows.length, PAGE_SIZE, false);
         else setShownCount(c => c + PAGE_SIZE);
     };
-    /** 表の下の端が見えていたら次の分を読む（スクロールのたびと、読み終わったとき。⚠️ 1画面に収まって下の端が見えたままのときも続けて読む） */
-    const loadMoreIfNearBottom = () => {
-        const el = scrollRef.current;
-        if (el && el.scrollHeight - el.scrollTop - el.clientHeight < LOAD_MORE_MARGIN) loadMore();
-    };
-    useEffect(() => {
-        loadMoreIfNearBottom();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [loading, visibleRows.length, totalCount]);
+    /** 表の下の端が見えていたら次の分を読む（スクロールのたびと、読み終わったとき。⚠️ 1画面に収まって下の端が見えたままのときも続けて読む）。v2.2.312 共通のフックに */
+    const { onScroll: loadMoreIfNearBottom } = useNearBottom({
+        ref: scrollRef, margin: LOAD_MORE_MARGIN, enabled: !loading && hasMore, onReach: loadMore, recheck: [loading, visibleRows.length, totalCount],
+    });
 
     // === UIヘルパー ===
     const requestSort = (key: SortKey) => {

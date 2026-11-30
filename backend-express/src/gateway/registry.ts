@@ -2368,7 +2368,7 @@ register({
  */
 register({
   request: 'company_year',
-  summary: '会社実績の初期データ（年度で絞った契約者。ほかは company と同じ）',
+  summary: '会社実績の初期データ（年度で絞った契約者。ほかは company と同じ）。v2.2.312 part（base・order・spec・used・realty）でその部分だけ',
   phpSource: '(Express のみ。PHPハンドラは無い)',
   auth: 'staff',
   handler: async (ctx) => {

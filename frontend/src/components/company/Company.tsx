@@ -12,7 +12,8 @@ import CustomerDetail from './CustomerDetail';
 import Ranking from './Ranking';
 import QuarterSummary from './QuarterSummary';
 import CompanyToolbar from './CompanyToolbar';
-import CompanyTable from './CompanyTable';
+import CompanyTable, { GROUP_PENDING } from './CompanyTable';
+import DataLoading from '../../shared/ui/DataLoading';
 import type { CommitBudget } from './CompanyTable';
 import { COMPANY_STYLE } from './companyStyle';
 import { formattedThisMonth } from './companyUtils';
@@ -45,6 +46,11 @@ import type { Achievement, Customer, RealtyDeal, Section, Shop, Staff } from './
  *   ・期は画面の URL にも出す（?year=2025。今年度は出さない）。URL の year で開くと、その期で開く
  *   ・② に届かないときは、今までの company（POST・① の予備あり）で全年度を1回だけ読み、以後は読み直さない（画面が期で絞る）
  *
+ * ⚠️ v2.2.312 事業ごとに順に読む（company_year に part を付ける。partOrderOf）
+ *   ・担当・店舗・予算（base）→ ログイン中の事業の表の並びの順に、注文・建売・中古・不動産企画係を1つずつ。1つ表に出し終えてから次を読む
+ *   ・まだ読んでいない事業部は、表がその場所に「データ取得中」を出す（共通の部品 shared/ui/DataLoading.tsx）。グループの行は全部を読むまで待つ
+ *   ・ランキング・4半期サマリーは、全部を読み終えるまで押せない（全部の事業の数字を使うため）
+ *
  * ⚠️ 不動産企画係（v2.2.264）
  *   ・1つの事業部として売上を出す（② の company が返す realty_deals。数え方は月次売上管理と同じ）
  *   ・事業が不動産企画係のときも開ける（不動産企画係の事業部を先頭に出す。中古リノベのときは中古リノベのすぐ次、注文・建売は最後）
@@ -71,14 +77,45 @@ const isCompanyBody = (body: unknown): body is CompanyBody => {
     return !!b && [b.staff, b.shop, b.section, b.contract, b.contract_kaeru, b.contract_resale, b.achievement].every(Array.isArray);
 };
 
+/**
+ * v2.2.312 事業ごとに順に読む（② の company_year に part を付ける）。
+ *   base … 担当営業・店舗・課・予算 ／ order … 注文（master_data）／ spec … 建売（master_data_kaeru）
+ *   used … 中古（master_data_resale）／ realty … 不動産企画係（brokerage_listings）
+ * ⚠️ 1つ読んで表に出し終えてから（描き終えるのを待って）次を読む。まだ読んでいない事業部は表が「データ取得中」を出す。
+ */
+type ContractPart = 'order' | 'spec' | 'used';
+type Part = 'base' | ContractPart | 'realty';
+const ALL_PARTS: Part[] = ['base', 'order', 'spec', 'used', 'realty'];
+const PART_KEYS: Record<Part, string[]> = {
+    base: ['staff', 'shop', 'section', 'achievement'], order: ['contract'], spec: ['contract_kaeru'], used: ['contract_resale'], realty: ['realty_deals'],
+};
+const PART_OF_DIVISION: Record<string, ContractPart> = { 注文事業: 'order', 建売分譲事業: 'spec', 中古リノベ: 'used' };
+const DIVISION_OF_PART: Record<Exclude<Part, 'base'>, string> = { order: '注文事業', spec: '建売分譲事業', used: '中古リノベ', realty: REALTY_NAME };
+/** 読む順番：表の事業部の並び（DIVISION_ORDER）と同じ。不動産企画係は表と同じ場所（不動産企画係なら先頭、中古なら中古のすぐ次、注文・建売は最後） */
+const partOrderOf = (category: string): Part[] => {
+    const parts: Part[] = (DIVISION_ORDER[category] ?? DIVISION_ORDER.order).map(d => PART_OF_DIVISION[d]);
+    if (category === 'realty') return ['base', 'realty', ...parts];
+    if (category === 'used') return ['base', ...parts.flatMap(p => (p === 'used' ? [p, 'realty' as Part] : [p]))];
+    return ['base', ...parts, 'realty'];
+};
+const isPartBody = (part: Part, body: unknown): boolean =>
+    !!body && typeof body === 'object' && PART_KEYS[part].every(k => Array.isArray((body as Record<string, unknown>)[k]));
+/** 描き終えるのを待つ（⚠️ setState の結果が画面に出てから次を読む） */
+const nextPaint = () => new Promise<void>(resolve => requestAnimationFrame(() => window.setTimeout(resolve, 0)));
+const EMPTY_CONTRACTS: Record<ContractPart, Customer[]> = { order: [], spec: [], used: [] };
+
 const Company = () => {
     const { token, authority, category } = useContext(AuthContext);
 
     const [originalStaffList, setOriginalStaffList] = useState<Staff[]>([]);
     const [shopList, setShopList] = useState<Shop[]>([]);
     const [sectionList, setSectionList] = useState<Section[]>([]);
-    const [customerList, setCustomerList] = useState<Customer[]>([]);
+    /** 事業ごとの契約者（⚠️ customerList は 注文 → 建売 → 中古 の順につなぐ。読んだ順にしない（ランキングの同着の並びが変わるため）） */
+    const [contracts, setContracts] = useState<Record<ContractPart, Customer[]>>(EMPTY_CONTRACTS);
+    const customerList = useMemo(() => [...contracts.order, ...contracts.spec, ...contracts.used], [contracts]);
     const [realtyDeals, setRealtyDeals] = useState<RealtyDeal[]>([]);
+    /** v2.2.312 読み終えた部分（base・order・spec・used・realty） */
+    const [loadedParts, setLoadedParts] = useState<Part[]>([]);
     const [show, setShow] = useState(false);
     const [contract, setContract] = useState<Customer[]>([]);
     const [achievement, setAchievement] = useState<Achievement[]>([]);
@@ -104,15 +141,23 @@ const Company = () => {
     /** 読み込みの番号（⚠️ 期を続けて変えたとき、古い応答を表に入れない） */
     const loadSeqRef = useRef(0);
 
-    const apply = useCallback((body: CompanyBody) => {
-        setOriginalStaffList(body.staff);
-        setShopList(body.shop);
-        setSectionList(body.section);
-        setCustomerList([...body.contract, ...body.contract_kaeru, ...body.contract_resale]);
-        setAchievement(body.achievement);
+    /** 1つの部分を state に入れる（⚠️ 全部を一度に読んだ予備のときは、5つを続けて入れる） */
+    const applyPart = useCallback((part: Part, body: Partial<CompanyBody>) => {
+        if (part === 'base') {
+            setOriginalStaffList(body.staff ?? []);
+            setShopList(body.shop ?? []);
+            setSectionList(body.section ?? []);
+            setAchievement(body.achievement ?? []);
+        } else if (part === 'order') setContracts(c => ({ ...c, order: body.contract ?? [] }));
+        else if (part === 'spec') setContracts(c => ({ ...c, spec: body.contract_kaeru ?? [] }));
+        else if (part === 'used') setContracts(c => ({ ...c, used: body.contract_resale ?? [] }));
         // ⚠️ ② だけが返す（① が代わりに返したときは無い → 不動産企画係の売上は空）
-        setRealtyDeals(body.realty_deals ?? []);
+        else setRealtyDeals(body.realty_deals ?? []);
     }, []);
+    const apply = useCallback((body: CompanyBody) => {
+        ALL_PARTS.forEach(p => applyPart(p, body));
+        setLoadedParts(ALL_PARTS);
+    }, [applyPart]);
 
     useEffect(() => {
         // ⚠️ 予備で全年度を読み終えていれば、期を変えても読み直さない（画面が期で絞る）
@@ -123,10 +168,18 @@ const Company = () => {
             try {
                 if (serverMode) {
                     try {
-                        const response = await apiClient.get('', { params: { request: 'company_year', year: targetYear } });
-                        if (seq !== loadSeqRef.current) return;
-                        if (!isCompanyBody(response?.data)) throw new Error('invalid company_year response');
-                        apply(response.data);
+                        // ⚠️ v2.2.312 事業の順に1つずつ読み、表に出し終えてから次へ（期を変えたら初めから）
+                        setLoadedParts([]);
+                        setContracts(EMPTY_CONTRACTS);
+                        for (const part of partOrderOf(category)) {
+                            const response = await apiClient.get('', { params: { request: 'company_year', year: targetYear, part } });
+                            if (seq !== loadSeqRef.current) return;
+                            if (!isPartBody(part, response?.data)) throw new Error(`invalid company_year response (${part})`);
+                            applyPart(part, response.data);
+                            setLoadedParts(prev => [...prev, part]);
+                            await nextPaint();
+                            if (seq !== loadSeqRef.current) return;
+                        }
                         return;
                     } catch (error) {
                         if (seq !== loadSeqRef.current) return;
@@ -151,7 +204,15 @@ const Company = () => {
         // ⚠️ setTimeout(0) で1回にまとめる（StrictMode で effect が2回走ったときに2回読まない）
         const timer = window.setTimeout(() => { void fetchData(); }, 0);
         return () => window.clearTimeout(timer);
-    }, [targetYear, serverMode, apply]);
+    }, [targetYear, serverMode, apply, applyPart, category]);
+
+    /** v2.2.312 まだ読んでいない事業部（表が「データ取得中」に置き換える）。⚠️ 注文・建売・中古のどれかが無ければグループの行も待つ */
+    const pending = useMemo(() => {
+        const set = new Set<string>();
+        (Object.keys(DIVISION_OF_PART) as Exclude<Part, 'base'>[]).forEach(p => { if (!loadedParts.includes(p)) set.add(DIVISION_OF_PART[p]); });
+        if ((['order', 'spec', 'used'] as Part[]).some(p => !loadedParts.includes(p))) set.add(GROUP_PENDING);
+        return set;
+    }, [loadedParts]);
 
     // ⚠️ v2.2.300 期を URL にも出す（⚠️ 今年度なら出さない。ほかのパラメータ（顧客を開く ?id= など）は残す）
     const [searchParams, setSearchParams] = useSearchParams();
@@ -264,7 +325,8 @@ const Company = () => {
                     onMulti={toggleMulti}
                     loading={loading}
                 />
-                <CompanyTable
+                {loadedParts.includes('base') ? <CompanyTable
+                    pending={pending}
                     rows={rows}
                     monthArray={monthArray}
                     targetYear={targetYear}
@@ -272,7 +334,7 @@ const Company = () => {
                     showCancel={showCancel}
                     onOpen={showCustomer}
                     onCommit={changeAchievement}
-                />
+                /> : <div className="p-3"><DataLoading variant="block" label="担当・店舗・予算：データ取得中…" /></div>}
             </div>
             <CustomerDetail show={show} setShow={setShow} contract={contract} setEditId={setEditId} category={category} />
             <InformationEdit id={editId.order} token={token} onClose={informationEditClose} authority={authority} />
