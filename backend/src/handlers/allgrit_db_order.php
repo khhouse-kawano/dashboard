@@ -74,10 +74,17 @@ $allowedColumns = array_merge($allowedColumns, $addedColumns);
 
 $rows = portalReadBulkPayload('allgrit_db_order');
 
+// v2.2.317: 来場希望場所が店舗の一覧にある名前なら、それを反響の店舗にする（無ければ sync が決めた店舗のまま）
+$shopNames = portalAllgritShopNames($pdo);
+
 // allGrit_db 側の id_allGrit にもブランド接尾辞を付けた ID を保存する
 foreach ($rows as $i => $row) {
     if (is_array($row)) {
         $rows[$i]['id_allGrit'] = portalAllgritId($row);
+        $visitShop = portalAllgritVisitShop($row, $shopNames);
+        if ($visitShop !== null) {
+            $rows[$i]['shop'] = $visitShop;
+        }
     }
 }
 

@@ -89,6 +89,48 @@ function portalAllgritArea(array $row): string
 }
 
 /**
+ * 注文事業の表示中の店舗名（v2.2.317。portalAllgritVisitShop の照合に使う）。
+ * ⚠️ 読めなかったときは空を返す（来場希望場所を使わず sync が決めた店舗のまま取り込む。取り込みは止めない）。
+ *
+ * @return array<string, true> 店舗名 → true
+ */
+function portalAllgritShopNames(PDO $pdo): array
+{
+    try {
+        $names = $pdo->query("SELECT shop FROM shop_list WHERE division = '注文事業' AND show_flag = 1")
+            ->fetchAll(PDO::FETCH_COLUMN);
+    } catch (Throwable $e) {
+        error_log('allgrit_db_order: 店舗の一覧を読めません（来場希望場所を使わずに取り込みます）: ' . $e->getMessage());
+        return [];
+    }
+    return array_fill_keys(array_map('strval', $names), true);
+}
+
+/**
+ * 来場希望場所（visit_place_allGrit）から反響の店舗を決める（v2.2.317）。
+ *
+ * ⚠️ ALLGRIT の来場希望場所は「熊本店」のようにブランドが付かない。ブランド（shop_allGrit。KH / DJH）を前に付けた名前
+ *   （例 KH熊本店）か、そのままの名前が店舗の一覧にあるときだけ返す。⚠️ 無ければ null（sync が決めた店舗を使う）。
+ * ⚠️ 新しく入る反響にだけ使う。前から入っている反響は 2026-11-30_update_log_2.2.317.sql が未取込の行だけ直した
+ *   （担当者が一覧で変えた店舗を取り込みのたびに戻さないため）。
+ *
+ * @param array<string, true> $shopNames portalAllgritShopNames の戻り値
+ */
+function portalAllgritVisitShop(array $row, array $shopNames): ?string
+{
+    $place = trim((string)($row['visit_place_allGrit'] ?? ''));
+    if ($place === '') {
+        return null;
+    }
+    foreach ([trim((string)($row['shop_allGrit'] ?? '')) . $place, $place] as $name) {
+        if (isset($shopNames[$name])) {
+            return $name;
+        }
+    }
+    return null;
+}
+
+/**
  * 取り込み済みの行の、空の項目だけを埋める（v2.2.314）。
  *
  * ─────────────────────────────────────────────

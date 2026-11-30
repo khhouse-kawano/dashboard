@@ -62,5 +62,5 @@ v2.2.314 から CSV の全項目（47 列）を保存する。見出しと列の
 - tag_allGrit: タグ（| 区切り）
 - age_allGrit: 年齢
 - build_area1_allGrit: 建築希望エリア（第1）。店舗判定の第2優先。建築予定地が空のとき反響一覧のエリアに入る
-- visit_place_allGrit: 来場希望場所（店舗名）
+- visit_place_allGrit: 来場希望場所（店舗名。例「熊本店」でブランドは付かない）。v2.2.317 から、ブランド（shop_allGrit）＋この値が店舗の一覧（注文事業・表示中）にあれば、反響一覧の店舗（inquiry_customer.shop）にする（① portal/allgrit_order.php の portalAllgritVisitShop）。店舗判定の最優先
 - build_area2_allGrit: 建築希望エリア（第2）
