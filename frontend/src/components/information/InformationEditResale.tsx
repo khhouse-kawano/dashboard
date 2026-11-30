@@ -5,7 +5,7 @@ import { databaseList } from '../../utils/databaseList';
 import FamilyInfo from '../FamilyInfo';
 import { generateULID } from '../../utils/createULID';
 import AuthContext from '../../context/AuthContext';
-import { labelStyle, buttonStyle, valueStyle, inputStyle, selectStyle, requiredStyle, safeFormate, competitorsStyle, collapsedMask, openOnClickCapture } from '../../utils/informationUtils';
+import { labelStyle, buttonStyle, valueStyle, inputStyle, selectStyle, requiredStyle, safeFormate, isPropertyName, competitorsStyle, collapsedMask, openOnClickCapture } from '../../utils/informationUtils';
 import { kpiColumnFor } from '../../utils/interviewKpi';
 import TableInput from './TableInput';
 import LineIdRow from './LineIdRow';
@@ -263,7 +263,9 @@ const InformationEditResale = ({ id, token, onClose, authority }: Props) => {
                     })
                     .filter(s => s.category === 1 && Number(s.period) === thisYear));
                 setMediumArray(response.data.medium.map(m => ({ ...m, list_medium: 1 })));
-                setOriginalPropertyList(response.data.property.filter(p => p.store_name === '国分ハウジンググループ中古住宅専門店').map(p => p.property_name));
+                // ⚠️ v2.2.314: 物件名が無い物件は候補に入れない。v2.2.301 から sync が物件DB に足りない物件を作るため、
+                //   物件名が NULL の行がある。入れると候補の絞り込み（propertyList）の includes で画面が落ちる
+                setOriginalPropertyList(response.data.property.filter(p => p.store_name === '国分ハウジンググループ中古住宅専門店').map(p => p.property_name).filter(isPropertyName));
                 setOriginalMakerList(response.data.maker);
                 setIntroductoryList(response.data.introductory.map(i => i.name));
                 const responseBroker = response.data.broker ?? {};

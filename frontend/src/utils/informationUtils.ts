@@ -28,6 +28,12 @@ export const actionButton = { backgroundColor: '#D3D3D3', padding: '6px', margin
 export const safeFormate = (value: string) => {
     return value ?? '';
 };
+/**
+ * 物件の候補に入れてよい物件名か（v2.2.314）。
+ * ⚠️ 物件DB には物件名が NULL の行がある（v2.2.301 から sync がポータルの物件を足すため）。
+ *   候補の配列に null が混ざると、絞り込みの includes で編集画面が落ちる。
+ */
+export const isPropertyName = (name: unknown): name is string => typeof name === 'string' && name !== '';
 export const toHalfWidth = (str: string) => {
     return str.replace(/[！-～]/g, (s) =>
         String.fromCharCode(s.charCodeAt(0) - 0xFEE0)

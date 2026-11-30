@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import apiClient from '../../../utils/apiClient';
 import { csvToObjects, decodeCsv, parseCsv } from '../../../utils/csv';
+import { mediumLabel } from '../../../shared/format/mediumLabel';
 
 /**
  * 予算テーブル（v2.2.243 新規）。ヘッダーの「システム管理 → 予算テーブル」（⚠️ Master / BrandAdmin。headerScreens.tsx）。
@@ -334,7 +335,7 @@ const BudgetTable = () => {
                             <select className="form-select form-select-sm" style={{ width: 170 }} value={filter.medium}
                                 onChange={(e) => applyWith({ medium: e.target.value })} aria-label="媒体">
                                 <option value="">すべて</option>
-                                {(data?.options.media ?? []).map((m) => <option key={m} value={m}>{m}</option>)}
+                                {(data?.options.media ?? []).map((m) => <option key={m} value={m}>{mediumLabel(m)}</option>)}
                             </select>
                         </div>
                         <div>
@@ -441,7 +442,7 @@ const BudgetTable = () => {
                                     <td className="bt_td"><span className="bt_pill is_section">{SECTION_LABEL[r.section] ?? (r.section || '－')}</span></td>
                                     <td className="bt_td bt_nowrap">{r.orderSection}</td>
                                     <td className="bt_td bt_nowrap">{r.shop}</td>
-                                    <td className="bt_td bt_nowrap">{r.medium}</td>
+                                    <td className="bt_td bt_nowrap">{mediumLabel(r.medium)}</td>
                                     <td className="bt_td bt_nowrap">
                                         <span className={`bt_pill ${r.category === 'PR' ? 'is_pr' : 'is_mkt'}`}>{r.category}</span>
                                         {r.responseMedium === 1 && <div className="bt_sub">反響媒体</div>}

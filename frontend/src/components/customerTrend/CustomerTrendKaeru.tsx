@@ -15,6 +15,7 @@ import { HOMEPAGE_MEDIUMS, normalizeMedium } from '../customer/customerKaeruUtil
 import InformationEditKaeru from "../information/InformationEditKaeru";
 import { descending } from '../../utils/descending';
 import PortalOnlyCheck, { isPortalCustomer } from './PortalOnlyCheck';
+import { mediumLabel } from '../../shared/format/mediumLabel';
 
 type Shop = { brand: string; shop: string; section: string; area: string; }
 /**
@@ -627,7 +628,7 @@ const CustomerTrendKaeru: React.FC = () => {
                 <React.Fragment key={mediumIndex}>
                   <tr className={isHomepageRow ? 'table-primary' : undefined}>
                     <td className={`align-middle sticky-column text-center${isHomepageRow ? ' table-primary' : ''}`} style={theme.tdName} rowSpan={1}>
-                      <div className="mb-1">{medium}</div>
+                      <div className="mb-1">{mediumLabel(medium)}</div>
                       {medium === 'ホームページ反響計' &&
                         <div
                           className="bg-primary btn text-white rounded-pill py-0 mt-2"

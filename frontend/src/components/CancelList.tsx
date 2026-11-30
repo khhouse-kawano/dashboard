@@ -3,6 +3,7 @@ import { Table, Modal, Button, Form, Badge, ButtonGroup } from "react-bootstrap"
 import apiClient from '../utils/apiClient';
 import InformationEdit from './information/InformationEdit';
 import AuthContext from '../context/AuthContext';
+import { mediumLabel } from '../shared/format/mediumLabel';
 
 type shopList = { brand: string, shop: string, section: string };
 type Props = {
@@ -178,7 +179,7 @@ const CancelList = ({ cancelListShow, setCancelListShow, onReload, shopArray }: 
                                                     <td className="py-2 fw-bold text-dark">{item.customer}</td>
                                                     <td className="py-2">{formate(item.register)}</td>
                                                     <td className="py-2 text-truncate" style={{ maxWidth: '120px' }}>{item.hp_campaign}</td>
-                                                    <td className="py-2"><Badge bg="info" className="fw-normal text-dark">{item.medium}</Badge></td>
+                                                    <td className="py-2"><Badge bg="info" className="fw-normal text-dark">{mediumLabel(item.medium)}</Badge></td>
                                                     <td className="py-2"><Badge bg="danger" className="fw-normal">{item.cancel_status}</Badge></td>
                                                     <td className="py-2">{ageValue || '-'}</td>
                                                     <td className="py-2">{incomeValue || '-'}</td>

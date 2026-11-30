@@ -26,6 +26,7 @@ import type { MonthPeriodDefaults } from '../../utils/useMonthPeriod';
 import { useTrendData } from '../../utils/useTrendData';
 import TrendLoadingNotice from '../TrendLoadingNotice';
 import { descending } from '../../utils/descending';
+import { mediumLabel } from '../../shared/format/mediumLabel';
 
 /**
  * 中古の期間の初期値（v2.2.277 で URL に持つようにしたとき、それまでの決め方のまま移した）。
@@ -719,7 +720,7 @@ const formateSummary = (
                 }}>
                     <option value="">販促媒体を選択</option>
                     {mediumArray.map((item, index) =>
-                        <option key={index} value={item.medium} selected={targetMedium === item.medium}>{item.medium}</option>
+                        <option key={index} value={item.medium} selected={targetMedium === item.medium}>{mediumLabel(item.medium)}</option>
                     )}
                     <option value='all'>詳細設定</option>
                 </select>
@@ -757,7 +758,7 @@ const formateSummary = (
                                 <input type="checkbox" checked={mediumChecked[m.medium]} name={m.medium} className='me-1' onChange={() => setMediumChecked(prev => ({
                                     ...prev,
                                     [m.medium]: !prev[m.medium]
-                                }))} />{m.medium}
+                                }))} />{mediumLabel(m.medium)}
                             </label>
                         </div>
                     )}

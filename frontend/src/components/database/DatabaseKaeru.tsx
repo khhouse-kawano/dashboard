@@ -26,6 +26,7 @@ import { DBK_CSS } from './databaseListStyle';
 import { readListUrl, useListUrlSync, useOnListChange } from './listUrl';
 import { isRecordSearch, RecordCell, RECORD_COL_WIDTH, RECORD_CSS, recordErrorOf, RecordSearchCard, readRecordMatch, recordMatchParam, recordWordsOf, type RecordMap, type RecordMatch } from './recordSearch';
 import { useCallStatusOptions, withCurrent } from './callStatusOptions';
+import { mediumLabel, mediumIncludes } from '../../shared/format/mediumLabel';
 
 type shopList = { brand: string, shop: string, section: string };
 // ⚠️ position / khg_id は担当営業セレクトの並べ替えに使う（2026-09-14 追加）。
@@ -80,7 +81,8 @@ const DatabaseKaeru = ({ }: Props) => {
     const [selectedRegister, setSelectedRegister] = useState<string>(initUrl.get('register'))
     const [selectedReserve, setSelectedReserve] = useState<string>(initUrl.get('reserve'))
     const [selectedRank, setSelectedRank] = useState<string>(initUrl.get('rank'))
-    const [selectedMedium, setSelectedMedium] = useState<string>(initUrl.get('medium'))
+    // ⚠️ v2.2.314: 前に共有されたアドレス（medium=公式LINE）も ALLGRIT にそろえて開く（選択肢の値は ALLGRIT）
+    const [selectedMedium, setSelectedMedium] = useState<string>(mediumLabel(initUrl.get('medium')))
     const [selectedStatus, setSelectedStatus] = useState<string>(initUrl.get('status'))
     // 過去に担当した営業名で絞り込むための、該当顧客IDの一覧。
     // 以前は架電・面談ログを全件ブラウザに載せて部分一致を取っていたが、
@@ -252,7 +254,7 @@ const DatabaseKaeru = ({ }: Props) => {
                     ? ((item.reserved_interview ?? '') !== '' && (item.interview ?? '') === '')
                     : (selectedReserve ? strIncludes(item.interview, dateFormate(selectedReserve)) : true))
                 && (selectedRank ? arrIncludes(item.rank, selectedRank) : true)
-                && (selectedMedium === 'SUUMO(ポータル反響)' ? item.portal_site === 'SUUMO' : selectedMedium ? arrIncludes(item.medium, selectedMedium) : true)
+                && (selectedMedium === 'SUUMO(ポータル反響)' ? item.portal_site === 'SUUMO' : selectedMedium ? mediumIncludes(item.medium, selectedMedium) : true)
                 && (selectedStatus ? arrIncludes(item.status, selectedStatus) : true)
                 // ⚠️ v2.2.187: 氏名②（customer_2）も名前検索の対象
                 && (nameSearch.debouncedValue ? (strIncludes(item._cleanCustomer, cleanFormattedName) || strIncludes(cleanCustomerName(item.customer_2), cleanFormattedName)) : true)
@@ -642,7 +644,7 @@ const DatabaseKaeru = ({ }: Props) => {
                         <div className="m-1">
                             <select className="target" value={selectedMedium} onChange={(e) => setSelectedMedium(e.target.value)}>
                                 <option value="">販促媒体を選択</option>
-                                {mediumArray.map((item, index) => <option key={index} value={item}>{item}</option>)}
+                                {[...new Set(mediumArray.map(mediumLabel))].map(item => <option key={item} value={item}>{item}</option>)}
                                 {authority !== 'ordinary' && <option value='SUUMO(ポータル反響)'>SUUMO(ポータル反響)</option>}
                             </select>
                         </div>
@@ -834,7 +836,7 @@ const DatabaseKaeru = ({ }: Props) => {
                                             <td>{formate(item.interview) || formate(item.tour)}</td>
                                             <td>{(item.rank ?? '').replace('ランク', '')}</td>
                                             <td>{item.hp_campaign}</td>
-                                            <td>{item.medium}</td>
+                                            <td>{mediumLabel(item.medium)}</td>
                                             <td style={{ textAlign: 'left' }}>{item.full_address}</td>
                                             <td style={{ textAlign: 'left' }}>{item.mail}<br />{item.phone_number}</td>
                                             <td style={{ textAlign: 'left' }}>{item.mail_2}<br />{item.phone_number_2}</td>

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import apiClient from '../utils/apiClient';
 import { dateFormate } from '../utils/informationUtils';
+import { mediumLabel } from '../shared/format/mediumLabel';
 
 /**
  * 商談ステップ（RankOrder / RankKaeru / RankResale から開く）。
@@ -403,7 +404,7 @@ const InterviewLog = ({ idValue, setInterviewId }: Props) => {
                                         {customer.register ? dateFormate(customer.register).replace(/-/g, '/') : '日付未登録'}
                                     </span>
                                     <span style={{ fontWeight: 600 }}>反響取得</span>
-                                    {customer.medium && <span style={{ color: COLOR.sub }}>{customer.medium}</span>}
+                                    {customer.medium && <span style={{ color: COLOR.sub }}>{mediumLabel(customer.medium)}</span>}
                                 </div>
                             </div>
                         </div>

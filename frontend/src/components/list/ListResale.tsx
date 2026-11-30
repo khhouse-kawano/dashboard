@@ -19,6 +19,7 @@ import { TAG_DEFINITIONS, TAG_FIELD, isExcluded, isTagOn, notNeedSync } from './
 import type { TagKey } from './listTags';
 import { hiraToKata } from '../../utils/nexusUtils';
 import { descending } from '../../utils/descending';
+import { mediumLabel } from '../../shared/format/mediumLabel';
 
 type InquiryCustomer = {
     id: number, inquiry_id: string, pg_id: string, inquiry_date: string, medium: string, response_medium: string, first_name: string, last_name: string, category: string,
@@ -569,7 +570,7 @@ const ListResale = ({ onReload }: Props) => {
                             <select className="target" onChange={(e) => setTargetMedium(e.target.value)} style={{ fontSize: '13px' }}>
                                 <option value=''>全媒体表示</option>
                                 {mediumArray.map((item, index) =>
-                                    <option key={index} value={item}>{item}</option>
+                                    <option key={index} value={item}>{mediumLabel(item)}</option>
                                 )}
                             </select>
                         </div>
@@ -725,7 +726,7 @@ const ListResale = ({ onReload }: Props) => {
                                             </select>
                                         </td>
                                         <td>{dateFormate(item.inquiry_date || '')}</td>
-                                        <td>{item.response_medium || ''}{(item.medium || '') !== 'ホームページ反響' || <><br /><span style={{ fontSize: '10px', fontWeight: 'bold' }}>（{item.hp_campaign || ''}）</span></>}</td>
+                                        <td>{mediumLabel(item.response_medium)}{(item.medium || '') !== 'ホームページ反響' || <><br /><span style={{ fontSize: '10px', fontWeight: 'bold' }}>（{item.hp_campaign || ''}）</span></>}</td>
                                         <td>{item.first_name || ''}{item.last_name || ''}</td>
                                         <td>{item.pref || ''}{item.city || ''}{item.town || ''}{item.street || ''}{item.building || ''}<br />{toHalfWidth(item.mobile || '')}{(!item.mobile && item.landline) && `/${toHalfWidth(item.landline || '')}`}</td>
                                         {/* ⚠️ v2.2.276: 注文・建売・中古をまたいで、メールか携帯が同じ反響（サーバーが数えた dup_count）。札を押すと相手の一覧 */}
@@ -760,7 +761,7 @@ const ListResale = ({ onReload }: Props) => {
             </div>
             <InformationEditResale id={editId} token={token} onClose={closeInformationEdit} authority={authority} />
             <Modal show={!!searchId} onHide={() => setSearchId('')}>
-                <Modal.Header closeButton>{customerDetail.title}からの反響</Modal.Header>
+                <Modal.Header closeButton>{mediumLabel(customerDetail.title)}からの反響</Modal.Header>
                 <Modal.Body>
                     {(customerDetail.text || '').split('\n').map((item, index) =>
                         <div key={index} style={{ fontSize: '11px' }}>{item}</div>
