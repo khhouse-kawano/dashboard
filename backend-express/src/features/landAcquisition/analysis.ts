@@ -95,12 +95,12 @@ export const runLandSummary = async (body: Body): Promise<LandResult> => {
         return { month: m, actual: Object.fromEntries(keys.map(k => [k, a[k] ?? 0])), target: t };
     });
 
-    // エリア別（チーム全員のときだけ）
+    // エリア別（チーム全員のときだけ）。⚠️ 移行元の areaActual と同じく、稼働中の担当者だけを足す（停止中の人の記録は入れない）
     const areaRows = set !== null ? [] : [...c.areas.map(a => ({ id: a.id, name: a.label })), { id: 0, name: AREA_OTHER }].map(a => {
-        const s = new Set(c.members.filter(m => (a.id === 0 ? m.areaId === null : m.areaId === a.id)).map(m => m.id));
+        const s = new Set(c.members.filter(m => m.active && (a.id === 0 ? m.areaId === null : m.areaId === a.id)).map(m => m.id));
         if (s.size === 0) return null;
-        const act = scopeActual(s); const t = scopeTarget(new Set([...s].filter(id => c.activeIds.has(id))));
-        return { id: a.id, name: a.name, memberCount: [...s].filter(id => c.activeIds.has(id)).length, actual: Object.fromEntries(keys.map(k => [k, act[k] ?? 0])), target: t, avgRate: avgRate(act, t, keys) };
+        const act = scopeActual(s); const t = scopeTarget(s);
+        return { id: a.id, name: a.name, memberCount: s.size, actual: Object.fromEntries(keys.map(k => [k, act[k] ?? 0])), target: t, avgRate: avgRate(act, t, keys) };
     }).filter(Boolean);
 
     // 進行中の案件（工程が終わっていないもの）

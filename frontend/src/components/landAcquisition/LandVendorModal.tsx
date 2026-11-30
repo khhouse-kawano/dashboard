@@ -41,17 +41,15 @@ const LandVendorModal = ({ show, vendorId, master, onClose, onSaved }: {
     /** 貼り付けたテキストから抜き出し、空いている欄だけに入れる（⚠️ 入っている値は上書きしない） */
     const applyExtract = () => {
         const x = extractVendorFields(extractText);
-        const filled: string[] = [];
         const LABEL: Record<string, string> = { name: '業者名', contact: '担当者名', tel: '電話番号', email: 'メール', area: 'エリア', addr: '住所', url: 'URL', memo: 'メモ' };
-        setForm((f) => {
-            const next = { ...f };
-            (Object.keys(LABEL) as (keyof typeof LABEL)[]).forEach((k) => {
-                const v = x[k as keyof typeof x];
-                if (v && !String(f[k as keyof LandVendor] ?? '').trim()) { (next as Record<string, unknown>)[k] = v; filled.push(LABEL[k]); }
-            });
-            if (vendorId === null && x.vkind) next.vkind = x.vkind;
-            return next;
-        });
+        // ⚠️ 入れる欄は今の form から決める（setForm の中で数えると、開発中の StrictMode で2回数えてしまう）
+        const fill = Object.keys(LABEL).filter((k) => x[k as keyof typeof x] && !String(form[k as keyof LandVendor] ?? '').trim());
+        const filled = fill.map((k) => LABEL[k]);
+        setForm((f) => ({
+            ...f,
+            ...Object.fromEntries(fill.map((k) => [k, x[k as keyof typeof x]])),
+            ...(vendorId === null && x.vkind ? { vkind: x.vkind } : {}),
+        }));
         setExtractNote(filled.length ? `${filled.join('・')}を入れました。確かめてから保存してください。` : '空いている欄に入れられる値はありませんでした。');
     };
     const setStr = (k: keyof LandVendor) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
