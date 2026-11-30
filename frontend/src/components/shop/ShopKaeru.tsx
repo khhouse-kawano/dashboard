@@ -14,6 +14,7 @@ import { RankingStyle, SortIcon } from '../rankingUi';
 // ⚠️ 表記ゆれの対応表は customer/CustomerKaeru.tsx と共有する。**別に作らないこと**
 import { normalizeMedium } from '../customer/customerKaeruUtils';
 import { descending } from '../../utils/descending';
+import { mediumLabel } from '../../shared/format/mediumLabel';
 
 /**
  * 店舗ランキング（建売分譲事業）。
@@ -499,7 +500,7 @@ const ShopKaeru = () => {
                               *   ⚠️ 寄せないと ⚠️ **同じ中身の選択肢が2つ並ぶ。**
                               */}
                             {[...new Set(mediumArray.map(item => normalizeMedium(item.medium)))].map((medium, index) =>
-                                <option key={index} value={medium}>{medium}</option>
+                                <option key={index} value={medium}>{mediumLabel(medium)}</option>
                             )}
                         </select>
                     </div>

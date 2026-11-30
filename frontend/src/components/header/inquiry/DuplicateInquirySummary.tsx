@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import apiClient from '../../../utils/apiClient';
 import { setStyleClass } from '../../../utils/setStyleClass';
+import { mediumLabel } from '../../../shared/format/mediumLabel';
 
 /**
  * 重複反響サマリー（ヘッダー → 反響管理 → 重複反響サマリー）。v2.2.193 新規。
@@ -200,7 +201,7 @@ const MediumBreakdown = ({ media, brand }: { media: MediumRow[]; brand: string }
                     <tbody>
                         {sorted.map(m => (
                             <tr key={m.medium} className="ds_row">
-                                <td className="ds_td ds_medium_name" title={m.medium}>{m.medium}</td>
+                                <td className="ds_td ds_medium_name" title={mediumLabel(m.medium)}>{mediumLabel(m.medium)}</td>
                                 <td className="ds_td ds_num">{m.total.toLocaleString()}</td>
                                 <td className="ds_td ds_num">{m.dup.inquiry.toLocaleString()}</td>
                                 <td className="ds_td ds_num" style={{ fontWeight: 700 }}>{percent(rate(m.dup.inquiry, m.total))}</td>

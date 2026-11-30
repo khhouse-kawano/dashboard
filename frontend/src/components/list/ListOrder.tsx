@@ -21,6 +21,7 @@ import TrackingTouches, { landingLabel } from './TrackingTouches';
 import DuplicateBadge from './DuplicateBadge';
 import { hiraToKata } from '../../utils/nexusUtils';
 import { descending } from '../../utils/descending';
+import { mediumLabel } from '../../shared/format/mediumLabel';
 
 type Shop = { brand: string, shop: string, section: string, area: string };
 
@@ -725,7 +726,7 @@ const ListOrder = ({ onReload }: Props) => {
                             <select className="target" value={targetMedium} onChange={(e) => setTargetMedium(e.target.value)} style={{ fontSize: '13px' }}>
                                 <option value=''>全媒体表示</option>
                                 {mediumArray.map((item) =>
-                                    <option key={item.medium} value={item.medium}>{item.medium}</option>
+                                    <option key={item.medium} value={item.medium}>{mediumLabel(item.medium)}</option>
                                 )}
                             </select>
                         </div>
@@ -880,7 +881,7 @@ const ListOrder = ({ onReload }: Props) => {
                                             </select>
                                         </td>
                                         <td>{item.inquiry_date}</td>
-                                        <td>{item.response_medium || ''}{(item.medium || '') !== 'ホームページ反響' || <><br /><span style={{ fontSize: '10px', fontWeight: 'bold' }}>（{item.hp_campaign || ''}）</span></>}
+                                        <td>{mediumLabel(item.response_medium)}{(item.medium || '') !== 'ホームページ反響' || <><br /><span style={{ fontSize: '10px', fontWeight: 'bold' }}>（{item.hp_campaign || ''}）</span></>}
                                             {/* ⚠️ v2.2.199: フォームが送った流入情報（landing_params）がある反響だけ。「ID」は広告の情報が無く顧客IDだけのもの */}
                                             {flow !== '' && (
                                                 <div>

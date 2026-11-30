@@ -26,6 +26,7 @@ import { TREND_PERIOD_DEFAULTS, useMonthPeriod } from '../../utils/useMonthPerio
 import { useTrendData } from '../../utils/useTrendData';
 import TrendLoadingNotice from '../TrendLoadingNotice';
 import { descending } from '../../utils/descending';
+import { mediumLabel } from '../../shared/format/mediumLabel';
 
 /**
  * 店舗。
@@ -393,7 +394,7 @@ const ShopTrendOrder = () => {
                         }}>
                             <option value="">販促媒体を選択</option>
                             {mediumArray.map((item, index) =>
-                                <option key={index} value={item.medium} selected={targetMedium === item.medium}>{item.medium}</option>
+                                <option key={index} value={item.medium} selected={targetMedium === item.medium}>{mediumLabel(item.medium)}</option>
                             )}
                             <option value='all'>詳細設定</option>
                         </select>
@@ -469,7 +470,7 @@ const ShopTrendOrder = () => {
                                     <input type="checkbox" checked={mediumChecked[m.medium]} name={m.medium} className='me-1' onChange={() => setMediumChecked(prev => ({
                                         ...prev,
                                         [m.medium]: !prev[m.medium]
-                                    }))} />{m.medium}
+                                    }))} />{mediumLabel(m.medium)}
                                 </label>
                             </div>
                         )}

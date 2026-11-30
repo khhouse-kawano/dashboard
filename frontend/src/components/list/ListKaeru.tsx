@@ -21,6 +21,7 @@ import { hiraToKata } from '../../utils/nexusUtils';
 import { extractNumbers } from '../../utils/extraNumbers';
 import { useIsSp } from '../../utils/isSp';
 import { descending } from '../../utils/descending';
+import { mediumLabel } from '../../shared/format/mediumLabel';
 
 type Shop = { brand: string, shop: string, section: string, area: string };
 
@@ -655,7 +656,7 @@ const ListKaeru = ({ onReload }: Props) => {
                             <select className="target" onChange={(e) => setTargetMedium(e.target.value)} style={{ fontSize: '13px' }}>
                                 <option value=''>全媒体表示</option>
                                 {mediumArray.map((item, index) =>
-                                    <option key={index} value={item}>{item}</option>
+                                    <option key={index} value={item}>{mediumLabel(item)}</option>
                                 )}
                             </select>
                         </div>
@@ -826,7 +827,7 @@ const ListKaeru = ({ onReload }: Props) => {
                                             </select>
                                         </td>
                                         <td>{dateFormate(String(item.inquiry_date || ''))}</td>
-                                        <td>{item.response_medium || ''}{(item.medium || '') !== 'ホームページ反響' || <><br /><span style={{ fontSize: '10px', fontWeight: 'bold' }}>（{item.hp_campaign || ''}）</span></>}</td>
+                                        <td>{mediumLabel(String(item.response_medium || ''))}{(item.medium || '') !== 'ホームページ反響' || <><br /><span style={{ fontSize: '10px', fontWeight: 'bold' }}>（{item.hp_campaign || ''}）</span></>}</td>
                                         <td>{item.first_name || ''}{item.last_name || ''}</td>
                                         <td>{kataToHira(`${item.first_name_kana || ''}${item.last_name_kana || ''}`)}</td>
                                         <td>{extractNumbers(String(item.mobile || item.landline || ''))}</td>
@@ -864,7 +865,7 @@ const ListKaeru = ({ onReload }: Props) => {
             </div>
             <InformationEditKaeru id={editId} token={token} onClose={closeInformationEdit} authority={authority} />
             <Modal show={!!searchId} onHide={() => setSearchId('')}>
-                <Modal.Header closeButton>{customerDetail.title}からの反響</Modal.Header>
+                <Modal.Header closeButton>{mediumLabel(customerDetail.title)}からの反響</Modal.Header>
                 <Modal.Body>
                     {(customerDetail.text || '').split('\n').map((item, index) =>
                         <div key={index} style={{ fontSize: '11px' }}>{item}</div>

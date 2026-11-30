@@ -20,6 +20,7 @@ import {
     normalizeMedium,
 } from './customerKaeruUtils';
 import { descending } from '../../utils/descending';
+import { mediumLabel } from '../../shared/format/mediumLabel';
 
 /**
  * 販促媒体別ランキング（建売分譲事業）。
@@ -723,7 +724,7 @@ const CustomerKaeru = () => {
 
                                 return (
                                     <tr className={`rk_row${isHomepageRow ? ' rk_row_accent' : ''}`} key={value.id ?? `medium-${index}`}>
-                                        <td className="rk_td rk_td_name">{value.medium}</td>
+                                        <td className="rk_td rk_td_name">{mediumLabel(value.medium)}</td>
                                         {/* ⚠️ 見出しと同じ並び。入れ替えないこと */}
                                         <td className="rk_td">{totalValue.toLocaleString()}</td>
                                         <td className="rk_td rk_rate">{perContact}%</td>

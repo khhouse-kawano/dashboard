@@ -3,6 +3,7 @@ import TableInput from './TableInput';
 import { inputStyle, toHalfWidth, dateFormate, actionButton, safeFormate } from '../../utils/informationUtils';
 import AuthContext from '../../context/AuthContext';
 import { canClearColumn, deriveKpiColumns, normalizeDay } from '../../utils/interviewKpi';
+import { mediumLabel } from '../../shared/format/mediumLabel';
 
 type InterviewAction = {
     day: string;
@@ -157,7 +158,7 @@ const TableInterview = ({ information, setInformation, interviewLog, setIntervie
                     </select>
                 </div>
                 <div className="ms-2">
-                    {information.sales_promotion_name}からの反響取得</div>
+                    {mediumLabel(information.sales_promotion_name)}からの反響取得</div>
                 {information.reserved_interview && <div className="ms-3 d-flex align-items-center">
                     <div>来場予約日</div>
                     <div>

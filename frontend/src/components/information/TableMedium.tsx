@@ -2,6 +2,7 @@ import React, { memo } from 'react';
 import { inputStyle } from '../../utils/informationUtils';
 import { safeFormate } from '../../utils/informationUtils';
 import { labelStyle } from '../../utils/informationUtils';
+import { mediumLabel } from '../../shared/format/mediumLabel';
 
 type Medium = { id: number; medium: string, list_medium: number };
 
@@ -14,10 +15,21 @@ type Props = {
 }
 
 const TableMedium = ({ information, setInformation, idMapping, setShowDetail, mediumArray }: Props) => {
+    /**
+     * ⚠️ v2.2.314: 選択肢は値も表示も ALLGRIT にそろえる（shared/format/mediumLabel.ts）。
+     *   媒体マスタは「公式LINE」、顧客は「ALLGRIT」「公式LINE」の両方で入っている。
+     *   以前は値が「公式LINE」だけだったので、ALLGRIT の顧客は「反響媒体を選択」（空欄）に見えていた。
+     *   ⚠️ 選び直して保存すると「ALLGRIT」で保存される（選び直さなければ DB の値はそのまま）。
+     */
+    const mediumOptions = [...new Set(
+        mediumArray
+            .filter(item => item.list_medium === 1 && !/(Amazonギフトカード|HOTLEAD|アポラック|システム利用料)/.test(item.medium))
+            .map(item => mediumLabel(item.medium))
+    )];
     return (
         <>
             <div className="d-flex align-items-center">
-                <select style={inputStyle} value={safeFormate(information[idMapping('反響媒体')])}
+                <select style={inputStyle} value={mediumLabel(safeFormate(information[idMapping('反響媒体')]))}
                     onChange={(e) => {
                         setInformation(prev => (
                             {
@@ -29,8 +41,8 @@ const TableMedium = ({ information, setInformation, idMapping, setShowDetail, me
                         if (e.target.value === 'イベント') setShowDetail('event');
                     }}>
                     <option value=''>反響媒体を選択</option>
-                    {mediumArray.filter(item => item.list_medium === 1 && !/(Amazonギフトカード|HOTLEAD|アポラック|システム利用料)/.test(item.medium)).map((item, index) =>
-                        <option key={index} value={item.medium}>{item.medium}</option>
+                    {mediumOptions.map(medium =>
+                        <option key={medium} value={medium}>{medium}</option>
                     )}
                     <option value='イベント'>イベント</option>
                 </select>

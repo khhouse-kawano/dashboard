@@ -14,6 +14,7 @@ import { UNIT_PRICE_SERIES } from '../shop/unitPriceSeries';
 // ⚠️ 見た目は customer/ と shop/ の4画面で共通（components/rankingUi.tsx）
 import { RankingStyle, SortIcon } from '../rankingUi';
 import { descending } from '../../utils/descending';
+import { mediumLabel } from '../../shared/format/mediumLabel';
 
 /**
  * 販促媒体別ランキング（注文事業）。
@@ -472,7 +473,7 @@ const CustomerOrder = () => {
 
                                 return (
                                     <tr className="rk_row" key={value.id ?? `medium-${index}`}>
-                                        <td className="rk_td rk_td_name">{value.medium}</td>
+                                        <td className="rk_td rk_td_name">{mediumLabel(value.medium)}</td>
                                         <td className="rk_td">{totalValue.toLocaleString()}</td>
                                         {/* ⚠️ 見出しと同じく「数 → 率」の順。入れ替えないこと */}
                                         <td className="rk_td">{reserveValue.toLocaleString()}</td>

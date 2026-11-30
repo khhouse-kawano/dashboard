@@ -12,6 +12,7 @@ import { UNIT_PRICE_SERIES } from './unitPriceSeries';
 // ⚠️ 見た目は customer/ と shop/ の4画面で共通（components/rankingUi.tsx）
 import { RankingStyle, SortIcon } from '../rankingUi';
 import { descending } from '../../utils/descending';
+import { mediumLabel } from '../../shared/format/mediumLabel';
 
 type Customer = Record<string, string>;
 type Budget = { id: number; medium: string; budget_period: string; shop: string; budget_value: number; note: string; company: string; response_medium: number; category: string; section: string; order_section: string }
@@ -480,7 +481,7 @@ const ShopOrder = () => {
                             onChange={(event) => handleSort(startMonth, endMonth, event.target.value, selectedShop, selectedSection, selectedArea)}>
                             <option value="">全販促媒体</option>
                             {mediumArray.map((item, index) =>
-                                <option key={index} value={item.medium}>{item.medium}</option>
+                                <option key={index} value={item.medium}>{mediumLabel(item.medium)}</option>
                             )}
                         </select>
                     </div>

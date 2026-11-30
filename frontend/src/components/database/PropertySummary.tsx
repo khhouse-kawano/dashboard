@@ -6,6 +6,7 @@ import Modal from 'react-bootstrap/Modal';
 import apiClient from '../../utils/apiClient';
 // ⚠️ v2.2.307 基本情報・PVサマリ・地図と PV の計算は propertyParts.tsx に切り出した（媒介獲得台帳の「物件の状況」でも使う）
 import { PropertyBasicInfo, PropertyMap, PropertyPvSummary, propertyPvOf } from './propertyParts';
+import { mediumLabel } from '../../shared/format/mediumLabel';
 
 type Property = Record<string, any>;
 type Customer = Record<string, any>;
@@ -468,7 +469,7 @@ const PropertySummary = ({ targetId, setTargetId, setEditId, openReport }: Props
                                                             </td>
                                                             <td style={{ color: '#4a5568' }}>{item.register}</td>
                                                             <td style={{ color: '#4a5568' }}>{item.interview}</td>
-                                                            <td style={{ color: '#4a5568' }}>{item.medium}</td>
+                                                            <td style={{ color: '#4a5568' }}>{mediumLabel(item.medium)}</td>
                                                         </tr>
                                                     ))
                                                 ) : (

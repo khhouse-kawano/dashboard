@@ -3,6 +3,7 @@ import Table from "react-bootstrap/Table";
 import apiClient from '../utils/apiClient';
 import { getYearMonthArray } from '../utils/getYearMonthArray';
 import { descending } from '../utils/descending';
+import { mediumLabel } from '../shared/format/mediumLabel';
 
 type Medium = { medium: string, category: string, sort_key: number, response_medium: number, list_medium: number, ma_medium: number, ma_category: string };
 type Budget = { budget_period: string, shop: string, medium: string, budget_value: number, note: string, company: string, response_medium: number, section: string, order_section: string };
@@ -154,7 +155,7 @@ const BudgetAccounting = () => {
                             : "table-success text-success medium_title";
                         return (
                           <td key={index} className={`${medium_bg} text-center`}>
-                            {medium.medium}
+                            {mediumLabel(medium.medium)}
                           </td>
                         );
                       })}
