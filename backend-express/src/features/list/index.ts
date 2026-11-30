@@ -3,6 +3,7 @@ import { query } from '../../db/pool';
 import { periodMonths } from '../../utils/period';
 import { listSql } from './queries';
 import { refreshDupKeysSafely } from '../inquiryDup/refresh';
+import { fillPortalRemarks } from './inquiryRemarks';
 import type { ListCategory } from './queries';
 
 /**
@@ -75,6 +76,8 @@ export const runList = async (params: ListParams): Promise<ListResult> => {
 
   // ⚠️ v2.2.276: 反響の dup_count（事業をまたいだ重複の件数）を最新にしてから読む。⚠️ 失敗しても前の件数で返す
   await refreshDupKeysSafely();
+  // ⚠️ v2.2.316: 注文は、remarks が空のポータル反響の反響内容を元データから埋めてから読む（失敗しても一覧は返す）
+  if (category === 'order') await fillPortalRemarks(months);
 
   // ⚠️ 並列で投げる。PHP は逐次だったが結果は同じで、
   //   反響一覧と master_data が数万行あるため待ち時間が縮む

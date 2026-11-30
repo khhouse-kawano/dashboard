@@ -17,6 +17,8 @@ import { TAG_DEFINITIONS, TAG_FIELD, isExcluded, isTagOn, notNeedSync } from './
 import type { TagKey } from './listTags';
 import { useIsSp } from '../../utils/isSp';
 import OrderModal from './OrderModal';
+import type { InquiryDetail } from './OrderModal';
+import { isPortalInquiry } from './inquiryDetail';
 import TrackingTouches, { landingLabel } from './TrackingTouches';
 import DuplicateBadge from './DuplicateBadge';
 import { hiraToKata } from '../../utils/nexusUtils';
@@ -38,6 +40,8 @@ type InquiryCustomer = {
     duplicate_flag: number, gift_flag: number, support_flag: number, black_flag: number,
     // ⚠️ v2.2.276: 事業をまたいだ重複の件数（サーバーが数える。DuplicateBadge.tsx）
     dup_count?: number | string,
+    // ⚠️ v2.2.316: 反響内容（「見出し：値」の行。② が作る。「詳細」に出す）
+    remarks?: string | null,
 };
 
 type Customer = { register: string, shop: string, interview: string, medium: string };
@@ -84,8 +88,8 @@ const ListOrder = ({ onReload }: Props) => {
     const [targetSection, setTargetSection] = useState('');
     const [displayLength, setDisplayLength] = useState<number>(20);
     const [originalBeforeList, setOriginalBeforeList] = useState<Survey[]>([]);
-    const [modalBeforeContent, setModalBeforeContent] = useState<Survey>();
-    const [show, setShow] = useState(false);
+    /** 「詳細」で開いている中身（v2.2.316。null で閉じる） */
+    const [detail, setDetail] = useState<InquiryDetail | null>(null);
     const [editId, setEditId] = useState('');
     /** ⚠️ v2.2.199: 流入履歴を開いている反響（TrackingTouches.tsx） */
     const [trackingTarget, setTrackingTarget] = useState<{ id: string, name: string } | null>(null);
@@ -572,20 +576,7 @@ const ListOrder = ({ onReload }: Props) => {
         if (tag !== 'gift') onReload();
     };
 
-    const [modalContent, setModalContent] = useState<string>('');
-
-    /**
-     * 事前アンケートを開く。
-     * ⚠️ v2.2.165: 列を1つずつ写していたのをまとめた（⚠️ 中身は同じ。sync は 0、campaign は反響の値）。
-     * ⚠️ setState は Promise を返さないので await しない。
-     */
-    const showBeforeSurvey = (survey: Survey, campaignValue: string) => {
-        setModalContent('beforeSurvey');
-        setModalBeforeContent({ ...survey, sync: 0, campaign: campaignValue });
-        setShow(true);
-    };
-
-    const modalClose = () => setShow(false);
+    const closeDetail = () => setDetail(null);
 
     /** 上部サマリーの1マス。⚠️ 店舗 '' はグループ全体（summaryCounts 参照） */
     const inquiryFilter = (shopValue: string) => summaryCounts.inquiry.get(shopValue) ?? 0;
@@ -636,6 +627,25 @@ const ListOrder = ({ onReload }: Props) => {
      */
     const rowSurvey = (item: InquiryCustomer) =>
         item.brand == null || item.mail == null ? undefined : surveyOf(item.brand, item.mail);
+
+    /**
+     * その行の「詳細」（v2.2.316）。出すものが無ければ null（列は「-」）。
+     * - ポータル反響 … 反響内容だけ（反響内容が無ければ null）
+     * - ポータル以外 … 事前アンケートがあれば事前アンケート＋反響内容、無ければ反響内容だけ
+     * ⚠️ 事前アンケートの見つけ方は従来どおり（rowSurvey）。campaign は反響の反響経路（従来の showBeforeSurvey と同じ）。
+     */
+    const rowDetail = (item: InquiryCustomer): InquiryDetail | null => {
+        const remarks = (item.remarks ?? '').trim();
+        const survey = isPortalInquiry(item) ? undefined : rowSurvey(item);
+        if (survey === undefined && remarks === '') return null;
+        return {
+            name: `${item.first_name || ''}${item.last_name || ''}`,
+            date: item.inquiry_date || '',
+            medium: mediumLabel(item.response_medium),
+            survey: survey && { ...survey, sync: 0, campaign: item.hp_campaign || '' },
+            remarks,
+        };
+    };
 
     return (
         <>
@@ -807,7 +817,7 @@ const ListOrder = ({ onReload }: Props) => {
                             <tr className='sticky-header'>
                                 {/* 💡 チェックボックスと同期ボタンを同じカラムに統合 */}
                                 <td style={{ width: '80px', textAlign: 'center' }} className={`${isSp ? '' : 'sticky-column'}`}>顧客取込</td>
-                                <td style={{ width: '60px', textAlign: 'center' }}>事前アンケート</td>
+                                <td style={{ width: '60px', textAlign: 'center' }}>詳細</td>
                                 <td style={{ width: '80px', textAlign: 'center' }}>店舗名</td>
                                 <td style={{ width: '80px', textAlign: 'center' }}>担当営業</td>
                                 <td style={{ width: '40px' }}>反響日</td>
@@ -825,7 +835,7 @@ const ListOrder = ({ onReload }: Props) => {
                                 const formattedValue = shopFormate(item.shop || '', item.brand || '', shopArray) ?? '';
                                 const styleClass = setStyleClass(item.shop || '');
                                 const blacklisted = isBlack(item);
-                                const survey = rowSurvey(item);
+                                const rowInfo = rowDetail(item);
                                 const flow = landingLabel(item.landing_params);
 
                                 return (
@@ -856,9 +866,9 @@ const ListOrder = ({ onReload }: Props) => {
                                                 <div className='text-danger mt-1'><i className="fa-solid fa-triangle-exclamation"></i><span style={{ fontSize: '9px' }}>ブラックリスト</span></div>}
                                         </td>
 
-                                        <td style={{ textAlign: 'center' }}>{survey ? (
-                                            <span className="lo_badge lo_badge_survey"
-                                                onClick={() => showBeforeSurvey(survey, item.hp_campaign || '')}><i className="fa-solid fa-magnifying-glass-plus"></i></span>)
+                                        <td style={{ textAlign: 'center' }}>{rowInfo ? (
+                                            <span className="lo_badge lo_badge_survey" title={rowInfo.survey ? '事前アンケート・反響内容' : '反響内容'}
+                                                onClick={() => setDetail(rowInfo)}><i className={rowInfo.survey ? 'fa-solid fa-clipboard-list' : 'fa-solid fa-magnifying-glass-plus'}></i></span>)
                                             : ('-')}
                                         </td>
                                         <td style={{ textAlign: 'center' }}>
@@ -928,7 +938,7 @@ const ListOrder = ({ onReload }: Props) => {
 
                 </div>
             </div>
-            <OrderModal show={show} modalClose={modalClose} modalContent={modalContent} modalBeforeContent={modalBeforeContent} />
+            <OrderModal detail={detail} onClose={closeDetail} />
             <TrackingTouches inquiryId={trackingTarget?.id ?? null} customerName={trackingTarget?.name ?? ''} onClose={() => setTrackingTarget(null)} />
             <InformationEdit id={editId} token={token} onClose={closeInformationEdit} authority={authority} />
             {/* ⚠️ v2.2.227: ブラックリストに登録する理由（一番小さい sm。理由が空なら登録できない） */}
