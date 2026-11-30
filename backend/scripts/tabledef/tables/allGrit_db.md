@@ -8,6 +8,7 @@ ALLGRIT（LINE の顧客管理。注文住宅の KH・DJH の LINE アカウン�
 sync の runAllGrit.ts（注文と建売をまとめた処理。旧 runAllgritOrder.ts）が CSV を落とし、来店予約・資料郵送後で姓のある行だけを ① の request allgrit_db_order（handlers/allgrit_db_order.php）へ500件ずつ送る。
 v2.2.314 から CSV の全項目（47 列）を保存する。見出しと列の対応は sync の ORDER_COLUMNS。
 同じ処理で反響一覧（inquiry_customer）に `allgrit<id_allGrit>` の行を足す（portal/allgrit_order.php。媒体 ALLGRIT）。反響の remarks には CSV の空でない全項目を「見出し：値」で1行ずつ入れる（先頭は「お名前：姓 名」）。
+v2.2.318 から、ALLGRIT の事前アンケートのメールの回答を survey_ で始まる列に入れる（反響の remarks の末尾にも足す）。
 反響を顧客DBに取り込むとき（② の list:insert）、この表から性別・生年月日・予算・電話可能な時間帯・動機・希望エリアを顧客DBの空の列に入れる。
 ⚠️ 鍵は id_allGrit だが UNIQUE キーは無い。PHP が既にある ID を SELECT してから入れる（core/bulk_upsert.php）。
 ⚠️ city_allGrit2・city_allGrit3・shop_allGrit は NOT NULL で既定値が無い（列を省いた INSERT は厳密モードで落ちる）。
@@ -64,3 +65,29 @@ v2.2.314 から CSV の全項目（47 列）を保存する。見出しと列の
 - build_area1_allGrit: 建築希望エリア（第1）。店舗判定の第2優先。建築予定地が空のとき反響一覧のエリアに入る
 - visit_place_allGrit: 来場希望場所（店舗名。例「熊本店」でブランドは付かない）。v2.2.317 から、ブランド（shop_allGrit）＋この値が店舗の一覧（注文事業・表示中）にあれば、反響一覧の店舗（inquiry_customer.shop）にする（① portal/allgrit_order.php の portalAllgritVisitShop）。店舗判定の最優先
 - build_area2_allGrit: 建築希望エリア（第2）
+- survey_date_allGrit: 事前アンケートの受信日時（YYYY/MM/DD HH:MM:SS）。v2.2.318 から、ALLGRIT の「ご来店前の事前アンケート」のメールを GAS（AllgritOrderSurveyMail）が読み、② の allgrit_order_survey が survey_ で始まる列に入れる。⚠️ 最も新しいアンケートの回答だけを残す（受信日時が前のメールでは上書きしない）。回答の無い項目は空（NULL）
+- survey_age_allGrit: 事前アンケート：年齢
+- survey_start_allGrit: 事前アンケート：検討を始めた時期
+- survey_move_in_allGrit: 事前アンケート：入居希望時期
+- survey_visited_allGrit: 事前アンケート：訪問した住宅会社の数
+- survey_reason_allGrit: 事前アンケート：検討の理由（複数選択）
+- survey_reason_other_allGrit: 事前アンケート：検討の理由（「その他」の記入）
+- survey_plan_allGrit: 事前アンケート：今後の行動予定
+- survey_plan_other_allGrit: 事前アンケート：今後の行動予定（「その他」の記入）
+- survey_size_allGrit: 事前アンケート：希望の広さ
+- survey_layout_allGrit: 事前アンケート：希望の間取り
+- survey_priority_allGrit: 事前アンケート：重視している項目
+- survey_residents_allGrit: 事前アンケート：入居予定の人数
+- survey_budget_allGrit: 事前アンケート：家づくりの総予算
+- survey_repayment_allGrit: 事前アンケート：希望の月々の返済額
+- survey_income_allGrit: 事前アンケート：前年度の年収
+- survey_service_years_allGrit: 事前アンケート：勤続年数
+- survey_other_earner_allGrit: 事前アンケート：ほかに年収がある方（複数選択）
+- survey_other_income_allGrit: 事前アンケート：ほかに年収がある方の年収
+- survey_own_funds_allGrit: 事前アンケート：自己資金での支払いの予定
+- survey_other_loans_allGrit: 事前アンケート：ほかのローン（複数選択）
+- survey_todo_allGrit: 事前アンケート：当日したいこと（複数選択）
+- survey_housing_allGrit: 事前アンケート：新しい住まいの希望（複数選択）
+- survey_housing_other_allGrit: 事前アンケート：新しい住まいの希望（「その他」の記入）
+- survey_land_area_allGrit: 事前アンケート：希望の土地のエリア
+- survey_referrer_allGrit: 事前アンケート：紹介者の氏名
