@@ -204,6 +204,37 @@ function cfDetailBlock(array $v): string
         . cfLine('その他ご質問・ご要望', $v['question']);
 }
 
+/**
+ * 反響内容（inquiry_customer.remarks。v2.2.316）。「見出し：値」を1行ずつ、空の値（'' と '~'）は書かない。
+ * ⚠️ ② の campaignForm/entry.ts の formRemarks と同じ並び・見出しにすること（社内通知メールの「お客様情報」＋先頭にキャンペーン名）。
+ */
+function cfRemarks(array $a): string
+{
+    $pairs = [
+        ['キャンペーン名', $a['campaign']],
+        ['来場希望場所', $a['shop']],
+        ['お名前', "{$a['sei']} {$a['mei']}"],
+        ['お名前（カナ）', "{$a['seiKana']} {$a['meiKana']}"],
+        ['来場希望日', $a['date']],
+        ['来場希望時間', $a['time']],
+        ['携帯番号', $a['phone']],
+        ['メールアドレス', $a['mail']],
+        ['LINE ID', $a['lineId']],
+        ['年齢', $a['age']],
+        ['郵便番号', $a['zip']],
+        ['住所', "{$a['pref']}{$a['city']}{$a['town']}{$a['street']}"],
+        ['お問い合わせのきっかけ', $a['medium']],
+        ['その他ご質問・ご要望', $a['question']],
+    ];
+    $lines = [];
+    foreach ($pairs as [$label, $value]) {
+        $value = trim((string)$value);
+        if ($value === '' || $value === '~') continue;
+        $lines[] = "{$label}：{$value}";
+    }
+    return implode("\n", $lines);
+}
+
 /** 事前アンケートの案内（⚠️ URL が空、または日時が無ければ出さない） */
 function cfQuestionnaireBlock(array $v): string
 {
@@ -522,7 +553,8 @@ try {
     $values['reserved_date'] = $a['date'];
     $values['reserved_time'] = $a['time'];
     $values['hp_campaign'] = $a['campaign'];
-    $values['remarks'] = $a['question'];
+    // ⚠️ v2.2.316: フォームの入力をまとめた反響内容（反響一覧の「詳細」）
+    $values['remarks'] = cfRemarks($a);
     $values['line_id'] = $a['lineId'] === '' ? null : $a['lineId'];
     $values['url_params'] = $a['urlParams'] === '' ? null : $a['urlParams'];
     $values['landing_params'] = $a['landingParams'] === '' ? null : $a['landingParams'];
