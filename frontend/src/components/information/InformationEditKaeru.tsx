@@ -14,7 +14,7 @@ import { valueStyle } from '../../utils/informationUtils';
 import { inputStyle } from '../../utils/informationUtils';
 import { selectStyle } from '../../utils/informationUtils';
 import { requiredStyle } from '../../utils/informationUtils';
-import { safeFormate } from '../../utils/informationUtils';
+import { safeFormate, isPropertyName } from '../../utils/informationUtils';
 import { competitorsStyle } from '../../utils/informationUtils';
 import TableInput from './TableInput';
 import LineIdRow from './LineIdRow';
@@ -258,7 +258,8 @@ const InformationEditKaeru = ({ id, token, onClose, authority }: Props) => {
                 setShopArray(response.data.shop);
                 setStaffArray(response.data.staff.filter(s => s.category === 1 && Number(s.period) === thisYear));
                 setMediumArray(response.data.medium.map(m => ({ ...m, list_medium: 1 })));
-                setOriginalPropertyList(response.data.property.filter(p => p.store_name === '株式会社　国分ハウジング不動産　本店').map(p => p.property_name));
+                // ⚠️ v2.2.314: 物件名が無い物件は候補に入れない（InformationEditResale.tsx と同じ。NULL だと絞り込みで画面が落ちる）
+                setOriginalPropertyList(response.data.property.filter(p => p.store_name === '株式会社　国分ハウジング不動産　本店').map(p => p.property_name).filter(isPropertyName));
                 setIntroductoryList(response.data.introductory.map(i => i.name));
                 setOriginalMakerList(response.data.maker);
                 setIntroductoryList(response.data.introductory.map(i => i.name));
