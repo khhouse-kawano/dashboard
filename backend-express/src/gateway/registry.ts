@@ -179,6 +179,7 @@ import { runTochishinchakuEntry } from '../features/tochishinchaku/entry';
 import { runMyhomesEntry } from '../features/myhomes/entry';
 import { importOwnersHouseApplication, listOwnersHouseApplications } from '../features/ownersHouse/application';
 import { importHomesAssessment } from '../features/realty/homesAssessment';
+import { appendAllgritSurvey } from '../features/list/allgritSurvey';
 import { runOwnersHouseReservation } from '../features/ownersHouse/reservation';
 import { getOwnersHouse, listOwnersHouses } from '../features/ownersHouse/houses';
 import { listOwnersHouseAdmin, saveOwnersHouseAdmin } from '../features/ownersHouse/admin';
@@ -3118,6 +3119,23 @@ register({
   auth: 'none',
   handler: async (ctx) => {
     const result = await importHomesAssessment(ctx.body as Record<string, unknown>);
+    if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+    return result.body;
+  },
+});
+
+/**
+ * ⚠️⚠️ **ALLGRIT の事前アンケートのメール → 反響（inquiry_customer）の remarks の末尾に足す。書き込み口である。**（v2.2.318）
+ *   ⚠️ 送ってくるのは GAS（AllgritOrderSurveyMail。5分おき・newer_than:1d）。⚠️ 合い言葉は MEMBER_ENTRY_KEY（本文の `key`）。
+ *   ⚠️ 反響がまだ無ければ何もしない（status: not_found）。同じメールは二度足さない（status: exists）。features/list/allgritSurvey.ts
+ */
+register({
+  request: 'allgrit_order_survey',
+  summary: '【書き込み・合い言葉】ALLGRIT の事前アンケートのメールを反響内容に足す（inquiry_customer.remarks）',
+  phpSource: '(Express のみ)',
+  auth: 'none',
+  handler: async (ctx) => {
+    const result = await appendAllgritSurvey(ctx.body as Record<string, unknown>);
     if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
     return result.body;
   },

@@ -39,6 +39,7 @@ const REQUEST_AUTH_PUBLIC = [
     'myhomes_entry',
     'tochishinchaku_entry',
     'homes_sale_assessment_entry',
+    'allgrit_order_survey',
     'owners_house_application_import',
     'catalog_resale_update',
     'homes_db_kaeru',

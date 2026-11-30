@@ -26,6 +26,28 @@ export const isPortalInquiry = (item: { medium?: string | null; response_medium?
 
 export type RemarksRow = { label: string; value: string };
 
+/**
+ * ALLGRIT の事前アンケートの見出しの行（v2.2.318）。「事前アンケート（ALLGRIT）：受信日時」の形で remarks の末尾に入る。
+ * ⚠️ ② の features/list/allgritSurvey.ts の SURVEY_HEADER と同じ文字にすること。
+ */
+const ALLGRIT_SURVEY_HEADER = '事前アンケート（ALLGRIT）：';
+
+/**
+ * 反響内容から ALLGRIT の事前アンケート（最初の見出しの行から下）を分ける（v2.2.318）。
+ * ⚠️ 見出しの行は「受信日：受信日時」に直す（アンケートが2通あれば、受信日の行が2つ並ぶ）。
+ */
+export const splitAllgritSurvey = (text: string | null | undefined): { remarks: string; survey: string } => {
+    const lines = (text ?? '').replace(/\r\n?/g, '\n').split('\n');
+    const start = lines.findIndex(line => line.startsWith(ALLGRIT_SURVEY_HEADER));
+    if (start === -1) return { remarks: (text ?? '').trim(), survey: '' };
+    return {
+        remarks: lines.slice(0, start).join('\n').trim(),
+        survey: lines.slice(start)
+            .map(line => line.startsWith(ALLGRIT_SURVEY_HEADER) ? `受信日：${line.slice(ALLGRIT_SURVEY_HEADER.length)}` : line)
+            .join('\n'),
+    };
+};
+
 /** 「見出し：値」の行。見出しは 30 文字まで（それより長いものは文の途中の「：」とみなす） */
 const LABEL_LINE = /^([^：\n]{1,30})：(.*)$/;
 
