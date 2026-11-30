@@ -18,7 +18,7 @@ import type { TagKey } from './listTags';
 import { useIsSp } from '../../utils/isSp';
 import OrderModal from './OrderModal';
 import type { InquiryDetail } from './OrderModal';
-import { isPortalInquiry } from './inquiryDetail';
+import { isPortalInquiry, splitAllgritSurvey } from './inquiryDetail';
 import TrackingTouches, { landingLabel } from './TrackingTouches';
 import DuplicateBadge from './DuplicateBadge';
 import { hiraToKata } from '../../utils/nexusUtils';
@@ -635,15 +635,17 @@ const ListOrder = ({ onReload }: Props) => {
      * ⚠️ 事前アンケートの見つけ方は従来どおり（rowSurvey）。campaign は反響の反響経路（従来の showBeforeSurvey と同じ）。
      */
     const rowDetail = (item: InquiryCustomer): InquiryDetail | null => {
-        const remarks = (item.remarks ?? '').trim();
+        // v2.2.318: ALLGRIT の事前アンケート（remarks の末尾）は分けて出す
+        const { remarks, survey: allgritSurvey } = splitAllgritSurvey(item.remarks);
         const survey = isPortalInquiry(item) ? undefined : rowSurvey(item);
-        if (survey === undefined && remarks === '') return null;
+        if (survey === undefined && remarks === '' && allgritSurvey === '') return null;
         return {
             name: `${item.first_name || ''}${item.last_name || ''}`,
             date: item.inquiry_date || '',
             medium: mediumLabel(item.response_medium),
             survey: survey && { ...survey, sync: 0, campaign: item.hp_campaign || '' },
             remarks,
+            allgritSurvey,
         };
     };
 
@@ -867,8 +869,8 @@ const ListOrder = ({ onReload }: Props) => {
                                         </td>
 
                                         <td style={{ textAlign: 'center' }}>{rowInfo ? (
-                                            <span className="lo_badge lo_badge_survey" title={rowInfo.survey ? '事前アンケート・反響内容' : '反響内容'}
-                                                onClick={() => setDetail(rowInfo)}><i className={rowInfo.survey ? 'fa-solid fa-clipboard-list' : 'fa-solid fa-magnifying-glass-plus'}></i></span>)
+                                            <span className="lo_badge lo_badge_survey" title={rowInfo.survey || rowInfo.allgritSurvey ? '事前アンケート・反響内容' : '反響内容'}
+                                                onClick={() => setDetail(rowInfo)}><i className={rowInfo.survey || rowInfo.allgritSurvey ? 'fa-solid fa-clipboard-list' : 'fa-solid fa-magnifying-glass-plus'}></i></span>)
                                             : ('-')}
                                         </td>
                                         <td style={{ textAlign: 'center' }}>

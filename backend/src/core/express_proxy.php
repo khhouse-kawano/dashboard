@@ -417,6 +417,9 @@ function expressProxyRequests(): array
         // v2.2.236 新規。LIFULL HOME'S の査定依頼メール → 売り反響（brokerage_listings）。⚠️ ① に PHP ハンドラは無い（② だけ）
         //   ⚠️ GAS（HomesSaleAssessmentToDashboard）は ② に直接送る。① を通る経路は確認用
         'homes_sale_assessment_entry',
+        // v2.2.318 新規。ALLGRIT の事前アンケートのメール → 反響の remarks に足す。⚠️ ① に PHP ハンドラは無い（② だけ）
+        //   ⚠️ GAS（AllgritOrderSurveyMail）は ② に直接送る。① を通る経路は確認用
+        'allgrit_order_survey',
 
         // -----------------------------------------------------------------
         // 2026-10-06 新規（v2.2.168）。住宅ローン金利（loan_product / loan_rate）。
@@ -995,6 +998,9 @@ function expressProxyExclusive(): array
         // v2.2.236 新規。LIFULL HOME'S の査定依頼メール → 売り反響（brokerage_listings）。⚠️ ① に PHP ハンドラは無い（② だけ）
         //   ⚠️ GAS（HomesSaleAssessmentToDashboard）は ② に直接送る。① を通る経路は確認用
         'homes_sale_assessment_entry',
+        // v2.2.318 新規。ALLGRIT の事前アンケートのメール → 反響の remarks に足す。⚠️ ① に PHP ハンドラは無い（② だけ）
+        //   ⚠️ GAS（AllgritOrderSurveyMail）は ② に直接送る。① を通る経路は確認用
+        'allgrit_order_survey',
 
         // -----------------------------------------------------------------
         // 2026-10-06 新規（v2.2.168）。住宅ローン金利（loan_product / loan_rate）。

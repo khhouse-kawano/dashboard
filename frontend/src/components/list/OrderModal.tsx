@@ -10,7 +10,9 @@ export type InquiryDetail = {
     date: string,
     medium: string,
     survey?: Survey,
-    remarks?: string
+    remarks?: string,
+    /** ALLGRIT の事前アンケート（v2.2.318。remarks から splitAllgritSurvey で分けた「見出し：値」の行） */
+    allgritSurvey?: string
 };
 
 type Props = {
@@ -70,7 +72,8 @@ const DetailTable = ({ rows }: { rows: { label: string, value: string }[] }) => 
 
 /**
  * 反響一覧（注文）の「詳細」（v2.2.316。⚠️ v2.2.315 までは事前アンケートだけの「アンケート詳細」）。
- * - 事前アンケート … ポータル以外の反響で、アンケートの回答があるとき
+ * - 事前アンケート … ポータル以外の反響で、アンケートの回答があるとき。
+ *                    v2.2.318 から ALLGRIT の反響で、ALLGRIT の事前アンケートのメールが届いたとき（allgritSurvey）も
  * - 反響内容       … remarks（「見出し：値」の行。② が作る）
  * ⚠️ どちらを出すかは ListOrder.tsx の rowDetail が決める。
  */
@@ -79,7 +82,7 @@ const OrderModal = ({ detail, onClose }: Props) => {
         ? SURVEY_FIELDS
             .map(([label, key]) => ({ label, value: String(detail.survey?.[key] ?? '').trim() }))
             .filter(r => r.value !== '')
-        : [];
+        : parseRemarks(detail?.allgritSurvey);
     const remarksRows = parseRemarks(detail?.remarks);
 
     return (
@@ -117,7 +120,7 @@ const OrderModal = ({ detail, onClose }: Props) => {
                 </div>
             </Modal.Header>
             <Modal.Body>
-                {detail?.survey && (
+                {surveyRows.length > 0 && (
                     <section className="om_section">
                         <div className="om_section_head">
                             <span className="om_icon om_icon_survey"><i className="fa-solid fa-clipboard-list" /></span>
