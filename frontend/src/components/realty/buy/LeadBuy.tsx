@@ -14,6 +14,7 @@ import LeadFilterBar, { EMPTY_FILTER, matchesFilter } from '../common/LeadFilter
 import type { LeadFilter } from '../common/LeadFilterBar';
 import LeadCall, { CallLog } from '../common/LeadCall';
 import DocumentViewer from '../documents/DocumentViewer';
+import { useNearBottom } from '../../../shared/hooks/useNearBottom';
 
 // ==========================================
 // 💡 型定義
@@ -244,15 +245,8 @@ const LeadBuy = () => {
         fetchData();
     }, []);
 
-    useEffect(() => {
-        const handleScroll = () => {
-            if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 100) {
-                setDisplayLimit(prev => prev + 15);
-            }
-        };
-        window.addEventListener('scroll', handleScroll);
-        return () => window.removeEventListener('scroll', handleScroll);
-    }, []);
+    // ⚠️ v2.2.312 共通のフックに（画面全体のスクロール・下の端から100px）
+    useNearBottom({ margin: 100, enabled: true, onReach: () => setDisplayLimit(prev => prev + 15) });
 
     /** ⚠️ v2.2.225: 期間の選択肢（以前のアプリと同じ: 月別（今期）／通期／全期間） */
     const periodOptions = useMemo(() => periodGroups(settings.fiscalStart, leads as unknown as Row[]), [settings.fiscalStart, leads]);

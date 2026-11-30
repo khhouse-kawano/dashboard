@@ -5,6 +5,7 @@ import { errorText, fmtNum, landGet, useLandMaster, type LandVendor } from './la
 import { LoadState, SelSelect, SortTh } from './LandParts';
 import LandVendorModal from './LandVendorModal';
 import { downloadCsv, fetchAllRows, stamp } from './landCsv';
+import { useNearBottom } from '../../shared/hooks/useNearBottom';
 import { LAND_CSS } from './landStyle';
 
 /**
@@ -68,15 +69,10 @@ const LandVendors = () => {
     }, [listParams]);
     const total = meta?.total ?? 0;
     const hasMore = rows.length < total;
-    const loadMoreIfNearBottom = () => {
-        const el = scrollRef.current;
-        if (!el || loading || !hasMore || el.scrollHeight - el.scrollTop - el.clientHeight >= LOAD_MORE_MARGIN) return;
-        void fetchPage(rows.length, PAGE_SIZE, false);
-    };
-    useEffect(() => {
-        loadMoreIfNearBottom();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [loading, rows.length, total]);
+    const { onScroll: loadMoreIfNearBottom } = useNearBottom({
+        ref: scrollRef, margin: LOAD_MORE_MARGIN, enabled: !loading && hasMore, recheck: [loading, rows.length, total],
+        onReach: () => { void fetchPage(rows.length, PAGE_SIZE, false); },
+    });
     /** 今の条件で全件を CSV に（移行元の業者マスタの書き出しと同じ列） */
     const [exporting, setExporting] = useState(false);
     const exportCsv = async () => {
