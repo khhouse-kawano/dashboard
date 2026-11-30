@@ -4,6 +4,7 @@ import { logger } from '../../utils/logger';
 import { brandOf, formTableBrand, questionnaireFor } from './brands';
 import { sendCustomerThanks, sendInternalNotice } from './mail';
 import { clean, cleanMultiline, dateOnly, dateTime, stamp } from './text';
+import { remarksText } from '../list/inquiryRemarks';
 
 /**
  * キャンペーンフォームの公開受付。
@@ -151,6 +152,28 @@ const readAnswers = (body: Record<string, unknown>): Answers => ({
 });
 
 /**
+ * 反響内容（inquiry_customer.remarks。v2.2.316）。「見出し：値」を1行ずつ、空の値は書かない。
+ * ⚠️ 並びと見出しは社内通知メールの「お客様情報」（mailTemplate.ts の detailBlock）と同じ。先頭にキャンペーン名。
+ * ⚠️ ① の予備（campaign_form.php の cfRemarks）と同じにすること。
+ */
+const formRemarks = (a: Answers): string => remarksText([
+    ['キャンペーン名', a.campaign],
+    ['来場希望場所', a.shop],
+    ['お名前', `${a.sei} ${a.mei}`],
+    ['お名前（カナ）', `${a.seiKana} ${a.meiKana}`],
+    ['来場希望日', a.date],
+    ['来場希望時間', a.time],
+    ['携帯番号', a.phone],
+    ['メールアドレス', a.mail],
+    ['LINE ID', a.lineId],
+    ['年齢', a.age],
+    ['郵便番号', a.zip],
+    ['住所', `${a.pref}${a.city}${a.town}${a.street}`],
+    ['お問い合わせのきっかけ', a.medium],
+    ['その他ご質問・ご要望', a.question],
+]);
+
+/**
  * 反響を受け付ける。
  *
  * ⚠️⚠️ **保存を確定させてからメールを送る。**
@@ -286,8 +309,8 @@ export const runCampaignFormEntry = async (
     values.reserved_date = a.date;
     values.reserved_time = a.time;
     values.hp_campaign = a.campaign;
-    // ⚠️ 自由記述は remarks へ。note は社内の申し送りに使われているので触らない
-    values.remarks = a.question;
+    // ⚠️ v2.2.316: remarks はフォームの入力をまとめた反響内容（反響一覧の「詳細」）。note は社内の申し送りに使われているので触らない
+    values.remarks = formRemarks(a);
     /**
      * LINE ID。⚠️ 列は NULL 可なので NOT_NULL_COLUMNS には入れない。未入力は NULL。
      * ⚠️⚠️ 列が無い DB だと Unknown column で **反響ごと保存できない**（2026-10-12_line_id_columns.sql を先に流す）。

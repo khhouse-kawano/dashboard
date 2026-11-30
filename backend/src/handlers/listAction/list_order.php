@@ -46,7 +46,7 @@ $response_medium = $stmt_medium->fetchAll(PDO::FETCH_ASSOC);
 $sql_inquiry = "SELECT id, inquiry_id, pg_id, mhl_id, mhl_url, mhl_mail, inquiry_date, medium, response_medium, first_name, last_name,
         first_name_kana, last_name_kana, mobile, landline, mail, line_id, zip, pref, city, town, street, building, brand, shop, sync, staff, area, 
         reserved_date, hp_campaign, duplicate, hotlead_url, url_params, landing_params,
-        duplicate_flag, gift_flag, support_flag, black_flag,
+        duplicate_flag, gift_flag, support_flag, black_flag, remarks,
         COALESCE((SELECT k.dup_count FROM inquiry_dup_key k WHERE k.brand = 'order' AND k.src_id = inquiry_customer.id), 0) AS dup_count
         FROM inquiry_customer WHERE first_name <> '' AND {$inquiryCond} ORDER By inquiry_date DESC";
 $stmt_inquiry = $pdo->prepare($sql_inquiry);
