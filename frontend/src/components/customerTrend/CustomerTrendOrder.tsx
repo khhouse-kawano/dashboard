@@ -13,6 +13,7 @@ import CustomerListModal from "../CustomerListModal";
 import InformationEdit from "../information/InformationEdit";
 import { descending } from '../../utils/descending';
 import PortalOnlyCheck, { isPortalCustomer } from './PortalOnlyCheck';
+import { mediumLabel } from '../../shared/format/mediumLabel';
 
 /**
  * 店舗。
@@ -479,7 +480,7 @@ const CustomerTrendOrder: React.FC = () => {
                                             <CartesianGrid stroke="#e0e0e0" strokeDasharray="3 3" />
                                             <Legend content={<CustomLegend />} />
                                             {mediumArray.map((medium, index) =>
-                                                <Bar dataKey={medium} stackId="a" fill={chartColors[index]} />
+                                                <Bar dataKey={medium} name={mediumLabel(medium)} stackId="a" fill={chartColors[index]} />
                                             )}
                                         </BarChart>
                                     </ResponsiveContainer>
@@ -530,7 +531,7 @@ const CustomerTrendOrder: React.FC = () => {
                                                 <>{(portalChecked ? mediumIndex !== 1 : true) && (<tr key={mediumIndex}>
                                                     <td className='align-middle sticky-column text-center'
                                                         rowSpan={isBudget ? 2 : 1}>
-                                                        {medium}
+                                                        {mediumLabel(medium)}
                                                     </td>
                                                     {['全期間', ...formattedMonthArray].map((month, monthIndex) => {
                                                         const total = getValue(base, monthIndex, month, 'register');
@@ -554,17 +555,17 @@ const CustomerTrendOrder: React.FC = () => {
                                                         return (
                                                             <td style={{ fontSize: '11px', letterSpacing: '.5px' }}>
                                                                 <div className={checked.register.show ? "text-white p-2 rounded" : 'text-white rounded'} style={{ backgroundColor: '#6baed6' }}>
-                                                                    {checked.register.show && <div>総反響:<span style={clickable(total.length)} onClick={() => handleShow(total, `${medium} ${month} 総反響`)}>{total.length.toLocaleString()}</span>
+                                                                    {checked.register.show && <div>総反響:<span style={clickable(total.length)} onClick={() => handleShow(total, `${mediumLabel(medium)} ${month}総反響`)}>{total.length.toLocaleString()}</span>
                                                                         {isDisplayLastYear && <span className='bg-white text-primary rounded px-1 ms-1 fw-bold'>{lastYearValue.total.toLocaleString()}</span>}</div>}
                                                                     <div className={checked.interview.show ? "rounded p-2 my-2" : "my-2 rounded p-2"} style={{ backgroundColor: '#2171b5' }}>
-                                                                        {checked.interview.show && <div>実来場:<span style={clickable(interview.length)} onClick={() => handleShow(interview, `${medium} ${month} 実来場`)}>{interview.length.toLocaleString()}</span>({isNaN(interview.length / total.length) ? 0 : Math.floor(interview.length / total.length * 100)}%)
+                                                                        {checked.interview.show && <div>実来場:<span style={clickable(interview.length)} onClick={() => handleShow(interview, `${mediumLabel(medium)} ${month}実来場`)}>{interview.length.toLocaleString()}</span>({isNaN(interview.length / total.length) ? 0 : Math.floor(interview.length / total.length * 100)}%)
                                                                             {isDisplayLastYear && <span className='bg-white text-primary rounded px-1 ms-1 fw-bold'>{lastYearValue.interview.toLocaleString()}</span>}</div>}
                                                                         <div className={checked.appointment.show ? "rounded p-2 my-2" : "my-2 rounded"} style={{ backgroundColor: '#08519c' }}>
-                                                                            {checked.appointment.show && <div>次アポ:<span style={clickable(appointment.length)} onClick={() => handleShow(appointment, `${medium} ${month} 次アポ`)}>{appointment.length.toLocaleString()}</span>({isNaN(appointment.length / interview.length) ? 0 : Math.floor(appointment.length / interview.length * 100)}%)
+                                                                            {checked.appointment.show && <div>次アポ:<span style={clickable(appointment.length)} onClick={() => handleShow(appointment, `${mediumLabel(medium)} ${month}次アポ`)}>{appointment.length.toLocaleString()}</span>({isNaN(appointment.length / interview.length) ? 0 : Math.floor(appointment.length / interview.length * 100)}%)
                                                                                 {isDisplayLastYear && <span className='bg-white text-primary rounded px-1 ms-1 fw-bold'>{lastYearValue.appointment.toLocaleString()}</span>}</div>}
                                                                         </div>
                                                                         <div className={checked.contract.show ? "rounded p-2 my-2" : "my-2 rounded"} style={{ backgroundColor: '#08306b' }}>
-                                                                            {checked.contract.show && <div>契約:<span style={clickable(contract.length)} onClick={() => handleShow(contract, `${medium} ${month} 契約`)}>{contract.length.toLocaleString()}</span>({isNaN(contract.length / interview.length) ? 0 : Math.floor(contract.length / interview.length * 100)}%)
+                                                                            {checked.contract.show && <div>契約:<span style={clickable(contract.length)} onClick={() => handleShow(contract, `${mediumLabel(medium)} ${month}契約`)}>{contract.length.toLocaleString()}</span>({isNaN(contract.length / interview.length) ? 0 : Math.floor(contract.length / interview.length * 100)}%)
                                                                                 {isDisplayLastYear && <span className='bg-white text-primary rounded px-1 ms-1 fw-bold'>{lastYearValue.contract.length.toLocaleString()}</span>}</div>}
                                                                         </div>
                                                                     </div>
