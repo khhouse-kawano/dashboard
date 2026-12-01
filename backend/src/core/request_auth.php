@@ -64,6 +64,9 @@ const REQUEST_AUTH_REQUIRED = [
     'header_staff_edit',
     // ⚠️ v2.2.319: header_staff_edit と同じ人事マスタを30件ずつ（GET。② だけ）
     'header_staff_page',
+    // ⚠️ v2.2.320: キャンペーンサマリーの顧客の一覧（顧客の名前を返す。② だけ）。集計（campaign_summary）も同じ扱いにする
+    'campaign_summary',
+    'campaign_summary_customers',
     'ice_world',
     'information',
     // ⚠️ v2.2.276: 反響一覧の重複の詳細（相手の氏名・店舗を返す。② だけ）

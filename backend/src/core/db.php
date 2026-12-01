@@ -41,6 +41,8 @@ const GET_ALLOWED_REQUESTS = [
     'land_analysis', 'land_targets', 'land_review', 'land_settings_data',
     // ⚠️ v2.2.319 システム管理の6画面を30件ずつ（② 専用。予備は今までの POST の一覧）
     'header_staff_page', 'header_auth_page', 'header_shop_page', 'security_log_page', 'sync_log_page', 'access_log_page',
+    // ⚠️ v2.2.320 キャンペーンサマリー（② 専用。予備は POST の campaignSummary）
+    'campaign_summary', 'campaign_summary_customers',
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {

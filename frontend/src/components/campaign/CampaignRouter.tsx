@@ -14,8 +14,10 @@ import FormBuilder from './FormBuilder';
  *       activeTab を見て読み込む子は**別のタブを開いて戻るまで動かない**。
  */
 const CampaignRouter = () => {
+  // ⚠️ v2.2.320 URL に ?tab=summary があればキャンペーン別反響のタブで開く（CampaignSummary.tsx が条件と一緒に出す）
+  const [initialTab] = useState(() => (new URLSearchParams(window.location.search).get('tab') === 'summary' ? 'summary' : 'list'));
   // ⚠️ 下の defaultActiveKey と同じ値にすること
-  const [activeTab, setActiveTab] = useState<string | null>('list');
+  const [activeTab, setActiveTab] = useState<string | null>(initialTab);
 
   return (
 
@@ -23,7 +25,7 @@ const CampaignRouter = () => {
       <div className="table-wrapper">
         <div className="list_table">
           <Tabs
-            defaultActiveKey="list"
+            defaultActiveKey={initialTab}
             // ⚠️ タブの幅は画面に合わせる。80vw 固定だと狭い画面で見出しが潰れる
             style={{ fontSize: '0.8rem', width: '100%' }}
             className='justify-content-center mt-3'

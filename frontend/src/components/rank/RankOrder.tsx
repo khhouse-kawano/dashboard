@@ -4,7 +4,6 @@ import { RankingStyle } from '../rankingUi';
 import Table from "react-bootstrap/Table";
 import "../SearchBox.css";
 import "bootstrap/dist/css/bootstrap.min.css";
-import Modal from 'react-bootstrap/Modal';
 import AuthContext from '../../context/AuthContext';
 import OverlayTrigger from 'react-bootstrap/OverlayTrigger';
 import Tooltip from 'react-bootstrap/Tooltip';
@@ -17,7 +16,8 @@ import { getYears } from '../../utils/getYears';
 import { staffSorter } from '../../utils/staffSorter';
 import { useIsSp } from '../../utils/isSp';
 import apiClient from '../../utils/apiClient';
-import { CustomerName, isDelete } from '../../utils/deletedCustomer';
+import CustomerListModal from '../../shared/components/CustomerListModal';
+import type { ModalCustomer } from '../../shared/components/CustomerListModal';
 import { descending } from '../../utils/descending';
 import { addMonths } from '../../utils/addMonths';
 import { readRankPeriod, useRankLoader, useRankPeriodUrl } from './rankLoad';
@@ -49,7 +49,6 @@ const RankOrder = () => {
         count: 0
     });
     const [modalList, setModalList] = useState<Customer[]>([]);
-    const [page, setPage] = useState(20);
     const [achievement, setAchievement] = useState<Achievement[]>([]);
 
     const now = new Date();
@@ -330,7 +329,6 @@ const RankOrder = () => {
 
     const modalClose = () => {
         setModalList([]);
-        setPage(20);
     };
 
     const setNewRank = async (idValue: string, newRank: string, periodValue: string) => {
@@ -614,87 +612,19 @@ const RankOrder = () => {
                     </Table>
                 </div>
             </div>
-            <Modal show={modalList.length > 0} onHide={modalClose} size='xl'>
-                <Modal.Header closeButton>
-                    <Modal.Title style={{ fontSize: '15px' }}>案件詳細</Modal.Title>
-                </Modal.Header>
-                <Modal.Body>
-                    {modalList.length === 0
-                        ? <div className="text-center mt-1 w-100"><i className='fa-solid fa-arrows-rotate sticky-column pointer spinning me-1'></i>Loading...</div>
-                        :
-                        <>
-                            <div style={{ fontSize: '10px', fontWeight: '500' }} className='text-danger mb-2'>※「見込み月」には契約見込みの月を選択する。</div>
-                            <Table bordered striped style={{ fontSize: '11px' }} className='align-middle'>
-                                <tbody>
-                                    <tr>
-                                        <td>No</td>
-                                        <td>店舗</td>
-                                        <td>担当営業(前担当)</td>
-                                        <td>お客様名</td>
-                                        <td>ランク</td>
-                                        <td>見込み月</td>
-                                        <td>反響日</td>
-                                        <td>初回来場日</td>
-                                        <td>契約日</td>
-                                        <td>商談ステップ</td>
-                                    </tr>
-                                    {modalList.slice(page - 20, page).map((item, index) => {
-                                        const currentStaff = item.staff[0] ?? '';
-                                        const prevStaff = item.staff[1] ? `(${item.staff[1]})` : '';
-                                        return <tr key={index}>
-                                            <td>{page - 20 + index + 1}</td>
-                                            <td>{item.shop}</td>
-                                            <td>{currentStaff}{prevStaff}</td>
-                                            <td>
-                                                {/* v2.2.229: 削除済みの顧客は「削除済み顧客」で押せない */}
-                                                <CustomerName row={item} onClick={() => setEditId(item.id)} style={{ display: 'inline-block' }}>
-                                                    {item.status === '契約済み' && <i className="fa-solid fa-crown pe-1"></i>}{item.customer}
-                                                </CustomerName>
-                                            </td>
-                                            <td>
-                                                <select className='target' style={{ width: '80px' }} value={item.rank}
-                                                    onChange={(e) => {
-                                                        setNewRank(item.id, e.target.value, '');
-                                                    }}>
-                                                    <option value=''>未設定</option>
-                                                    {['Sランク', 'Aランク', 'Bランク', 'Cランク', 'Dランク', 'Eランク'].map(rank => {
-                                                        return <option value={rank} key={rank} selected={rank === item.rank}>{rank}</option>
-                                                    }
-                                                    )}
-                                                </select>
-                                            </td>
-                                            <td>
-                                                <select className='target' style={{ width: '80px' }} value={item.rank_period || targetMonth}
-                                                    onChange={(e) => {
-                                                        setNewRank(item.id, '', e.target.value);
-                                                    }}>
-                                                    {[targetMonth,
-                                                        addMonths(targetMonth, 1),
-                                                        addMonths(targetMonth, 2)].map(period => {
-                                                            return <option value={period} key={period} selected={period === item.rank_period}>{period}</option>
-                                                        }
-                                                        )}
-                                                </select></td>
-                                            <td>{dateFormate(item.register)}</td>
-                                            <td>{dateFormate(item.interview)}</td>
-                                            <td>{dateFormate(item.contract)}</td>
-                                            <td>{isDelete(item)
-                                                ? <div className="text-secondary text-center">-</div>
-                                                : <div className="bg-danger text-white rounded text-center px-3 py-1 mx-auto" style={{ width: 'fit-content', cursor: 'pointer' }}
-                                                    onClick={() => setInterviewId(item.id)}>表示</div>}</td>
-                                        </tr>
-                                    })}
-                                </tbody>
-                            </Table>
-                            <div className="d-flex justify-content-around" style={{ fontSize: '12px' }}>
-                                <div className="text-primary" style={{ cursor: 'pointer' }}
-                                    onClick={() => setPage(page - 20)}>{(modalList.length > 20 && page > 20) && '前の20件'}</div>
-                                <div className="text-primary" style={{ cursor: 'pointer' }}
-                                    onClick={() => setPage(page + 20)}>{(modalList.length > 20 && modalList.length > page) && '次の20件'}</div>
-                            </div>
-                        </>}
-                </Modal.Body>
-            </Modal>
+            {/* v2.2.320 案件詳細のモーダルは共通の部品に（shared/components/CustomerListModal.tsx。列・動きは以前と同じ） */}
+            <CustomerListModal
+                show={modalList.length > 0}
+                customers={modalList as unknown as ModalCustomer[]}
+                onClose={modalClose}
+                onEdit={setEditId}
+                onInterview={setInterviewId}
+                rankEdit={{
+                    months: [targetMonth, addMonths(targetMonth, 1), addMonths(targetMonth, 2)],
+                    defaultMonth: targetMonth,
+                    onChange: (id, rank, period) => { void setNewRank(id, rank, period); },
+                }}
+            />
             <InterviewLog idValue={interviewId} setInterviewId={setInterviewId} />
             <InformationEdit id={editId} token={token} onClose={closeInformationEdit} authority={authority} />
         </div>
