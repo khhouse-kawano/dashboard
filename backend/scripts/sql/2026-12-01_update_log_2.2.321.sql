@@ -61,7 +61,7 @@ CREATE TABLE IF NOT EXISTS kaeru_estate_property (
   `contracted_month` text DEFAULT NULL COMMENT '物件成約年月',
   `info_source` text DEFAULT NULL COMMENT '情報元',
   `register_method` text DEFAULT NULL COMMENT '物件登録方法区分',
-  `display_flag` text DEFAULT NULL COMMENT '物件表示設定フラグ',
+  `display_flag` text DEFAULT NULL COMMENT '物件表示設定フラグ（1＝公開・2＝非公開・0＝未設定と推定）。⚠️ 公開物件を返す API を作るときは display_flag = ''1'' で絞る（2026-12-01 に公開物件のリストと照合：公開リスト68件＝フラグ1の鹿児島県の物件。宮崎・熊本・大分のフラグ1も公開）',
   `image_flag` text DEFAULT NULL COMMENT '物件画像存在フラグ',
   `latlng_flag` text DEFAULT NULL COMMENT '物件経度緯度設定フラグ',
   `origin_agent` text DEFAULT NULL COMMENT '元付業者名',
@@ -137,6 +137,7 @@ INSERT INTO table_definition (table_name, title, business, description, source, 
 読むもの：まだ無い（画面は今後）。
 ⚠️ CSV は Shift_JIS（CP932）。sync が UTF-8 に直して送る。列は CSV の104列と同じ並び（features/kaeruEstate.ts の COLUMNS）。値はすべて文字のまま（価格は万円。例 2280.0000）。番地の頭の「''」は外す。
 ⚠️ いえらぶの物件DB（property_db）とは物件番号でつながらない。物件名称のゆれを除いて property_db にちょうど1件あり、土地面積も同じときだけ property_db_id に入れる（2026-12-01 の CSV では475件中263件）。
+⚠️ 公開・非公開は display_flag（1＝公開）。公開物件を返す API はこの列で絞る。
 ⚠️ CSV から消えた物件は消さずに listed = 0。ただし1回に来た件数が載っている物件の半分に満たないときは印を付けない（CSV が途中までしか取れなかったときのため）。', '改修', '2.2.321', NOW())
   ON DUPLICATE KEY UPDATE updated_version = IF(title <=> VALUES(title) AND business <=> VALUES(business) AND description <=> VALUES(description) AND source <=> VALUES(source), updated_version, VALUES(updated_version)),
     updated_at = IF(title <=> VALUES(title) AND business <=> VALUES(business) AND description <=> VALUES(description) AND source <=> VALUES(source), updated_at, VALUES(updated_at)),
@@ -191,7 +192,7 @@ INSERT INTO column_definition (table_name, column_name, description, source, upd
   ('kaeru_estate_property', 'contracted_month', '物件成約年月', '改修', '2.2.321', NOW()),
   ('kaeru_estate_property', 'info_source', '情報元', '改修', '2.2.321', NOW()),
   ('kaeru_estate_property', 'register_method', '物件登録方法区分', '改修', '2.2.321', NOW()),
-  ('kaeru_estate_property', 'display_flag', '物件表示設定フラグ', '改修', '2.2.321', NOW()),
+  ('kaeru_estate_property', 'display_flag', '物件表示設定フラグ（1＝公開・2＝非公開・0＝未設定と推定）。⚠️ 公開物件を返す API を作るときは display_flag = ''1'' で絞る（2026-12-01 に estaterobo の公開物件のリストと照合：公開リスト68件＝フラグ1の鹿児島県の物件。宮崎・熊本・大分のフラグ1の97件も公開。公開リストは鹿児島県で絞って出したものと推定）。2026-12-01 の全リストではフラグ1が165件・2が309件・0が1件', '推論', '2.2.321', NOW()),
   ('kaeru_estate_property', 'image_flag', '物件画像存在フラグ', '改修', '2.2.321', NOW()),
   ('kaeru_estate_property', 'latlng_flag', '物件経度緯度設定フラグ', '改修', '2.2.321', NOW()),
   ('kaeru_estate_property', 'origin_agent', '元付業者名', '改修', '2.2.321', NOW()),
