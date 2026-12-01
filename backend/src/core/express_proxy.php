@@ -441,6 +441,9 @@ function expressProxyRequests(): array
         'security_log_page',
         'sync_log_page',
         'access_log_page',
+        // ⚠️ v2.2.320: キャンペーンサマリーを期間の分だけ（GET。② だけ。features/campaignSummaryPage.ts）。⚠️ db.php の GET_ALLOWED_REQUESTS にも入れてある
+        'campaign_summary',
+        'campaign_summary_customers',
         // ⚠️ v2.2.259: sync の実行結果（② だけ。Master）。⚠️ 書き込み（sync_log:write）は sync が ② へ直接送るので入れない
         'sync_log_list',
         // ⚠️ v2.2.266: 画面のアクセス記録（features/accessLog.ts）。access_log は書き込み（② だけ）、access_log_list は Master
@@ -1029,6 +1032,9 @@ function expressProxyExclusive(): array
         'security_log_page',
         'sync_log_page',
         'access_log_page',
+        // ⚠️ v2.2.320: キャンペーンサマリーを期間の分だけ（GET。② だけ。features/campaignSummaryPage.ts）。⚠️ db.php の GET_ALLOWED_REQUESTS にも入れてある
+        'campaign_summary',
+        'campaign_summary_customers',
         // ⚠️ v2.2.259: sync の実行結果（② だけ。Master）。⚠️ 書き込み（sync_log:write）は sync が ② へ直接送るので入れない
         'sync_log_list',
         // ⚠️ v2.2.266: 画面のアクセス記録（② だけ）。⚠️ heartbeat は ① に PHP があるので入れない
