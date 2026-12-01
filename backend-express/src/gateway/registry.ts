@@ -131,6 +131,7 @@ import {
 import { runCampaignFormEntry, runCampaignFormPublic } from '../features/campaignForm/entry';
 import { runKengakuCloudEntry } from '../features/kengakuCloud/entry';
 import { runCampaignSummary } from '../features/campaignSummary';
+import { runCampaignSummaryCustomers, runCampaignSummaryPage } from '../features/campaignSummaryPage';
 import { runDailyReport } from '../features/dailyReport';
 import { runLostList } from '../features/lostList';
 import { runCompetitor } from '../features/competitor';
@@ -3352,6 +3353,27 @@ register({
   phpSource: 'backend/src/handlers/campaignSummary.php',
   auth: 'staff',
   handler: async () => runCampaignSummary(),
+});
+
+/**
+ * v2.2.320 キャンペーンサマリーを期間の分だけ ② で数える（GET。features/campaignSummaryPage.ts）。
+ * ⚠️ GET は roll を受けないので request を2つに分けた。① の db.php の GET_ALLOWED_REQUESTS と express_proxy.php の2つのリストに入れてある。
+ * ⚠️ 画面は GET が落ちたら今までの POST（campaignSummary）で全件を読み、画面で数える。
+ */
+register({
+  request: 'campaign_summary',
+  summary: 'キャンペーンサマリーの集計の行を30行ずつ（キャンペーンごと／ブランド・店舗ごと）。合計と店舗の一覧は最初のページだけ',
+  phpSource: '（新規。PHP版なし。予備は POST の campaignSummary）',
+  auth: 'staff',
+  handler: async (ctx) => runCampaignSummaryPage(ctx.body),
+});
+register({
+  request: 'campaign_summary_customers',
+  summary: 'キャンペーンサマリーの数字を押したときの顧客の一覧（RankOrder の「案件詳細」と同じ列）',
+  // ⚠️ 予備は無い（今までの POST の campaignSummary は顧客の名前などを返さないため）。② に届かないときは画面が一覧を出せないと伝える
+  phpSource: '（新規。PHP版なし。② だけ）',
+  auth: 'staff',
+  handler: async (ctx) => runCampaignSummaryCustomers(ctx.body),
 });
 
 // ---------------------------------------------------------------------------
