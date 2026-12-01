@@ -43,6 +43,8 @@ const GET_ALLOWED_REQUESTS = [
     'header_staff_page', 'header_auth_page', 'header_shop_page', 'security_log_page', 'sync_log_page', 'access_log_page',
     // ⚠️ v2.2.320 キャンペーンサマリー（② 専用。予備は POST の campaignSummary）
     'campaign_summary', 'campaign_summary_customers',
+    // ⚠️ v2.2.324 オーナーズハウスの管理画面の一覧（② 専用。予備は POST の owners_house_admin_list）
+    'owners_house_admin_page',
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {

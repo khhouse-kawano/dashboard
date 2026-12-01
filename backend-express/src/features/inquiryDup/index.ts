@@ -8,10 +8,11 @@ import { refreshDupKeysSafely } from './refresh';
  * 重複の詳細（v2.2.276。② だけ。画面の list/DuplicateBadge.tsx が開いたときに取る）。
  *
  * 本文: { request: 'inquiryDup', category: 'order' | 'spec' | 'used', id: 反響の表の id }
- * 応答: { status: 'success', items: [{ brand, id, inquiry_id, inquiry_date, medium, response_medium, shop, category, staff, sync, name, by_mail, by_mobile }] }
+ * 応答: { status: 'success', items: [{ brand, id, inquiry_id, inquiry_date, medium, response_medium, shop, category, staff, sync, pg_id, name, by_mail, by_mobile }] }
  *
  * ⚠️ 一致したのがメールか携帯かだけを返し、⚠️ 相手のメール・電話番号の値そのものは返さない。
  * ⚠️ 相手は注文・建売・中古の3つの表から探す（inquiry_dup_key の鍵で）。⚠️ 自分は除く。
+ * ⚠️ v2.2.324: pg_id（取込先の顧客の id）も返す。画面は取込済みで同じ事業の相手なら、その顧客の編集を開ける。
  */
 
 export interface InquiryDupResult {
@@ -43,6 +44,7 @@ interface DetailRow extends RowDataPacket {
   category: string | null;
   staff: string;
   sync: number;
+  pg_id: string | null;
 }
 
 const fail = (httpStatus: number, message: string): InquiryDupResult => ({ httpStatus, body: { status: 'error', message } });
@@ -78,7 +80,7 @@ export const runInquiryDup = async (body: Record<string, unknown>): Promise<Inqu
     // ⚠️ category（取引区分）は中古の表にしかない
     const categoryColumn = target === 'used' ? 'category' : 'NULL AS category';
     const rows = await query<DetailRow>(
-      `SELECT id, inquiry_id, inquiry_date, medium, response_medium, first_name, last_name, shop, ${categoryColumn}, staff, sync
+      `SELECT id, inquiry_id, inquiry_date, medium, response_medium, first_name, last_name, shop, ${categoryColumn}, staff, sync, pg_id
          FROM ${DUP_TABLES[target]} WHERE id IN (${mine.map(() => '?').join(', ')})`,
       mine.map((p) => p.src_id)
     );
@@ -95,6 +97,7 @@ export const runInquiryDup = async (body: Record<string, unknown>): Promise<Inqu
         category: r.category,
         staff: r.staff,
         sync: Number(r.sync),
+        pg_id: r.pg_id ?? '',
         name: `${r.first_name ?? ''}${r.last_name ?? ''}`,
         by_mail: Number(m?.by_mail ?? 0) === 1,
         by_mobile: Number(m?.by_mobile ?? 0) === 1,

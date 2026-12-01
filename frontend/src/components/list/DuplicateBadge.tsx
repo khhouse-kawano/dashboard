@@ -10,6 +10,8 @@ import { mediumLabel } from '../../shared/format/mediumLabel';
  * ⚠️ 重複 … 注文・建売・中古の反響をまたいで、メールアドレスか携帯番号が同じ反響（氏名は使わない）。
  * ⚠️ 件数は一覧の応答の dup_count（② の features/inquiryDup が作る表）。⚠️ 画面では判定しない。
  * ⚠️ 相手の中身は札を押したときに inquiryDup（② だけ）で取る。⚠️ 相手のメール・電話番号の値は受け取らない（一致した種類だけ）。
+ * ⚠️ v2.2.324: 「取込」の列で、取込済み（sync = 1）・同じ事業・pg_id が26文字の相手は青い札を出し、押すとこのモーダルを閉じて
+ *   一覧の顧客の編集（onOpenCustomer → 一覧の setEditId）を開く。⚠️ 別の事業の相手は開かない（一覧が持つ編集画面は自分の事業の分だけ）。
  * ─────────────────────────────────────────────
  */
 
@@ -26,6 +28,7 @@ interface DupItem {
     category: string | null;
     staff: string;
     sync: number;
+    pg_id: string;
     name: string;
     by_mail: boolean;
     by_mobile: boolean;
@@ -42,9 +45,11 @@ interface Props {
     count: number;
     /** モーダルの見出しに出す氏名 */
     name: string;
+    /** 取込済みの相手の顧客を開く（一覧の setEditId）。⚠️ 同じ事業の相手だけ呼ぶ */
+    onOpenCustomer: (pgId: string) => void;
 }
 
-const DuplicateBadge: React.FC<Props> = ({ brand, id, count, name }) => {
+const DuplicateBadge: React.FC<Props> = ({ brand, id, count, name, onOpenCustomer }) => {
     const [open, setOpen] = useState(false);
     const [items, setItems] = useState<DupItem[] | null>(null);
     const [error, setError] = useState('');
@@ -117,7 +122,14 @@ const DuplicateBadge: React.FC<Props> = ({ brand, id, count, name }) => {
                                                         {item.by_mail && <span className="dupb_tag">メール</span>}
                                                         {item.by_mobile && <span className="dupb_tag">携帯</span>}
                                                     </td>
-                                                    <td>{item.sync === 1 ? '取込済み' : '未取込'}</td>
+                                                    <td>
+                                                        {item.sync === 1 && item.brand === brand && (item.pg_id || '').length === 26 ? (
+                                                            <button type="button" className="dupb_open" title="顧客の情報を開く"
+                                                                onClick={() => { setOpen(false); onOpenCustomer(item.pg_id); }}>
+                                                                <i className="fa-solid fa-up-right-from-square" aria-hidden="true" />
+                                                            </button>
+                                                        ) : item.sync === 1 ? '取込済み' : '未取込'}
+                                                    </td>
                                                 </tr>
                                             ))}
                                         </tbody>
@@ -156,6 +168,10 @@ const CSS = `
 .dupb_match { white-space: nowrap; }
 .dupb_tag { display: inline-block; border-radius: 6px; padding: 0 6px; margin-right: 4px; font-size: 11px; font-weight: 700; color: #1d4ed8; background: #eff6ff; }
 .dupb_empty { color: #9ca3af; font-size: 12px; padding: 8px 0; }
+/* ⚠️ 一覧の取込済みの札（ListOrder の lo_badge_sync）と同じ見た目 */
+.dupb_open { display: inline-flex; align-items: center; border: none; border-radius: 6px; padding: 3px 7px; color: #fff; background: #2563eb; cursor: pointer; }
+.dupb_open:hover { background: #1d4ed8; }
+.dupb_open:focus-visible { outline: 2px solid #93c5fd; outline-offset: 1px; }
 `;
 
 export default DuplicateBadge;
