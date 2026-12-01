@@ -6,7 +6,7 @@ source: 改修
 ---
 かえるホームの物件管理（estaterobo。https://www.kaeruhome.jp/estaterobo/）の物件 CSV の写し。1行＝物件1つ（estate_id＝estaterobo の物件番号。主キー）。v2.2.321 で新規。
 書くもの：sync のタスク kaeru_estate（projects/sync の src/services/runKaeruEstate.ts）が毎回 CSV を落とし、② の kaeru_estate:import（features/kaeruEstate.ts）へ200件ずつ送る。物件番号で上書きする。
-読むもの：まだ無い（画面は今後）。
+読むもの：かえるホームの物件を渡す API（v2.2.322。② features/kaeruEstateApi.ts。GET https://api.khg-marketing.info/api/kaeru/properties と /api/kaeru/properties/{物件番号}。合い言葉 KAERU_PROPERTY_API_KEY）。最新の CSV に載っている物件（listed = 1）の、価格・所在地・物件名称・緯度経度・路線・特徴・物件表示設定フラグ・間取り・築年月・土地面積・建物面積と、1枚目の画像の URL だけを返す。画面はまだ無い。
 ⚠️ CSV は Shift_JIS（CP932）。sync が UTF-8 に直して送る。列は CSV の104列と同じ並び（features/kaeruEstate.ts の COLUMNS）。値はすべて文字のまま（価格は万円。例 2280.0000）。番地の頭の「'」は外す。
 ⚠️ いえらぶの物件DB（property_db）とは物件番号でつながらない。物件名称のゆれを除いて property_db にちょうど1件あり、土地面積も同じときだけ property_db_id に入れる（2026-12-01 の CSV では475件中263件）。
 ⚠️ 公開・非公開は display_flag（1＝公開）。公開物件を返す API はこの列で絞る。

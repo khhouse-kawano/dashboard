@@ -247,6 +247,14 @@ export const env = {
     .filter((key) => key !== ''),
 
   /**
+   * かえるホームの物件を渡す API（GET /api/kaeru/properties…）の合い言葉。（v2.2.322。features/kaeruEstateApi.ts）
+   *
+   * ⚠️ 32文字以上。⚠️ **未設定・短いときは全部 401**（素通しにしない）。⚠️ requireEnv にはしない（他の機能まで止めないため）。
+   * ⚠️ 設定先は ② VPS の .env.prod のみ。⚠️ **リポジトリに書かないこと。**
+   */
+  kaeruPropertyApiKey: (process.env.KAERU_PROPERTY_API_KEY ?? '').trim(),
+
+  /**
    * 「Claudeによる分析」（v2.2.217）が使う Anthropic の API キー。
    *
    * ⚠️ **未設定なら分析を受け付けない**（他の機能は止めないため requireEnv にはしない）。
