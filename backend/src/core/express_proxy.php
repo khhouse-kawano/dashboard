@@ -434,6 +434,13 @@ function expressProxyRequests(): array
         'loan_plan_rate_upload',
         // ⚠️ v2.2.242: セキュリティログの一覧（Master。features/securityLog.ts）
         'security_log_list',
+        // ⚠️ v2.2.319: システム管理の6画面を30件ずつ（GET。② だけ。features/headerPages.ts）。⚠️ db.php の GET_ALLOWED_REQUESTS にも入れてある
+        'header_staff_page',
+        'header_auth_page',
+        'header_shop_page',
+        'security_log_page',
+        'sync_log_page',
+        'access_log_page',
         // ⚠️ v2.2.259: sync の実行結果（② だけ。Master）。⚠️ 書き込み（sync_log:write）は sync が ② へ直接送るので入れない
         'sync_log_list',
         // ⚠️ v2.2.266: 画面のアクセス記録（features/accessLog.ts）。access_log は書き込み（② だけ）、access_log_list は Master
@@ -1015,6 +1022,13 @@ function expressProxyExclusive(): array
         'loan_plan_rate_upload',
         // ⚠️ v2.2.242: セキュリティログの一覧（Master。features/securityLog.ts）
         'security_log_list',
+        // ⚠️ v2.2.319: システム管理の6画面を30件ずつ（GET。② だけ。features/headerPages.ts）。⚠️ db.php の GET_ALLOWED_REQUESTS にも入れてある
+        'header_staff_page',
+        'header_auth_page',
+        'header_shop_page',
+        'security_log_page',
+        'sync_log_page',
+        'access_log_page',
         // ⚠️ v2.2.259: sync の実行結果（② だけ。Master）。⚠️ 書き込み（sync_log:write）は sync が ② へ直接送るので入れない
         'sync_log_list',
         // ⚠️ v2.2.266: 画面のアクセス記録（② だけ）。⚠️ heartbeat は ① に PHP があるので入れない

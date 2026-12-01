@@ -39,6 +39,8 @@ const GET_ALLOWED_REQUESTS = [
     'land_master', 'land_summary', 'land_deal_list', 'land_deal_get', 'land_vendor_list', 'land_vendor_get',
     'land_approach_list', 'land_daily', 'land_staff_candidates',
     'land_analysis', 'land_targets', 'land_review', 'land_settings_data',
+    // ⚠️ v2.2.319 システム管理の6画面を30件ずつ（② 専用。予備は今までの POST の一覧）
+    'header_staff_page', 'header_auth_page', 'header_shop_page', 'security_log_page', 'sync_log_page', 'access_log_page',
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {

@@ -164,6 +164,9 @@ import { runUpdateLog } from '../features/updateLog';
 import { getLatestLoanRates, uploadLoanRates } from '../features/loanRate';
 import { listLoanPlanRates, uploadLoanPlanRates } from '../features/loanPlanRate';
 import { listSecurityLog } from '../features/securityLog';
+import {
+  runAccessLogPage, runAuthPage, runSecurityLogPage, runShopPage, runStaffPage, runSyncLogPage,
+} from '../features/headerPages';
 import { runTableDefinition } from '../features/tableDefinition';
 import { listSyncLog, writeSyncLog } from '../features/syncLog';
 import { importSuumoKaeruActions } from '../features/suumoKaeru';
@@ -3981,6 +3984,58 @@ register({
   phpSource: 'header_staff_edit.php',
   auth: 'staff',
   handler: async () => runStaffEdit(),
+});
+
+/**
+ * v2.2.319 ヘッダー「システム管理」の6画面を30件ずつ（GET）。features/headerPages.ts 参照。
+ * ⚠️ GET は roll を受けないので request ごとに名前を分けた。① の db.php の GET_ALLOWED_REQUESTS と
+ *   express_proxy.php の2つのリストに入れてある。画面は GET が落ちたら今までの POST（header_staff_edit など）で全件を読み、画面で絞る。
+ * ⚠️ 権限は今までの一覧の request と同じ（人事・店舗は staff、ログイン権限は Master / BrandAdmin、ログ3つは Master）。
+ */
+register({
+  request: 'header_staff_page',
+  summary: '人事マスタを絞り込んで30件ずつ（年度・店舗・状態・課・役職）。課・店舗のマスタと氏名の候補は最初のページだけ',
+  phpSource: '（新規。PHP版なし。予備は POST の header_staff_edit）',
+  auth: 'staff',
+  handler: async (ctx) => runStaffPage(ctx.body),
+});
+register({
+  request: 'header_auth_page',
+  summary: 'ログイン権限を権限の順に30件ずつ。その30人の総アクセス時間も（⚠️ password / api_token / log は返さない）',
+  phpSource: '（新規。PHP版なし。予備は POST の header_edit_auth）',
+  auth: 'staff',
+  handler: async (ctx) => {
+    if (!AUTH_VIEW_AUTHORITY.includes(ctx.staff?.brand ?? '')) return forbidden(ctx);
+    return runAuthPage(ctx.body);
+  },
+});
+register({
+  request: 'header_shop_page',
+  summary: '店舗マスタを30件ずつ（① の header_shop_edit.php と同じ表）',
+  phpSource: '（新規。PHP版なし。予備は POST の header_shop_edit（①））',
+  auth: 'staff',
+  handler: async (ctx) => runShopPage(ctx.body),
+});
+register({
+  request: 'security_log_page',
+  summary: 'セキュリティログを30件ずつ（並べ替え・要注意の IP だけも ②）。KPI・要注意の IP は最初のページだけ',
+  phpSource: '（新規。PHP版なし。予備は POST の security_log_list）',
+  auth: 'master',
+  handler: async (ctx) => runSecurityLogPage(ctx.body),
+});
+register({
+  request: 'sync_log_page',
+  summary: 'ポータル連携ログの履歴を30件ずつ。状態ごとの数・タスクごとの最新は最初のページだけ',
+  phpSource: '（新規。PHP版なし。予備は POST の sync_log_list）',
+  auth: 'master',
+  handler: async (ctx) => runSyncLogPage(ctx.body),
+});
+register({
+  request: 'access_log_page',
+  summary: 'アクセス記録の明細を30件ずつ。KPI・画面ごと・担当者ごとは最初のページだけ',
+  phpSource: '（新規。PHP版なし。予備は POST の access_log_list）',
+  auth: 'master',
+  handler: async (ctx) => runAccessLogPage(ctx.body),
 });
 
 /**

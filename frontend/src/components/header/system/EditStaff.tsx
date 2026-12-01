@@ -1,10 +1,13 @@
-import React, { useState, useEffect, useContext, useRef } from 'react'
+import React, { useState, useEffect, useContext, useRef, useMemo } from 'react'
 import Table from 'react-bootstrap/Table';
 import BsForm from 'react-bootstrap/Form';
 import apiClient from '../../../utils/apiClient';
 import AuthContext from '../../../context/AuthContext';
 import { getYears } from '../../../utils/getYears';
 import { descending } from '../../../utils/descending';
+import { usePagedList } from '../../../shared/hooks/usePagedList';
+import { useListUrlSync } from '../../database/listUrl';
+import { filterStaff, orderStaff } from './headerPageRules';
 
 /**
  * 人事マスタ（staff_list テーブル）の編集画面。
@@ -21,19 +24,60 @@ type Shop = Record<string, string>;
 
 const POSITION_OPTIONS = ['一般', '常務', '部長', '課長', '課長代理', '店長', '店長代理', 'IC', '管理用'];
 
+/** 今年度（⚠️ 5月までは前の年の年度。以前の画面と同じ） */
+const currentPeriod = (): string => {
+        const now = new Date();
+        return String(now.getMonth() <= 4 ? now.getFullYear() : now.getFullYear() + 1);
+};
+
+/** ② に届かないときの予備：今までの POST の header_staff_edit（全件）を読み、② と同じ式で絞って並べる */
+const loadAllStaff = async (params: Record<string, string>) => {
+        const response = await apiClient.post('', { request: "header_staff_edit" });
+        const data = response.data ?? {};
+        return {
+                rows: orderStaff(filterStaff((data.staff ?? []) as Staff[], params)),
+                meta: { section: data.section ?? [], shop: data.shop ?? [], auth_names: data.auth_names ?? [] },
+        };
+};
+
 const EditStaff = () => {
-        const [staffList, setStaffList] = useState<Staff[]>([]);
-        const [originalStaffList, setOriginalStaffList] = useState<Staff[]>([]);
-        const [shopList, setShopList] = useState<Shop[]>([]);
-        const [sectionList, setSectionList] = useState<Section[]>([]);
-        const [targetSection, setTargetSection] = useState('');
-        const [targetShop, setTargetShop] = useState('');
-        const [targetStats, setTargetStatus] = useState('');
-        const [targetPosition, setTargetPosition] = useState('');
+        /** 開いたときの URL の条件（⚠️ state の初期値にだけ使う。キーは ② に送るキーと同じ） */
+        const [initUrl] = useState(() => new URLSearchParams(window.location.search));
+        const urlValue = (key: string) => initUrl.get(key) ?? '';
+        const [targetSection, setTargetSection] = useState(urlValue('section'));
+        const [targetShop, setTargetShop] = useState(urlValue('shop'));
+        const [targetStats, setTargetStatus] = useState(urlValue('status'));
+        const [targetPosition, setTargetPosition] = useState(urlValue('position'));
         const [newStaff, setNewStaff] = useState(false);
-        const [targetYear, setTargetYear] = useState('');
+        // ⚠️ はじめは今年度（v2.2.319 から ② が今年度の人だけを返す）
+        const [targetYear, setTargetYear] = useState(urlValue('period') || currentPeriod());
+
+        /** ② に送る条件（⚠️ 空の条件は送らない） */
+        const listParams = useMemo(() => {
+                const p: Record<string, string> = {};
+                Object.entries({ period: targetYear, section: targetSection, shop: targetShop, status: targetStats, position: targetPosition })
+                        .forEach(([k, v]) => { if (v !== '') p[k] = v; });
+                return p;
+        }, [targetYear, targetSection, targetShop, targetStats, targetPosition]);
+        /** URL に出す条件（⚠️ 既定の今年度は出さない） */
+        const urlParams = useMemo(() => {
+                const { period, ...rest } = listParams;
+                return period === currentPeriod() ? rest : listParams;
+        }, [listParams]);
+        useListUrlSync(urlParams, 1, 20, []);
+
+        /**
+         * v2.2.319 ② の header_staff_page（GET）で、絞り込んだ30名ずつを読む。表の下までスクロールすると続きを読む（usePagedList）。
+         * ⚠️ 課・店舗のマスタと氏名の候補は最初のページだけ届く（meta）。⚠️ ② に届かないときは今までの POST（全件）に切り替える。
+         */
+        const scrollRef = useRef<HTMLDivElement>(null);
+        const { rows: staffList, total, meta, loading, error, hasMore, onScroll, reload, patchRows: setStaffList } = usePagedList<Staff>({
+                request: 'header_staff_page', params: listParams, scrollRef, fallback: loadAllStaff,
+        });
+        const shopList = (meta.shop ?? []) as Shop[];
+        const sectionList = (meta.section ?? []) as Section[];
         /** 氏名サジェストの候補（staff テーブルの氏名）。入力の手間を省くためだけに使う */
-        const [authNames, setAuthNames] = useState<string[]>([]);
+        const authNames = (meta.auth_names ?? []) as string[];
         const [nameSuggestOpen, setNameSuggestOpen] = useState(false);
 
         // 氏名 input は非制御（uncontrolled）にして ref から値を読む。
@@ -52,10 +96,12 @@ const EditStaff = () => {
                         if (nameKeywordTimer.current) clearTimeout(nameKeywordTimer.current);
                 };
         }, []);
-        const now = new Date();
-        const year = now.getFullYear();
-        const thisYear = now.getMonth() <= 4 ? year : year + 1;
-
+        /**
+         * ⚠️⚠️ **課と店舗は空から始める**（2026-10-05）。
+         *   ⚠️ 以前はマスタの先頭（鹿児島営業1課・KH霧島店）を入れていた。
+         *   ⚠️ ⚠️ **選んだように見えるので、触らずに登録されて気づけなかった。**
+         *     ⚠️ 実際に「入力していないのに KH霧島店 で保存される」と報告があった。
+         */
         const [newStaffData, setNewStaffData] = useState<Staff>({
                 khg_id: '',
                 name: '',
@@ -69,7 +115,7 @@ const EditStaff = () => {
                 multi: '0',
                 estate: '0',
                 inside: '0',
-                period: ''
+                period: currentPeriod()
         });
 
         const { authority } = useContext(AuthContext);
@@ -77,47 +123,6 @@ const EditStaff = () => {
         const safeFormate = (value: string) => {
                 return value ?? '';
         };
-
-        useEffect(() => {
-                const fetchData = async () => {
-                        try {
-                                const response = await apiClient.post('', { request: "header_staff_edit" });
-                                setOriginalStaffList(response.data.staff);
-                                setShopList(response.data.shop);
-                                setSectionList(response.data.section);
-                                setAuthNames(response.data.auth_names ?? []);
-
-                                /**
-                                 * ⚠️⚠️ **課と店舗は空から始める**（2026-10-05）。
-                                 *   ⚠️ 以前はマスタの先頭（鹿児島営業1課・KH霧島店）を入れていた。
-                                 *   ⚠️ ⚠️ **選んだように見えるので、触らずに登録されて気づけなかった。**
-                                 *     ⚠️ 実際に「入力していないのに KH霧島店 で保存される」と報告があった。
-                                 */
-                                setNewStaffData(prev => ({
-                                        ...prev,
-                                        section: '',
-                                        shop: '',
-                                        period: String(thisYear)
-                                }));
-                        } catch (err) {
-                                console.error(err);
-                        }
-                };
-
-                fetchData();
-                setTargetYear(String(thisYear));
-        }, []);
-
-        useEffect(() => {
-                const filtered = originalStaffList.filter(o =>
-                        (targetShop ? o.shop === targetShop : true) &&
-                        (targetStats ? o.status === targetStats : true) &&
-                        (targetSection ? o.section === targetSection : true) &&
-                        (targetYear ? o.period === targetYear : true) &&
-                        (targetPosition ? o.position === targetPosition : true)
-                );
-                setStaffList(filtered);
-        }, [originalStaffList, targetShop, targetStats, targetSection, targetYear, targetPosition]);
 
         const handleChange = (id: string, key: string, value: string) => {
                 const fetchData = async () => {
@@ -174,9 +179,8 @@ const EditStaff = () => {
                                         alert('登録は完了しましたが、IDが取得できませんでした。画面を再読み込みしてください。');
                                         return;
                                 }
-                                const createdRecord = { ...newStaffData, khg_id: khgId, name, id: String(response.data.id) };
-
-                                setOriginalStaffList(prev => [createdRecord, ...prev]);
+                                // ⚠️ v2.2.319 一覧は30名ずつ読むので、読み込み済みの範囲を読み直す（② が並べた位置に出る）
+                                reload();
                                 // 行がアンマウントされるので非制御 input の値は自動的にクリアされる
                                 setNewStaff(false);
                                 setNameSuggestOpen(false);
@@ -246,25 +250,25 @@ const EditStaff = () => {
                                                 </select>
                                         </div>
                                         <div className="m-1">
-                                                <select className="form-select form-select-sm text-muted" style={{ fontSize: '12px' }} onChange={(e) => setTargetSection(e.target.value)}>
+                                                <select className="form-select form-select-sm text-muted" style={{ fontSize: '12px' }} value={targetSection} onChange={(e) => setTargetSection(e.target.value)}>
                                                         <option value=''>所属を選択</option>
                                                         {sectionList.map(section => <option key={section.name} value={section.name}>{section.name}</option>)}
                                                 </select>
                                         </div>
                                         <div className="m-1">
-                                                <select className="form-select form-select-sm text-muted" style={{ fontSize: '12px' }} onChange={(e) => setTargetPosition(e.target.value)}>
+                                                <select className="form-select form-select-sm text-muted" style={{ fontSize: '12px' }} value={targetPosition} onChange={(e) => setTargetPosition(e.target.value)}>
                                                         <option value=''>役職を選択</option>
                                                         {POSITION_OPTIONS.map(position => <option key={position} value={position}>{position}</option>)}
                                                 </select>
                                         </div>
                                         <div className="m-1">
-                                                <select className="form-select form-select-sm text-muted" style={{ fontSize: '12px' }} onChange={(e) => setTargetShop(e.target.value)}>
+                                                <select className="form-select form-select-sm text-muted" style={{ fontSize: '12px' }} value={targetShop} onChange={(e) => setTargetShop(e.target.value)}>
                                                         <option value=''>店舗を選択</option>
                                                         {shopList.map(shop => <option key={shop.shop} value={shop.shop}>{shop.shop}</option>)}
                                                 </select>
                                         </div>
                                         <div className="m-1">
-                                                <select className="form-select form-select-sm text-muted" style={{ fontSize: '12px' }} onChange={(e) => setTargetStatus(e.target.value)}>
+                                                <select className="form-select form-select-sm text-muted" style={{ fontSize: '12px' }} value={targetStats} onChange={(e) => setTargetStatus(e.target.value)}>
                                                         <option value=''>ステータスを選択</option>
                                                         <option value='在籍'>在籍</option>
                                                         <option value='休職'>休職</option>
@@ -294,7 +298,13 @@ const EditStaff = () => {
                                         </div>
                                 </div>
 
-                                <div className="table-responsive" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
+                                {error !== '' && <div className="alert alert-danger py-2" style={{ fontSize: '12px' }}>{error}</div>}
+                                <div className="text-muted mb-2" style={{ fontSize: '12px' }}>
+                                        {total.toLocaleString()} 名{hasMore && '（下へスクロールすると続きを読みます）'}
+                                </div>
+
+                                {/* ⚠️ v2.2.319 この枠の中のスクロールで続きを読む */}
+                                <div className="table-responsive" ref={scrollRef} onScroll={onScroll} style={{ maxHeight: '70vh', overflowY: 'auto' }}>
                                         <Table hover className="align-middle mb-0" style={{ minWidth: '1810px' }}>
                                                 <thead style={{ position: 'sticky', top: 0, zIndex: 10 }}>
                                                         <tr className="text-secondary border-bottom" style={{ fontSize: '12px' }}>
@@ -519,11 +529,8 @@ const EditStaff = () => {
                                                                 </td>
                                                         </tr>}
 
-                                                        {/* 既存スタッフ一覧 */}
-                                                        {[...staffList.filter(s => s.khg_id).sort((a, b) => {
-                                                                return Number(a.khg_id) - Number(b.khg_id);
-                                                        }), ...staffList.filter(s => !s.khg_id)]
-                                                                .map((item, index) => (
+                                                        {/* 既存スタッフ一覧（⚠️ v2.2.319 並び（ID の順・ID の無い人は後ろ）は ② が決める。headerPageRules.ts の orderStaff） */}
+                                                        {staffList.map((item, index) => (
                                                                         <tr key={item.id ?? index} className="border-bottom" style={{ transition: 'background-color 0.15s ease' }}>
                                                                                 <td className="text-center text-muted" style={{ fontSize: '12px' }}>{item.khg_id ?? '-'}</td>
                                                                                 <td className="p-2">
@@ -696,6 +703,11 @@ const EditStaff = () => {
                                                                                 </td>
                                                                         </tr>
                                                                 ))}
+                                                        {(loading || hasMore) && (
+                                                                <tr><td colSpan={13} className="text-center text-muted py-3" style={{ fontSize: '12px' }}>
+                                                                        {loading ? '読み込み中…' : `${staffList.length} / ${total} 名（下へスクロールすると続きを読みます）`}
+                                                                </td></tr>
+                                                        )}
                                                 </tbody>
                                         </Table>
                                 </div>

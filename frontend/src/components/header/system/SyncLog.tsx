@@ -1,5 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import apiClient from '../../../utils/apiClient';
+import { usePagedList } from '../../../shared/hooks/usePagedList';
+import { useListUrlSync } from '../../database/listUrl';
+import { compareBy, syncCounts } from './headerPageRules';
 
 /**
  * ポータル連携ログ（v2.2.259 新規。v2.2.266 で「同期の実行結果」から改名）。ヘッダーの「システム管理 → ポータル連携ログ」（⚠️ Master だけ。headerScreens.tsx）。
@@ -41,15 +44,29 @@ interface LatestRow {
     failures_7d: number;
 }
 
-interface ListResponse {
-    status: string;
+/** 最初のページだけに届くもの（v2.2.319。履歴の行は rows で30件ずつ） */
+interface ListMeta {
     from: string;
     to: string;
-    rows: LogRow[];
     latest: LatestRow[];
     tasks: string[];
     limit: number;
+    /** 状態ごとの数（期間・絞り込みの行すべて） */
+    counts: Record<SyncStatus, number>;
 }
+
+/** ② に送る条件（⚠️ キーは URL と同じ） */
+type Conditions = { from: string; to: string; task: string; status: string; sort: string; dir: string };
+const DEFAULT_SORT = { key: 'started_at', dir: 'desc' };
+
+/** ② に届かないときの予備：今までの POST の sync_log_list を読み、② と同じ式で並べる */
+const loadAllLogs = async (p: Record<string, string>) => {
+    const res = await apiClient.post('', { request: 'sync_log_list', from: p.from ?? '', to: p.to ?? '', task: p.task ?? '', status: p.status ?? '' });
+    const { rows = [], status, ...meta } = res.data ?? {};
+    if (status !== 'success') throw new Error('unexpected response');
+    const sorted = [...(rows as LogRow[])].sort(compareBy(p.sort ?? DEFAULT_SORT.key, (p.dir ?? DEFAULT_SORT.dir) === 'asc' ? 'asc' : 'desc'));
+    return { rows: sorted, meta: { ...meta, counts: syncCounts(rows as LogRow[]) } };
+};
 
 const STATUS: Record<SyncStatus, { label: string; tone: 'ok' | 'warn' | 'bad' }> = {
     success: { label: '成功', tone: 'ok' },
@@ -125,57 +142,52 @@ const isStale = (l: LatestRow): boolean => {
 type SortKey = 'started_at' | 'task' | 'status' | 'duration_ms' | 'route';
 
 const SyncLog = () => {
-    const [from, setFrom] = useState('');
-    const [to, setTo] = useState('');
-    const [task, setTask] = useState('');
-    const [status, setStatus] = useState('');
-    const [data, setData] = useState<ListResponse | null>(null);
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState('');
-    const [sortKey, setSortKey] = useState<SortKey>('started_at');
-    const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+    /** 開いたときの URL の条件（⚠️ state の初期値にだけ使う） */
+    const [initUrl] = useState(() => new URLSearchParams(window.location.search));
+    const urlValue = (key: string) => initUrl.get(key) ?? '';
+    const initial: Conditions = {
+        from: urlValue('from'), to: urlValue('to'), task: urlValue('task'), status: urlValue('status'),
+        sort: urlValue('sort') || DEFAULT_SORT.key, dir: urlValue('dir') === 'asc' ? 'asc' : urlValue('dir') === 'desc' ? 'desc' : DEFAULT_SORT.dir,
+    };
+    /** 入力欄（⚠️ 「表示」で cond に移す） */
+    const [from, setFrom] = useState(initial.from);
+    const [to, setTo] = useState(initial.to);
+    const [task, setTask] = useState(initial.task);
+    const [status, setStatus] = useState(initial.status);
+    /** ② に送っている条件（⚠️ 変わったら初めの30件から読み直す） */
+    const [cond, setCond] = useState<Conditions>(initial);
+    const sortKey = cond.sort as SortKey;
+    const sortOrder = cond.dir === 'asc' ? 'asc' : 'desc';
     const [open, setOpen] = useState<number | null>(null);
 
-    /** ⚠️ 期間・タスク・状態は ② で絞る（新しい順に上限まで返るため、画面で絞ると古い行が抜ける） */
-    const load = useCallback(async (filter: { from: string; to: string; task: string; status: string }) => {
-        setLoading(true);
-        setError('');
-        try {
-            const res = await apiClient.post('', { request: 'sync_log_list', ...filter });
-            const body = res.data as ListResponse;
-            if (body?.status !== 'success') throw new Error('unexpected response');
-            setData(body);
-            setFrom(body.from);
-            setTo(body.to);
-        } catch (e) {
-            console.error('ポータル連携ログの取得に失敗しました:', e);
-            setError('ポータル連携ログを読み込めませんでした。時間をおいて「表示」を押してください。');
-        } finally {
-            setLoading(false);
-        }
-    }, []);
+    /** ② に送る条件・URL（⚠️ 空の条件と既定の並びは出さない。⚠️ 期間が空なら ② が直近7日にする） */
+    const listParams = useMemo(() => {
+        const p: Record<string, string> = {};
+        (['from', 'to', 'task', 'status'] as const).forEach((k) => { if (cond[k] !== '') p[k] = cond[k]; });
+        if (cond.sort !== DEFAULT_SORT.key || cond.dir !== DEFAULT_SORT.dir) { p.sort = cond.sort; p.dir = cond.dir; }
+        return p;
+    }, [cond]);
+    useListUrlSync(listParams, 1, 20, []);
 
-    // ⚠️ 開いたときは期間を ② に任せる（直近7日）
-    useEffect(() => { void load({ from: '', to: '', task: '', status: '' }); }, [load]);
+    /**
+     * v2.2.319 ② の sync_log_page（GET）で、履歴を並べた30件ずつ読む。表の下までスクロールすると続きを読む（usePagedList）。
+     * ⚠️ 状態ごとの数・タスクごとの最新は最初のページだけ届く（meta）。⚠️ ② に届かないときは今までの POST の sync_log_list に切り替える。
+     */
+    const historyRef = useRef<HTMLDivElement>(null);
+    const { rows, total, meta, loading, error, hasMore, onScroll } = usePagedList<LogRow>({
+        request: 'sync_log_page', params: listParams, scrollRef: historyRef, fallback: loadAllLogs,
+    });
+    const data = meta.latest ? (meta as unknown as ListMeta) : null;
 
-    const apply = (next: Partial<{ task: string; status: string }> = {}) =>
-        void load({ from, to, task: next.task ?? task, status: next.status ?? status });
-
-    const rows = useMemo(() => {
-        const dir = sortOrder === 'asc' ? 1 : -1;
-        return [...(data?.rows ?? [])].sort((a, b) => {
-            const av = a[sortKey] ?? '';
-            const bv = b[sortKey] ?? '';
-            if (typeof av === 'number' && typeof bv === 'number') return (av - bv) * dir;
-            return String(av).localeCompare(String(bv), 'ja') * dir;
-        });
-    }, [data, sortKey, sortOrder]);
-
-    const counts = useMemo(() => {
-        const c: Record<SyncStatus, number> = { success: 0, partial: 0, failure: 0 };
-        for (const r of data?.rows ?? []) c[r.status] = (c[r.status] ?? 0) + 1;
-        return c;
+    // ⚠️ 期間を空で送ったときは ② が決めた期間（直近7日）を入力欄に出す
+    useEffect(() => {
+        if (data && from === '' && to === '') { setFrom(data.from); setTo(data.to); }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [data]);
+
+    const apply = (next: Partial<Conditions> = {}) => setCond((c) => ({ ...c, from, to, task, status, ...next }));
+
+    const counts: Record<SyncStatus, number> = data?.counts ?? { success: 0, partial: 0, failure: 0 };
 
     const latest = useMemo(() => [...(data?.latest ?? [])].sort((a, b) =>
         Number(isStale(b)) - Number(isStale(a)) || labelOf(a.task).localeCompare(labelOf(b.task), 'ja')), [data]);
@@ -185,10 +197,9 @@ const SyncLog = () => {
         const active = sortKey === key;
         return (
             <th className="sy_th sy_th_sort" style={{ width }} title="クリックで並べ替え"
-                onClick={() => {
-                    if (active) setSortOrder((p) => (p === 'asc' ? 'desc' : 'asc'));
-                    else { setSortKey(key); setSortOrder(key === 'started_at' || key === 'duration_ms' ? 'desc' : 'asc'); }
-                }}>
+                onClick={() => setCond((c) => (active
+                    ? { ...c, dir: c.dir === 'asc' ? 'desc' : 'asc' }
+                    : { ...c, sort: key, dir: key === 'started_at' || key === 'duration_ms' ? 'desc' : 'asc' }))}>
                 {label}<span className={`sy_sort_icon${active ? ' is_active' : ''}`}>{active ? (sortOrder === 'asc' ? '▲' : '▼') : '⇅'}</span>
             </th>
         );
@@ -300,7 +311,7 @@ const SyncLog = () => {
                 {data && (
                     <>
                         <div className="sy_kpi">
-                            {kpi('実行（期間）', data.rows.length)}
+                            {kpi('実行（期間）', total)}
                             {kpi('成功', counts.success)}
                             {kpi('一部失敗', counts.partial, 'warn')}
                             {kpi('失敗', counts.failure, 'bad')}
@@ -352,11 +363,11 @@ const SyncLog = () => {
 
                         <div className="sy_caution">
                             「最後の成功」が{STALE_HOURS}時間以上前・記録なしのタスクは赤で出し、上に並べます。一部失敗は、最後まで動いたが途中で失敗があったもの（例：3店舗のうち1店舗が取れない）です。
-                            {data.rows.length >= data.limit && <><br />⚠️ 新しい順に {data.limit.toLocaleString()} 行までを出しています。期間を短くするか、タスク・状態で絞ってください。</>}
+                            {total >= data.limit &&<><br />⚠️ 新しい順に {data.limit.toLocaleString()} 行までを出しています。期間を短くするか、タスク・状態で絞ってください。</>}
                         </div>
 
                         <div className="sy_h">履歴</div>
-                        <div className="sy_table_wrap is_history">
+                        <div className="sy_table_wrap is_history" ref={historyRef} onScroll={onScroll}>
                             <table className="sy_table">
                                 <thead>
                                     <tr>
@@ -395,6 +406,11 @@ const SyncLog = () => {
                                             </tr>
                                         );
                                     })}
+                                    {rows.length > 0 && (hasMore || loading) && (
+                                        <tr><td className="sy_td sy_empty" colSpan={6}>
+                                            {loading ? '読み込み中…' : `${rows.length.toLocaleString()} / ${total.toLocaleString()} 行を表示中（下までスクロールすると続きを読みます）`}
+                                        </td></tr>
+                                    )}
                                 </tbody>
                             </table>
                         </div>
