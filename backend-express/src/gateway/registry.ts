@@ -171,6 +171,7 @@ import {
 import { runTableDefinition } from '../features/tableDefinition';
 import { listSyncLog, writeSyncLog } from '../features/syncLog';
 import { importSuumoKaeruActions } from '../features/suumoKaeru';
+import { importKaeruEstate } from '../features/kaeruEstate';
 import { BUDGET_TABLE_AUTHORITY, listBudgetTable, uploadBudgetTable } from '../features/budgetTable';
 import { CALL_STATUS_AUTHORITY, adminCallStatus, listCallStatusOptions, saveCallStatus, saveInsideStaff } from '../features/callStatusMaster';
 import { runBeforeSurveyEntry } from '../features/beforeSurvey/entry';
@@ -3738,6 +3739,25 @@ register({
   auth: 'none',
   handler: async (ctx) => {
     const result = await importSuumoKaeruActions(ctx.body);
+    if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+    return result.body;
+  },
+});
+
+/**
+ * かえるホームの物件管理（estaterobo）の物件 CSV を取り込む（v2.2.321）。features/kaeruEstate.ts 参照。
+ *
+ * ⚠️ sync（タスク kaeru_estate）が ② へ直接送る（① を通さない。① の express_proxy.php にも入れない）。ログイン無し・合い言葉（SYNC_LOG_SECRET）。
+ *   ⚠️ 合い言葉の総当たりは publicFormRateLimit.ts の syncLogLimiter（失敗だけを数える）。
+ */
+register({
+  request: 'kaeru_estate',
+  roll: 'import',
+  summary: '【書き込み】かえるホームの物件 CSV（estaterobo）を kaeru_estate_property へ（合い言葉で確かめる）',
+  phpSource: '（新規。PHP版なし）',
+  auth: 'none',
+  handler: async (ctx) => {
+    const result = await importKaeruEstate(ctx.body);
     if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
     return result.body;
   },
