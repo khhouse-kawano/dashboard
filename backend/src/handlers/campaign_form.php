@@ -32,6 +32,9 @@
 
 date_default_timezone_set('Asia/Tokyo');
 
+// ⚠️ v2.2.325 ラストクリック媒体・認知媒体（② の inquiryMedia と同じ決まり）
+require_once __DIR__ . '/../core/last_click.php';
+
 const CF_RATE_LIMIT = 30;
 const CF_RATE_WINDOW = 60;
 const CF_DEDUP_SECONDS = 600;
@@ -201,6 +204,7 @@ function cfDetailBlock(array $v): string
         . cfLine('年齢', $v['age'])
         . $address
         . cfLine('お問い合わせのきっかけ', $v['medium'])
+        . cfLine('当社を知ったきっかけ', str_replace(',', '、', $v['awareness'] ?? ''))
         . cfLine('その他ご質問・ご要望', $v['question']);
 }
 
@@ -224,6 +228,7 @@ function cfRemarks(array $a): string
         ['郵便番号', $a['zip']],
         ['住所', "{$a['pref']}{$a['city']}{$a['town']}{$a['street']}"],
         ['お問い合わせのきっかけ', $a['medium']],
+        ['当社を知ったきっかけ', str_replace(',', '、', $a['awareness'] ?? '')],
         ['その他ご質問・ご要望', $a['question']],
     ];
     $lines = [];
@@ -399,7 +404,7 @@ if ($roll === 'public') {
         // ⚠️⚠️ mail_to / mail_cc を返さない（移植元は SELECT * で通知先をブラウザへ返していた）
         $stmt = $pdo->prepare(
             'SELECT campaign, campaign_id, brand, url, tag, redirect, thanks, notice,'
-            . ' name, kana, age, phone, mail, line_id, address, question, shop, date, medium, attention'
+            . ' name, kana, age, phone, mail, line_id, address, question, shop, date, medium, awareness, attention'
             . ' FROM form_table WHERE brand = ? AND campaign_id = ? LIMIT 1'
         );
         $stmt->execute([$brand, $campaignId]);
@@ -444,6 +449,9 @@ $a = [
     'date' => cfClean($data['date'] ?? '', 20),
     'time' => cfClean($data['time'] ?? '', 20),
     'medium' => cfClean($data['medium'] ?? '', 60),
+    // ⚠️ v2.2.325 認知媒体（新しいフォームだけが awareness_media を送る。キーが届いたことが新しいフォームの印）
+    'awareness' => lcCleanAwareness($data['awareness_media'] ?? ''),
+    'awarenessSent' => array_key_exists('awareness_media', $data),
     'question' => cfCleanMultiline($data['question'] ?? '', 2000),
     'campaign' => cfClean($data['campaign'] ?? '', 120),
     'campaignId' => cfClean($data['campaign_id'] ?? '', 120),
@@ -535,7 +543,8 @@ try {
     $values['inquiry_id'] = 'homepage' . date('YmdHis', $now) . $a['campaignId'];
     $values['inquiry_date'] = date('Y/m/d', $now);
     $values['medium'] = 'ホームページ反響';
-    $values['response_medium'] = $a['medium'];
+    // ⚠️ v2.2.325 新しいフォームはラストクリック媒体（① は landing_params だけで決める）。古いフォームは選んだ値のまま
+    $values['response_medium'] = $a['awarenessSent'] ? lcLastClickFromParams($a['landingParams']) : $a['medium'];
     $values['brand'] = $brandValue;
     $values['shop'] = $shopValue;
     // ⚠️⚠️ 姓と名は「逆」で保存する（first_name に姓）。既存データと同じ形
@@ -558,6 +567,7 @@ try {
     $values['line_id'] = $a['lineId'] === '' ? null : $a['lineId'];
     $values['url_params'] = $a['urlParams'] === '' ? null : $a['urlParams'];
     $values['landing_params'] = $a['landingParams'] === '' ? null : $a['landingParams'];
+    $values['awareness_media'] = $a['awareness'] === '' ? null : $a['awareness'];
 
     $columns = array_keys($values);
     $stmt = $pdo->prepare('INSERT INTO inquiry_customer (' . implode(', ', $columns) . ') VALUES (' . implode(', ', array_fill(0, count($columns), '?')) . ')');
@@ -578,7 +588,7 @@ try {
         . ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     )->execute([
         date('Y/m/d H:i:s', $now), $brandValue, $a['shop'], $a['sei'], $a['mei'], $a['seiKana'], $a['meiKana'], $a['zip'],
-        $a['pref'], $a['city'], $a['town'], '', $a['medium'], $a['question'],
+        $a['pref'], $a['city'], $a['town'], '', $a['medium'] !== '' ? $a['medium'] : $a['awareness'], $a['question'],
         $a['date'], $a['time'], $a['phone'], $a['mail'], $a['age'], $a['campaign'], $a['campaignId'],
     ]);
 } catch (PDOException $e) {

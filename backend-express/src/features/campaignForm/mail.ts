@@ -38,6 +38,8 @@ export interface FormAnswers {
     lineId: string;
     shop: string; date: string; time: string;
     medium: string; question: string;
+    /** 認知媒体（v2.2.325。'A,B'） */
+    awareness: string;
     campaign: string;
 }
 
@@ -92,6 +94,7 @@ const toValues = (
     lineId: a.lineId,
     shop: a.shop, date: a.date, time: a.time,
     medium: a.medium, question: a.question,
+    awareness: a.awareness,
     campaign: a.campaign,
     brandName, receivedAt, questionnaire,
 });

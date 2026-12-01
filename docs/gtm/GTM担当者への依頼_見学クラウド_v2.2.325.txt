@@ -1,0 +1,252 @@
+件名：見学クラウド（ie-miru）の GTM タグ差し替えのお願い（ご予約のきっかけ・複数選択）
+
+GTM ご担当者様
+
+お疲れさまです。川野です。
+見学クラウドの来場予約に、「ご予約のきっかけ(複数選択可)」の項目が増えました。お客様が選んだものをすべて取り込めるようにします。
+つきましては、見学クラウドのページに入っている弊社各ブランドの GTM コンテナで、下記1点の作業をお願いします。
+貼り付けるタグは、この文面の中にすべて載せています（ファイルの添付はありません）。
+
+■ 作業のタイミング
+こちらのサーバー側の更新が終わってから作業してください。終わったらこちらから連絡します。
+（先に公開しても予約は保存されます。今のタグのままでも、項目は取り込めます）
+
+■ 対象
+見学クラウド（https://www.ie-miru.jp）のページに入っている、弊社各ブランドの GTM コンテナすべて
+（例：GTM-KRKCML59、GTM-5B9M9KGV など）
+※ 全ブランドのコンテナに、下のタグを同じ中身で入れてください。ブランドはタグの中で判定しています。
+
+■ 作業の一覧
+　1．予約内容の保存タグ … 中身を差し替え（トリガーはそのまま）
+　※ 予約内容の送信タグ・トラッキングのタグは変更しません。
+
+────────────────────────────────────────
+1．予約内容の保存タグを差し替える
+────────────────────────────────────────
+・今の「予約内容の保存」タグ（確認画面で予約内容を保存しているカスタム HTML）の中身を、
+　下の「ここから」〜「ここまで」の間にあるものに、すべて置き換えてください。
+・トリガーは今のまま（ページビュー - DOM Ready（すべてのページ））で変更不要です。
+・今のタグからの変更は、予約内容の表の「ご予約のきっかけ(複数選択可)」を決まった名前（awareness_media）で保存する2行を足しただけです。
+　（今までの「ご予約のきっかけ」は今のままです）
+
+▼▼▼ ここから（予約内容の保存タグ） ▼▼▼
+<script>
+(function () {
+  var pathMatch = window.location.pathname.match(/\/yoyaku\/(kokubuhousinggroup|(?:djh|kh|ngm|2l)[a-z0-9_-]*)(\/|$)/i);
+  if (!pathMatch) return;
+  var account = pathMatch[1].toLowerCase();
+
+  // ========================================================
+  // 0. URLパラメータ（?以降）を url_params として保存
+  //    ⚠️ 予約の手続き中のページ（/reserve/）では、前に覚えたもの（広告の utm_… など）に足す（消さない）
+  // ========================================================
+  var query = window.location.search.replace(/^\?/, "");
+  if (query) {
+    var urlParams = {};
+    if (window.location.pathname.indexOf("/reserve/") !== -1) {
+      try {
+        var stored = JSON.parse(localStorage.getItem("url_params") || "{}");
+        if (stored && typeof stored === "object") urlParams = stored;
+      } catch (e) {}
+    }
+    var pairs = query.split("&");
+    for (var p = 0; p < pairs.length; p++) {
+      if (!pairs[p]) continue;
+      var eq = pairs[p].indexOf("=");
+      var pk = eq >= 0 ? pairs[p].slice(0, eq) : pairs[p];
+      var pv = eq >= 0 ? pairs[p].slice(eq + 1) : "";
+      try {
+        pk = decodeURIComponent(pk.replace(/\+/g, " "));
+        pv = decodeURIComponent(pv.replace(/\+/g, " "));
+      } catch (e) {}
+      if (pk) urlParams[pk] = pv;
+    }
+    try {
+      localStorage.setItem("url_params", JSON.stringify(urlParams));
+    } catch (e) {
+      console.error("url_paramsの保存に失敗しました", e);
+    }
+  }
+
+  // 予約内容テーブルが無いページではここで終了
+  var table = document.querySelector(".reserve-form__customer-info-table");
+  if (!table) return;
+
+  var postData = {};
+
+  // 1. OGPタイトルの取得とキャンペーン名の抽出
+  var meta = document.querySelector('meta[property="og:title"]');
+  var ogTitle = meta ? meta.getAttribute("content") : "";
+  var titleParts = ogTitle.split("|");
+  postData.campaign = titleParts.length > 0 ? titleParts[0].trim() : "";
+
+  // ========================================================
+  // ブランド: ブランドのアカウント（khkagoshima など）なら頭の kh・djh・ngm・2l から、kokubuhousinggroup なら <title> の【】から
+  // ========================================================
+  var accountBrand = { kh: "KH", djh: "DJH", ngm: "Nagomi", "2l": "2L" };
+  var titleBrand = {
+    "国分ハウジング": "KH",
+    "デイジャストハウス": "DJH",
+    "なごみ工務店": "Nagomi",
+    "ジャスフィーホーム": "JH",
+    "ニーエルホーム": "2L",
+  };
+  // <title> の最後の「|」のあと（例「国分ハウジング 都城店」）
+  var titleSegments = (document.title || "").split("|");
+  var titleTail = titleSegments.length > 1 ? titleSegments[titleSegments.length - 1].trim() : "";
+  // 最後のブランド名 → brand（【】で決まらないとき用）
+  var tailBrand = [
+    [/国分ハウジング/, "KH"],
+    [/DAY ?JUST ?HOUSE|デイジャストハウス/i, "DJH"],
+    [/なごみ/, "Nagomi"],
+    [/2L ?home|ニーエルホーム/i, "2L"],
+    [/ジャスフィー|JUSFY/i, "JH"],
+  ];
+
+  var detectedBrand = "KH"; // 分からなければ KH
+  var accountPrefix = account.match(/^(djh|kh|ngm|2l)/);
+  if (account !== "kokubuhousinggroup" && accountPrefix) {
+    detectedBrand = accountBrand[accountPrefix[1]];
+  } else {
+    var titleMatch = (document.title || "").match(/【([^】]+)】/);
+    if (titleMatch && titleBrand[titleMatch[1].trim()]) {
+      detectedBrand = titleBrand[titleMatch[1].trim()];
+    } else {
+      for (var tb = 0; tb < tailBrand.length; tb++) {
+        if (tailBrand[tb][0].test(titleTail)) {
+          detectedBrand = tailBrand[tb][1];
+          break;
+        }
+      }
+    }
+  }
+  postData.brand = detectedBrand;
+
+  // ========================================================
+  // 2. フォームデータの取得（先頭列の見出しで key を判断）
+  // ========================================================
+  // 見出し → key。未登録の見出しは見出し文字列をそのまま key にする
+  var keyMap = {
+    "姓名": "name",
+    "せいめい": "kana",
+    "メールアドレス": "mail",
+    "電話番号": "mobile",
+    "都道府県": "pref",
+    "市区町村": "town",
+    "番地": "street",
+    "建物名・部屋番号": "building",
+    "ご年齢": "age",
+    "ご予約のきっかけ": "medium",
+    "ご予約のきっかけ(複数選択可)": "awareness_media",
+    "ご予約のきっかけ（複数選択可）": "awareness_media",
+    "来場予約特典条件": "benefit_agreement",
+    "質問・ご連絡事項": "message",
+    "建築予定時期について": "build_timing",
+    "建築予定時期": "build_timing",
+    "LINEID": "line_id",
+  };
+
+  // 見出しの表記ゆれ吸収: 空白・【】を除去し、全角英数を半角に（LINE ID は "LINEID" に統一）
+  function normalizeLabel(text) {
+    return text
+      .replace(/[【】\s　]/g, "")
+      .replace(/[Ａ-Ｚａ-ｚ０-９]/g, function (c) {
+        return String.fromCharCode(c.charCodeAt(0) - 0xfee0);
+      })
+      .replace(/^lineid$/i, "LINEID");
+  }
+
+  function cellValue(td) {
+    var multi = td.querySelectorAll(".custom-form__multiple-value");
+    if (multi.length) {
+      var values = [];
+      for (var m = 0; m < multi.length; m++) {
+        values.push(multi[m].textContent.trim());
+      }
+      return values.join(",");
+    }
+    return td.textContent.replace(/\s+/g, " ").trim();
+  }
+
+  var rows = table.querySelectorAll("tr");
+  for (var r = 0; r < rows.length; r++) {
+    var cells = rows[r].querySelectorAll("td, th");
+    if (cells.length < 2) continue;
+    var label = normalizeLabel(cells[0].textContent);
+    if (!label) continue;
+    var key = keyMap.hasOwnProperty(label) ? keyMap[label] : /店舗/.test(label) ? "shop" : label;
+    var text = cellValue(cells[1]);
+
+    if (key === "pref" || key === "town" || key === "street" || key === "building") {
+      postData["full_address"] = (postData["full_address"] || "") + text;
+    } else {
+      postData[key] = text;
+    }
+  }
+
+  // 予約日時（テーブル外の見出し）
+  var dateNode = document.evaluate(
+    "/html/body/div[3]/div/h3",
+    document,
+    null,
+    XPathResult.FIRST_ORDERED_NODE_TYPE,
+    null
+  ).singleNodeValue;
+  postData.reserved_date = dateNode && dateNode.textContent ? dateNode.textContent.trim() : "";
+
+  // 店舗: 表に無ければ <title> の最後の「| ブランド名 ○○店」から（どのアカウントでも）
+  //   例）「【全店舗開催】… | 国分ハウジング 都城店」→「都城店」（下の補正で KH都城店 になる）
+  //   ⚠️ 「ブランド名 ○○店」のように空白の後ろの「○○店」だけを取る（「なごみ工務店」だけで終わるものは店舗にしない）
+  if (!postData.shop) {
+    var shopMatch = titleTail.match(/\s(\S+店)$/);
+    if (shopMatch) {
+      postData.shop = shopMatch[1];
+    }
+  }
+
+  // 補正: shop のブランド名を正しいもの（postData.brand）に強制補正
+  if (postData.shop) {
+    var pureShopName = postData.shop.replace(/^(KH|DJH|JH|2L|なごみ|Nagomi)/, "");
+    // ⚠️ なごみは brand が "Nagomi"、店舗名の頭は "なごみ"（既存の反響と同じ）
+    postData.shop = (postData.brand === "Nagomi" ? "なごみ" : postData.brand) + pureShopName;
+  }
+
+  // 3. 予約日時のパース処理
+  if (postData.reserved_date) {
+    var dateText = postData.reserved_date;
+    var match = dateText.match(/(\d{4})年(\d{2})月(\d{2})日/);
+    if (match) {
+      postData.reserved_date = match[1] + "-" + match[2] + "-" + match[3];
+    }
+    var timeMatch = dateText.match(/(\d{2}:\d{2})/);
+    if (timeMatch) {
+      postData.reserved_time = timeMatch[1];
+    }
+  }
+
+  // 4. 取得したデータをlocalStorageに保存
+  try {
+    localStorage.setItem("reserveData", JSON.stringify(postData));
+  } catch (e) {
+    console.error("localStorageへの保存に失敗しました", e);
+  }
+
+  console.log(postData);
+  if (!postData.name) {
+    console.log("顧客情報の取得に失敗しました");
+  }
+})();
+</script>
+▲▲▲ ここまで ▲▲▲
+
+────────────────────────────────────────
+公開前の確認
+────────────────────────────────────────
+・プレビューモードで、見学クラウドのイベントの予約を確認画面（入力内容の確認）まで進め、
+　「予約内容の保存タグ」が発火していることを確認してから公開してください。
+　（開発者ツールのコンソールに出る予約内容に「awareness_media」が入っていれば正しく動いています。
+　　複数選んだときは「あ,い」のようにカンマでつながっています）
+
+公開後は、こちらでテスト予約をして、選んだきっかけが届くことを確認します。
+ご不明な点があればご連絡ください。
+よろしくお願いいたします。

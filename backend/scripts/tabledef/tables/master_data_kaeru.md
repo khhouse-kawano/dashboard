@@ -22,6 +22,7 @@ source: 改修
 - first_interviewed_date [推論]: （推定）PG CLOUD 時代の初回面談日
 - full_address: 住所①
 - sales_promotion_name: 販促媒体①（反響媒体）。⚠️ medium_kaeru の媒体名が正（別名は customerKaeruUtils.ts の normalizeMedium が寄せる）
+- awareness_media: 認知媒体（当社を知ったきっかけ。カンマ区切りの複数選択。v2.2.325）。反響一覧の取込で入る（ポータルはポータル名、HP 反響は「知ったきっかけ」）。顧客情報の「認知媒体」で直す
 - status: 追客の状況（例 追客中・追客終了・接触（通話・返信）・来店あり・契約済み・未設定）
 - category: 事業区分。「建売」と「spec」が混在
 - has_owned_land: 土地の有無

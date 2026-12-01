@@ -5,6 +5,7 @@ import type { CampaignApiResult } from './campaignApi';
 import { PLACEHOLDERS, unknownPlaceholders } from './mailTemplateFields';
 import FormPreview from './formPreview';
 import { brandLogo } from './brands';
+import { AWARENESS_OPTIONS } from '../../shared/awarenessMedia';
 import './newCampaign.css';
 
 /** プレビュー（formPreview.tsx）も使う */
@@ -113,6 +114,13 @@ export type FormState = {
         text: string,
         mediumName: string[]
     }
+    /** ⚠️ v2.2.325 認知媒体（当社を知ったきっかけ。複数選択）。⚠️ 列が無い古い応答・壊れた値は AWARENESS_DEFAULT で受ける（parseAwareness） */
+    awareness: {
+        bool: boolean,
+        required: boolean,
+        text: string,
+        awarenessName: string[]
+    }
 };
 
 // ⚠️ v2.2.245: 登録・修正の応答は CampaignApiResult（以前は独自の型で、tsconfig の指定ずれで型の不一致が見逃されていた）
@@ -142,6 +150,34 @@ const parseLineId = (value: unknown): FormState['line_id'] => {
         console.error(`LINE ID の設定を読めませんでした: ${String(value).slice(0, 80)}`);
     }
     return LINE_ID_DEFAULT;
+};
+
+/** ⚠️ DB の列の既定値（2026-12-01_update_log_2.2.325.sql）と同じにすること */
+const AWARENESS_DEFAULT: FormState['awareness'] = {
+    bool: false,
+    required: false,
+    text: '当社を知ったきっかけを選択してください（複数選択可）',
+    awarenessName: [...AWARENESS_OPTIONS],
+};
+
+/** awareness 列の値を読む。⚠️ 無い・壊れている・型が違う値は既定で埋める */
+const parseAwareness = (value: unknown): FormState['awareness'] => {
+    if (typeof value !== 'string' || value === '') return AWARENESS_DEFAULT;
+    try {
+        const parsed: unknown = JSON.parse(value);
+        if (parsed && typeof parsed === 'object') {
+            const { bool, required, text, awarenessName } = parsed as Record<string, unknown>;
+            return {
+                bool: typeof bool === 'boolean' ? bool : AWARENESS_DEFAULT.bool,
+                required: typeof required === 'boolean' ? required : AWARENESS_DEFAULT.required,
+                text: typeof text === 'string' ? text : AWARENESS_DEFAULT.text,
+                awarenessName: Array.isArray(awarenessName) ? awarenessName.filter((v): v is string => typeof v === 'string') : AWARENESS_DEFAULT.awarenessName,
+            };
+        }
+    } catch {
+        console.error(`認知媒体の設定を読めませんでした: ${String(value).slice(0, 80)}`);
+    }
+    return AWARENESS_DEFAULT;
 };
 
 const NewCampaign = () => {
@@ -224,6 +260,7 @@ const NewCampaign = () => {
             text: '',
             mediumName: []
         },
+        awareness: AWARENESS_DEFAULT,
         question: {
             bool: true,
             required: false,
@@ -309,6 +346,7 @@ const NewCampaign = () => {
                         line_id: parseLineId(row.line_id),
                         address: parse(row.address, prev.address),
                         medium: parse(row.medium, prev.medium),
+                        awareness: parseAwareness(row.awareness),
                         question: parse(row.question, prev.question),
                         attention: parse(row.attention, prev.attention),
                     }));
@@ -345,6 +383,7 @@ const NewCampaign = () => {
                         line_id: parseLineId(response.data.line_id),
                         address: JSON.parse(response.data.address),
                         medium: JSON.parse(response.data.medium),
+                        awareness: parseAwareness(response.data.awareness),
                         question: JSON.parse(response.data.question),
                         attention: JSON.parse(response.data.attention),
                     });
@@ -517,7 +556,7 @@ const NewCampaign = () => {
     }, [response])
 
     /** 項目の設定の一部だけを書き換える。⚠️ 表示・必須を切り替えても見出しなど他の設定は残す */
-    type ItemKey = 'shop' | 'date' | 'name' | 'kana' | 'age' | 'phone' | 'mail' | 'line_id' | 'address' | 'medium' | 'question';
+    type ItemKey = 'shop' | 'date' | 'name' | 'kana' | 'age' | 'phone' | 'mail' | 'line_id' | 'address' | 'medium' | 'awareness' | 'question';
     const patch = <K extends ItemKey | 'notice' | 'attention'>(key: K, value: Partial<FormState[K]>) =>
         setForm(prev => ({ ...prev, [key]: { ...prev[key], ...value } }));
 
@@ -707,6 +746,16 @@ const NewCampaign = () => {
                                     <OptionList items={form.medium.mediumName} placeholder="新たに販促媒体を追加する際は必ずご相談ください"
                                         onChange={(items) => patch('medium', { mediumName: items })} />
                                 </div>
+                                <p className="nc-hint">2026年12月から、反響の媒体は下の「当社を知ったきっかけ」で聞きます。こちらは特典の選択などに使うときだけ出してください。</p>
+                            </>)}
+                            {item('awareness', '当社を知ったきっかけ（認知媒体・複数選択）', <>
+                                <TextField label="見出し" value={form.awareness.text} onChange={(v) => patch('awareness', { text: v })} />
+                                <div className="nc-field">
+                                    <span className="nc-label">選択肢</span>
+                                    <OptionList items={form.awareness.awarenessName} placeholder="選択肢を足すときは、集計の名前とそろえるため必ずご相談ください"
+                                        onChange={(items) => patch('awareness', { awarenessName: items })} />
+                                </div>
+                                <p className="nc-hint">フォームでは「選択してください」を押すと一覧が開き、複数選べます。選んだものは反響と顧客の「認知媒体」に入ります。</p>
                             </>)}
                             {item('question', '質問・要望', <TextField label="見出し" value={form.question.text} onChange={(v) => patch('question', { text: v })} />)}
                         </div>

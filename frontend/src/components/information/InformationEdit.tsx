@@ -19,6 +19,8 @@ import TableInterview from './TableInterview';
 import TableCall from './TableCall';
 import TableStatus from './TableStatus';
 import TableMedium from './TableMedium';
+import TableAwareness from './TableAwareness';
+import { awarenessOptionsFromMaster } from '../../shared/awarenessMedia';
 import TableRank from './TableRank';
 import TableStaff from './TableStaff';
 import TableCompetitor from './TableCompetitor';
@@ -171,6 +173,10 @@ const InformationEdit = ({ id, token, onClose, authority }: Props) => {
     const [information, setInformation] = useState<Customer>({});
     const [staffArray, setStaffArray] = useState<Staff[]>([]);
     const [mediumArray, setMediumArray] = useState<Medium[]>([]);
+    /** v2.2.325 反響媒体の選択肢（last_click_medium）。⚠️ 空なら TableMedium は mediumArray で作る */
+    const [lastClickOptions, setLastClickOptions] = useState<string[]>([]);
+    /** v2.2.325 認知媒体の選択肢（媒体マスタから） */
+    const awarenessOptions = useMemo(() => awarenessOptionsFromMaster(mediumArray), [mediumArray]);
     const [interviewLog, setInterviewLog] = useState<InterviewLog>({
         id: '',
         shop: '',
@@ -297,6 +303,7 @@ const InformationEdit = ({ id, token, onClose, authority }: Props) => {
 
                 setStaffArray(response.data.staff.filter(s => s.category === 1 && s.period === String(thisYear)));
                 setMediumArray(response.data.medium);
+                setLastClickOptions(Array.isArray(response.data.last_click_medium) ? response.data.last_click_medium : []);
                 setOriginalMakerList(response.data.maker);
                 setIntroductoryList(response.data.introductory.map(i => i.name));
 
@@ -991,13 +998,21 @@ const InformationEdit = ({ id, token, onClose, authority }: Props) => {
                                                 setInformation={setInformation}
                                                 idMapping={idMapping}
                                                 setShowDetail={setShowDetail}
-                                                mediumArray={mediumArray} />
+                                                mediumArray={mediumArray}
+                                                options={lastClickOptions} />
                                             {/*
                                               ⚠️ v2.2.276: SUUMO は成約時に課金がある。Nexus の注意書きと同じ見た目（保存は止めない）
                                               ⚠️ v2.2.299: 出すのは注文で、顧客の portal_site（ポータルサイトの反響の取り込み元）が SUUMO のときだけ（2026-11-25 の指示）。
                                                 ⚠️ 反響媒体の欄で SUUMO を選んだだけ・新規登録の顧客には出さない。portal_site は information の読み込み（SELECT *）に入っている
                                             */}
                                             <NexusNotice messages={category === 'order' && String(information.portal_site ?? '').trim() === 'SUUMO' ? [SUUMO_FEE_MESSAGE] : []} />
+                                        </td>
+                                    </tr>
+                                    {/* ⚠️ v2.2.325 認知媒体（当社を知ったきっかけ。複数選択。反響媒体とは別） */}
+                                    <tr>
+                                        <td style={labelStyle}>認知媒体</td>
+                                        <td style={valueStyle} colSpan={3}>
+                                            <TableAwareness information={information} setInformation={setInformation} options={awarenessOptions} />
                                         </td>
                                     </tr>
                                     <tr>

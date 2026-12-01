@@ -26,7 +26,8 @@ source: 改修
 - mail: 項目「メールアドレス」の既定（JSON）
 - line_id: 項目「LINE ID」の既定（JSON。2026-10-12 追加）
 - address: 項目「住所」の既定（JSON）
-- medium: 項目「お問い合わせのきっかけ」の既定（JSON）
+- medium: 項目「お問い合わせのきっかけ」の既定（JSON）。⚠️ v2.2.325 から既定は出さない（awareness に切り替え）
+- awareness: 項目「当社を知ったきっかけ」（認知媒体・複数選択）の既定（JSON。{bool, required, text, awarenessName}。v2.2.325）
 - question: 項目「ご要望・ご質問」の既定（JSON）
 - attention: 注意事項の既定（JSON）
 - color_code [推論]: （推定）フォームの色（例 #956134）。⚠️ 今はどのブランドも同じ値

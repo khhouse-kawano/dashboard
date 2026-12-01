@@ -21,6 +21,7 @@ source: 改修
 - inquiry_date: 反響日（text。「/」と「-」の書式が混在）
 - medium: 反響元（例 ホームページ反響・SUUMO・ALLGRIT・athome・HOME'S）
 - response_medium: 反響媒体（何を見て知ったか。例 Instagram・Web検索・SUUMO）。⚠️ medium と同じでポータルの接頭辞なら顧客台帳の portal_flag を立てる（② list/portal.ts）
+- awareness_media: 認知媒体（当社を知ったきっかけ。カンマ区切りの複数選択。v2.2.325）。⚠️ 今は入れる処理が無い（建売のホームページ反響の「知ったきっかけ」は response_medium に「、」区切りで入っていて、取込のときに顧客台帳の awareness_media へ写す）
 - first_name: 氏名（ホームページ・ポータルの取り込みは姓名をまとめてここに入れる）。⚠️ 空の行は反響一覧に出ない
 - last_name: 姓（取り込みによっては空）
 - first_name_kana: ふりがな

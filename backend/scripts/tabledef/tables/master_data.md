@@ -23,6 +23,7 @@ source: 改修
 - first_interviewed_date: 初回面談日として PGクラウドから来た列。⚠️ ① の information_order_update.php は保存のたびに今日の日付を入れている。集計には使わない
 - full_address: 住所①
 - sales_promotion_name: 反響媒体（medium_list の medium。例 SUUMO・HOME'S）
+- awareness_media: 認知媒体（当社を知ったきっかけ。カンマ区切りの複数選択。v2.2.325）。反響一覧の取込で入る（ポータルはポータル名、HP 反響は反響の awareness_media）。顧客情報の「認知媒体」で直す
 - status: 顧客の状態（見込み / 会社管理 / 失注 / 重複 / 契約済み / 解約 など）
 - category: 事業区分。「注文」と「order」の2通りが入っている（どちらも注文）
 - has_owned_land: 土地の有無（有 / 無）

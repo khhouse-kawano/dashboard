@@ -5,6 +5,8 @@ import { brandOf, formTableBrand, questionnaireFor } from './brands';
 import { sendCustomerThanks, sendInternalNotice } from './mail';
 import { clean, cleanMultiline, dateOnly, dateTime, stamp } from './text';
 import { remarksText } from '../list/inquiryRemarks';
+import { cleanAwareness, hasAwarenessKey } from '../inquiryMedia/awareness';
+import { lastClickMedium } from '../inquiryMedia/lastClick';
 
 /**
  * キャンペーンフォームの公開受付。
@@ -111,6 +113,10 @@ interface Answers {
     lineId: string;
     shop: string; date: string; time: string;
     medium: string; question: string;
+    /** 認知媒体（v2.2.325。'A,B'）。⚠️ 送るのは新しいフォームだけ（キー awareness_media） */
+    awareness: string;
+    /** awareness_media のキーが届いたか（⚠️ 新しいフォームの印。空の選択でも true） */
+    awarenessSent: boolean;
     campaign: string; campaignId: string;
     url: string; source: string;
     /** フォームを埋め込んだページの ? 以降（url_params: 送信したページ ／ landing_params: 最後に見たパラメータ付きページ） */
@@ -142,6 +148,8 @@ const readAnswers = (body: Record<string, unknown>): Answers => ({
     date: clean(body.date, 20),
     time: clean(body.time, 20),
     medium: clean(body.medium, 60),
+    awareness: cleanAwareness(body.awareness_media),
+    awarenessSent: hasAwarenessKey(body, ['awareness_media']),
     question: cleanMultiline(body.question, 2000),
     campaign: clean(body.campaign, 120),
     campaignId: clean(body.campaign_id, 120),
@@ -170,6 +178,7 @@ const formRemarks = (a: Answers): string => remarksText([
     ['郵便番号', a.zip],
     ['住所', `${a.pref}${a.city}${a.town}${a.street}`],
     ['お問い合わせのきっかけ', a.medium],
+    ['当社を知ったきっかけ', a.awareness.split(',').filter(Boolean).join('、')],
     ['その他ご質問・ご要望', a.question],
 ]);
 
@@ -285,7 +294,11 @@ export const runCampaignFormEntry = async (
     // ⚠️ `Y/m/d` に統一する。控えの PHP は `Y/m/dH:i:s`（スペース無し）で、形式が割れていた
     values.inquiry_date = dateOnly(now);
     values.medium = 'ホームページ反響';
-    values.response_medium = a.medium;
+    /**
+     * ⚠️ v2.2.325 新しいフォーム（awareness_media を送る）は、response_medium にラストクリック媒体（inquiryMedia/lastClick.ts）、
+     *   awareness_media に認知媒体（複数）を入れる。⚠️ 古いフォーム（medium の単一選択だけ）は今までどおり選んだ値。
+     */
+    values.response_medium = a.awarenessSent ? await lastClickMedium(a.landingParams, now) : a.medium;
     values.brand = brandValue;
     values.shop = shopValue;
     /**
@@ -319,8 +332,10 @@ export const runCampaignFormEntry = async (
     // ⚠️ URL パラメータも NULL 可。列が無い DB だと同じく反響ごと保存できない（2026-10-12_url_params_columns.sql を先に流す）
     values.url_params = a.urlParams === '' ? null : a.urlParams;
     values.landing_params = a.landingParams === '' ? null : a.landingParams;
+    // ⚠️ v2.2.325 認知媒体。NULL 可。⚠️ 列が無い DB だと反響ごと保存できない（2026-12-01_update_log_2.2.325.sql を先に流す）
+    values.awareness_media = a.awareness === '' ? null : a.awareness;
 
-    const columns = [...(NOT_NULL_COLUMNS as unknown as string[]), 'line_id', 'url_params', 'landing_params'];
+    const columns = [...(NOT_NULL_COLUMNS as unknown as string[]), 'line_id', 'url_params', 'landing_params', 'awareness_media'];
 
     try {
         await execute(
@@ -352,7 +367,7 @@ export const runCampaignFormEntry = async (
             + ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [
                 dateTime(now), brandValue, a.shop, a.sei, a.mei, a.seiKana, a.meiKana, a.zip,
-                a.pref, a.city, a.town, '', a.medium, a.question,
+                a.pref, a.city, a.town, '', a.medium || a.awareness, a.question,
                 a.date, a.time, a.phone, a.mail, a.age, a.campaign, a.campaignId,
             ]
         );
@@ -422,7 +437,7 @@ export const runCampaignFormPublic = async (
 
     const rows = await query<RowDataPacket>(
         'SELECT campaign, campaign_id, brand, url, tag, redirect, thanks, notice,'
-        + ' name, kana, age, phone, mail, line_id, address, question, shop, date, medium, attention'
+        + ' name, kana, age, phone, mail, line_id, address, question, shop, date, medium, awareness, attention'
         + ' FROM form_table WHERE brand = ? AND campaign_id = ? LIMIT 1',
         [brand, campaignId]
     );

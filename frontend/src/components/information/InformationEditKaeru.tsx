@@ -23,6 +23,8 @@ import TableInterview from './TableInterview';
 import TableCall from './TableCall';
 import TableStatus from './TableStatus';
 import TableMedium from './TableMedium';
+import TableAwareness from './TableAwareness';
+import { awarenessOptionsFromMaster } from '../../shared/awarenessMedia';
 import TableCompetitor from './TableCompetitor';
 import TableCompetitorPdf from './TableCompetitorPdf';
 import CustomerPageviews from './CustomerPageviews';
@@ -131,6 +133,10 @@ const InformationEditKaeru = ({ id, token, onClose, authority }: Props) => {
     const [information, setInformation] = useState<Customer>({});
     const [staffArray, setStaffArray] = useState<Staff[]>([]);
     const [mediumArray, setMediumArray] = useState<Medium[]>([]);
+    /** v2.2.325 反響媒体の選択肢（last_click_medium）。⚠️ 空なら TableMedium は mediumArray で作る */
+    const [lastClickOptions, setLastClickOptions] = useState<string[]>([]);
+    /** v2.2.325 認知媒体の選択肢（媒体マスタ medium_kaeru から） */
+    const awarenessOptions = useMemo(() => awarenessOptionsFromMaster(mediumArray), [mediumArray]);
     const [interviewLog, setInterviewLog] = useState<InterviewLog>({
         id: '',
         shop: '',
@@ -258,6 +264,7 @@ const InformationEditKaeru = ({ id, token, onClose, authority }: Props) => {
                 setShopArray(response.data.shop);
                 setStaffArray(response.data.staff.filter(s => s.category === 1 && Number(s.period) === thisYear));
                 setMediumArray(response.data.medium.map(m => ({ ...m, list_medium: 1 })));
+                setLastClickOptions(Array.isArray(response.data.last_click_medium) ? response.data.last_click_medium : []);
                 // ⚠️ v2.2.314: 物件名が無い物件は候補に入れない（InformationEditResale.tsx と同じ。NULL だと絞り込みで画面が落ちる）
                 setOriginalPropertyList(response.data.property.filter(p => p.store_name === '株式会社　国分ハウジング不動産　本店').map(p => p.property_name).filter(isPropertyName));
                 setIntroductoryList(response.data.introductory.map(i => i.name));
@@ -942,7 +949,15 @@ const InformationEditKaeru = ({ id, token, onClose, authority }: Props) => {
                                                 setInformation={setInformation}
                                                 idMapping={idMapping}
                                                 setShowDetail={setShowDetail}
-                                                mediumArray={mediumArray} />
+                                                mediumArray={mediumArray}
+                                                options={lastClickOptions} />
+                                        </td>
+                                    </tr>
+                                    {/* ⚠️ v2.2.325 認知媒体（当社を知ったきっかけ。複数選択。反響媒体とは別） */}
+                                    <tr>
+                                        <td style={labelStyle}><OverlayTriggerComponent label="認知媒体" desc={(<>お客様が当社を知ったきっかけです（複数選択可）。<br />反響一覧から取り込んだときに入ります。面談でヒアリングできたら直してください。</>)} /></td>
+                                        <td style={valueStyle} colSpan={3}>
+                                            <TableAwareness information={information} setInformation={setInformation} options={awarenessOptions} />
                                         </td>
                                     </tr>
                                     <tr>

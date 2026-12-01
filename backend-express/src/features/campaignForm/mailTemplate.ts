@@ -30,6 +30,8 @@ export interface TemplateValues {
     lineId: string;
     shop: string; date: string; time: string;
     medium: string; question: string;
+    /** 認知媒体（v2.2.325。'A,B'）。⚠️ 未入力は '' */
+    awareness: string;
     campaign: string;
     brandName: string;
     receivedAt: string;
@@ -64,6 +66,8 @@ export const detailBlock = (v: TemplateValues): string => {
         + line('年齢', v.age)
         + address
         + line('お問い合わせのきっかけ', v.medium)
+        // ⚠️ v2.2.325 認知媒体（複数）。⚠️ 未入力なら行ごと出ない
+        + line('当社を知ったきっかけ', v.awareness.split(',').filter(Boolean).join('、'))
         + line('その他ご質問・ご要望', v.question);
 };
 
