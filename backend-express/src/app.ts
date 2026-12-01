@@ -10,6 +10,7 @@ import { createSystemRouter } from './core/systemRouter';
 import { features } from './features';
 import { createTrackingPublicRouter } from './features/tracking/publicRouter';
 import { createTrackingExportRouter } from './features/trackingExport/router';
+import { createKaeruEstateApiRouter } from './features/kaeruEstateApi';
 import { createGatewayRouter } from './gateway';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler';
 import { requestContext } from './middlewares/requestContext';
@@ -74,6 +75,14 @@ export const createApp = (): BuiltApp => {
   //   ⚠️ この2つのパス以外は素通しする（features/trackingExport/router.ts）。
   // ---------------------------------------------------------------
   app.use(createTrackingExportRouter());
+
+  // ---------------------------------------------------------------
+  // 1-4. かえるホームの物件を渡す API（v2.2.322。GET /api/kaeru/properties・/api/kaeru/properties/{物件番号}）
+  //
+  //   ⚠️ 合い言葉（Authorization: Bearer。KAERU_PROPERTY_API_KEY）で認証する。⚠️ 全体の CORS より前に置き、ブラウザから読ませない。
+  //   ⚠️ この2つのパス以外は素通しする（features/kaeruEstateApi.ts）。
+  // ---------------------------------------------------------------
+  app.use(createKaeruEstateApiRouter());
 
   // ---------------------------------------------------------------
   // 2. CORS
