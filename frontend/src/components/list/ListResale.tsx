@@ -730,7 +730,7 @@ const ListResale = ({ onReload }: Props) => {
                                         <td>{item.first_name || ''}{item.last_name || ''}</td>
                                         <td>{item.pref || ''}{item.city || ''}{item.town || ''}{item.street || ''}{item.building || ''}<br />{toHalfWidth(item.mobile || '')}{(!item.mobile && item.landline) && `/${toHalfWidth(item.landline || '')}`}</td>
                                         {/* ⚠️ v2.2.276: 注文・建売・中古をまたいで、メールか携帯が同じ反響（サーバーが数えた dup_count）。札を押すと相手の一覧 */}
-                                        <td><DuplicateBadge brand="used" id={Number(item.id)} count={Number(item.dup_count ?? 0)} name={`${item.first_name || ''}${item.last_name || ''}`} /></td>
+                                        <td><DuplicateBadge brand="used" id={Number(item.id)} count={Number(item.dup_count ?? 0)} name={`${item.first_name || ''}${item.last_name || ''}`} onOpenCustomer={setEditId} /></td>
                                         <td>{item.property || ''}</td>
                                         <td>{item.area || ''}</td>
                                         <td>

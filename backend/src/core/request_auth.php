@@ -67,6 +67,8 @@ const REQUEST_AUTH_REQUIRED = [
     // ⚠️ v2.2.320: キャンペーンサマリーの顧客の一覧（顧客の名前を返す。② だけ）。集計（campaign_summary）も同じ扱いにする
     'campaign_summary',
     'campaign_summary_customers',
+    // ⚠️ v2.2.324: オーナーズハウスの管理画面の一覧（GET。② だけ）
+    'owners_house_admin_page',
     'ice_world',
     'information',
     // ⚠️ v2.2.276: 反響一覧の重複の詳細（相手の氏名・店舗を返す。② だけ）

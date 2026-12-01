@@ -188,6 +188,7 @@ import { appendAllgritSurvey } from '../features/list/allgritSurvey';
 import { runOwnersHouseReservation } from '../features/ownersHouse/reservation';
 import { getOwnersHouse, listOwnersHouses } from '../features/ownersHouse/houses';
 import { listOwnersHouseAdmin, saveOwnersHouseAdmin } from '../features/ownersHouse/admin';
+import { runOwnersHouseAdminPage } from '../features/ownersHouse/adminPage';
 import { saveOwnersHouseImage } from '../features/ownersHouse/images';
 import { runEstimateEntry } from '../features/estimate/entry';
 import {
@@ -3220,6 +3221,19 @@ register({
   auth: 'staff',
   handler: async (ctx) => {
     const result = await listOwnersHouseAdmin();
+    if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+    return result.body;
+  },
+});
+
+/** ⚠️ v2.2.324: 上の一覧を絞って30件ずつ（GET。features/ownersHouse/adminPage.ts）。予備は POST の owners_house_admin_list */
+register({
+  request: 'owners_house_admin_page',
+  summary: 'オーナーズハウスの管理画面の一覧を30件ずつ（種別・公開・都道府県・キーワードで絞る）。選択肢と KPI は最初のページだけ',
+  phpSource: '（新規。PHP版なし。予備は POST の owners_house_admin_list）',
+  auth: 'staff',
+  handler: async (ctx) => {
+    const result = await runOwnersHouseAdminPage((ctx.body ?? {}) as Record<string, unknown>);
     if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
     return result.body;
   },
