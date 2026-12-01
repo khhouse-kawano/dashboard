@@ -3,6 +3,8 @@ import Table from 'react-bootstrap/Table';
 import BsForm from 'react-bootstrap/Form';
 import apiClient from '../../../utils/apiClient';
 import AuthContext from '../../../context/AuthContext';
+import { usePagedList } from '../../../shared/hooks/usePagedList';
+import { orderAuth } from './headerPageRules';
 
 /**
  * ログイン権限（staff テーブル）の編集画面。
@@ -89,15 +91,11 @@ const FIELD_LABEL: Record<Field, string> = {
     name: '氏名', brand: '権限', shop: '事業区分', mail: 'メールアドレス', password: 'パスワード',
 };
 
-/**
- * 権限の並び順。⚠️ 選択肢の順に並べ、⚠️⚠️ **選択肢に無い値の人は最後に出す。**
+/*
+ * 権限の並び順は、選択肢の順・⚠️⚠️ **選択肢に無い値の人は最後**（v2.2.319 から ② の header_auth_page が並べる。予備は headerPageRules.ts の orderAuth）。
  *   ⚠️ 以前は Master / BrandAdmin / ordinary の3つだけを出しており、
  *   ⚠️ ⚠️ **それ以外の権限（insideSales・空など）の人は一覧から消えていた。**
  */
-const brandOrder = (brand: string): number => {
-    const index = BRAND_OPTIONS.findIndex(o => o.value === brand);
-    return index === -1 ? BRAND_OPTIONS.length : index;
-};
 
 /** 「◯時間◯分◯秒」。⚠️ 以前の表示（calculateTotalAccessTime）と同じ形 */
 const formatSeconds = (totalSeconds: number): string => {
@@ -127,8 +125,17 @@ const withCurrent = (
     return [{ value: current, label: current === '' ? '（未設定）' : `（現在の値: ${current}）`, disabled: true }, ...options];
 };
 
+/** v2.2.319 絞り込みは無い（② の header_auth_page に送る条件も無い） */
+const NO_PARAMS: Record<string, string> = {};
+
+/** 総アクセス時間（キーは staff.id）を文字のキーにそろえる */
+const timesById = (times: unknown): Record<string, number> => {
+    const byId: Record<string, number> = {};
+    Object.entries((times ?? {}) as Record<string, unknown>).forEach(([id, s]) => { byId[String(id)] = Number(s); });
+    return byId;
+};
+
 const EditAuth = () => {
-    const [staffList, setStaffList] = useState<Staff[]>([]);
     const [accessTimes, setAccessTimes] = useState<Record<string, number> | null>(null);
     const [newAuth, setNewAuth] = useState(false);
     const [newBrand, setNewBrand] = useState<string>('ordinary');
@@ -157,32 +164,28 @@ const EditAuth = () => {
         if (noticeTimer.current) clearTimeout(noticeTimer.current);
     }, []);
 
-    useEffect(() => {
-        const fetchData = async () => {
-            try {
-                const response = await apiClient.post('', { request: 'header_edit_auth' });
-                setStaffList((response.data.staff ?? []).filter((s: Staff) => s.mail));
-            } catch (err) {
-                console.error(err);
-                showNotice('一覧を取得できませんでした。', 'error');
-                return;
-            }
-
-            // ⚠️⚠️ **一覧を出してから取る。** ⚠️ 初回は数十秒かかることがある（② の再起動直後）
-            try {
-                const response = await apiClient.post('', { request: 'header_auth_access_time' });
-                const times = response.data?.times ?? {};
-                const byId: Record<string, number> = {};
-                Object.keys(times).forEach(id => { byId[String(id)] = Number(times[id]); });
-                setAccessTimes(byId);
-            } catch (err) {
-                // ⚠️ 時間が出なくても一覧の編集はできる。⚠️ 画面は止めない
-                console.error(err);
-                setAccessTimes({});
-            }
-        };
-        fetchData();
-    }, [showNotice]);
+    /**
+     * v2.2.319 ② の header_auth_page（GET）で、権限の順に30名ずつ読む。表の下までスクロールすると続きを読む（usePagedList）。
+     * ⚠️ 総アクセス時間は、そのページの30名分が一緒に届く（onPage で足していく）。
+     * ⚠️ ② に届かないときは今までの POST（header_edit_auth で全員 → header_auth_access_time で全員の時間）に切り替える。
+     */
+    const loadAllAuth = useCallback(async () => {
+        const response = await apiClient.post('', { request: 'header_edit_auth' });
+        const rows = orderAuth((response.data?.staff ?? []) as Staff[], BRAND_OPTIONS.map(o => o.value));
+        // ⚠️⚠️ **一覧を出してから取る。** ⚠️ 初回は数十秒かかることがある（② の再起動直後）
+        void apiClient.post('', { request: 'header_auth_access_time' })
+            .then(res => setAccessTimes(timesById(res.data?.times)))
+            // ⚠️ 時間が出なくても一覧の編集はできる。⚠️ 画面は止めない
+            .catch(err => { console.error(err); setAccessTimes({}); });
+        return { rows, meta: {} };
+    }, []);
+    const onPage = useCallback((data: Record<string, unknown>) => {
+        setAccessTimes(prev => ({ ...(prev ?? {}), ...timesById(data.times) }));
+    }, []);
+    const scrollRef = useRef<HTMLDivElement>(null);
+    const { rows: staffList, total, loading, error, hasMore, onScroll, reload, patchRows: setStaffList } = usePagedList<Staff>({
+        request: 'header_auth_page', params: NO_PARAMS, scrollRef, fallback: loadAllAuth, onPage,
+    });
 
     /**
      * 1項目を保存する。
@@ -284,14 +287,8 @@ const EditAuth = () => {
                     alert('登録は完了しましたが、IDが取得できませんでした。画面を再読み込みしてください。');
                     return;
                 }
-                const created: Staff = {
-                    id: String(response.data.id),
-                    name, mail, brand: newBrand, shop: newShop,
-                    heartbeat: '',
-                    has_password: password === '' ? 0 : 1,
-                };
-                setStaffList(prev => [created, ...prev]);
-                setAccessTimes(prev => (prev === null ? prev : { ...prev, [created.id]: 0 }));
+                // ⚠️ v2.2.319 一覧は30名ずつ読むので、読み込み済みの範囲を読み直す（② が権限の順に並べた位置に出る）
+                reload();
                 resetNewAuth();
                 showNotice('ログイン用アカウントを作成しました。');
             } else {
@@ -304,8 +301,7 @@ const EditAuth = () => {
         }
     };
 
-    const sorted = [...staffList].sort((a, b) => brandOrder(a.brand) - brandOrder(b.brand));
-
+    // ⚠️ v2.2.319 並び（権限の順）は ② が決める（headerPageRules.ts の orderAuth）。⚠️ 権限を変えた行は、読み直すまでその場に残る
     const accessTimeOf = (id: string) => {
         if (accessTimes === null) return <span className="text-muted fw-normal" style={{ fontSize: '11px' }}>計算中…</span>;
         const value = accessTimes[id];
@@ -355,7 +351,13 @@ const EditAuth = () => {
                     </div>
                 </div>
 
-                <div className="table-responsive" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
+                {error !== '' && <div className="alert alert-danger py-2" style={{ fontSize: '12px' }}>{error}</div>}
+                <div className="text-muted mb-2" style={{ fontSize: '12px' }}>
+                    {total.toLocaleString()} 名{hasMore && '（下へスクロールすると続きを読みます）'}
+                </div>
+
+                {/* ⚠️ v2.2.319 この枠の中のスクロールで続きを読む */}
+                <div className="table-responsive" ref={scrollRef} onScroll={onScroll} style={{ maxHeight: '70vh', overflowY: 'auto' }}>
                     <Table hover className="align-middle mb-0" style={{ minWidth: '1280px' }}>
                         <thead style={{ position: 'sticky', top: 0, zIndex: 10 }}>
                             <tr className="text-secondary border-bottom" style={{ fontSize: '12px', backgroundColor: '#f8f9fa' }}>
@@ -416,7 +418,7 @@ const EditAuth = () => {
                                 <td className="text-muted" style={{ fontSize: '12px' }}>-</td>
                             </tr>}
 
-                            {sorted.map((item, index) => (
+                            {staffList.map((item, index) => (
                                 <tr key={item.id} className="border-bottom" style={{ transition: 'background-color 0.15s ease' }}>
                                     <td className="text-center text-muted" style={{ fontSize: '12px' }}>{index + 1}</td>
                                     <td className="p-2">
@@ -479,6 +481,11 @@ const EditAuth = () => {
                                     <td className="fw-bold text-secondary">{accessTimeOf(item.id)}</td>
                                 </tr>
                             ))}
+                            {(loading || hasMore) && (
+                                <tr><td colSpan={8} className="text-center text-muted py-3" style={{ fontSize: '12px' }}>
+                                    {loading ? '読み込み中…' : `${staffList.length} / ${total} 名（下へスクロールすると続きを読みます）`}
+                                </td></tr>
+                            )}
                         </tbody>
                     </Table>
                 </div>

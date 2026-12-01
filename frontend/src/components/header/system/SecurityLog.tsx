@@ -1,6 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useIncrementalList } from '../../../utils/useIncrementalList';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import apiClient from '../../../utils/apiClient';
+import { usePagedList } from '../../../shared/hooks/usePagedList';
+import { useListUrlSync } from '../../database/listUrl';
+import { compareBy, filterFlagged } from './headerPageRules';
 
 /**
  * セキュリティログ（v2.2.242 新規）。ヘッダーの「システム管理 → セキュリティログ」（⚠️ Master だけ。headerScreens.tsx）。
@@ -39,18 +41,31 @@ interface LogRow {
 
 interface Thresholds { failuresPerMinute: number; loginFailuresPer5Min: number; probesPerHour: number }
 
-interface ListResponse {
-    status: string;
+/** 最初のページだけに届く KPI・要注意の IP など（v2.2.319。行は rows で30件ずつ） */
+interface ListMeta {
     from: string;
     to: string;
     totals: Partial<Record<EventKey, number>>;
     ipCount: number;
     flags: Record<string, string[]>;
     thresholds: Thresholds;
-    rows: LogRow[];
     truncated: boolean;
     maxRows: number;
 }
+
+/** ② に送る条件（⚠️ キーは URL と同じ。表示ボタン・選択・並べ替えで変わったら読み直す） */
+type Conditions = { from: string; to: string; event: string; ip: string; q: string; flagged: string; sort: string; dir: string };
+const DEFAULT_SORT = { key: 'occurredAt', dir: 'desc' };
+
+/** ② に届かないときの予備：今までの POST の security_log_list（新しい順に上限まで）を読み、② と同じ式で絞って並べる */
+const loadAllLogs = async (p: Record<string, string>) => {
+    const res = await apiClient.post('', { request: 'security_log_list', from: p.from ?? '', to: p.to ?? '', event: p.event ?? '', ip: p.ip ?? '', q: p.q ?? '' });
+    const { rows = [], status, ...meta } = res.data ?? {};
+    if (status !== 'ok') throw new Error('unexpected response');
+    const sorted = [...filterFlagged(rows as LogRow[], meta.flags ?? {}, p.flagged === '1')]
+        .sort(compareBy(p.sort ?? DEFAULT_SORT.key, (p.dir ?? DEFAULT_SORT.dir) === 'asc' ? 'asc' : 'desc'));
+    return { rows: sorted, meta };
+};
 
 /** 種類の名前と色（⚠️ 赤＝要確認・黄＝失敗・紫＝探り・緑＝成功・灰＝ログアウト） */
 const EVENTS: Record<EventKey, { label: string; tone: 'ok' | 'muted' | 'warn' | 'probe' | 'bad' }> = {
@@ -72,65 +87,57 @@ type SortKey = 'occurredAt' | 'event' | 'count' | 'staffName' | 'ip' | 'request'
 
 /** 要注意の IP の札を、はじめに出す数（v2.2.261。残りは「残り N件を表示」で開く） */
 const FLAG_LIMIT = 10;
-/** 表を一度に描く行数（v2.2.269。下までスクロールすると同じ数ずつ足す） */
-const ROW_STEP = 100;
 
-const sum = (totals: ListResponse['totals'], keys: EventKey[]): number => keys.reduce((n, k) => n + (totals[k] ?? 0), 0);
+const sum = (totals: ListMeta['totals'], keys: EventKey[]): number => keys.reduce((n, k) => n + (totals[k] ?? 0), 0);
 
 const SecurityLog = () => {
-    const [from, setFrom] = useState('');
-    const [to, setTo] = useState('');
-    const [event, setEvent] = useState('');
-    const [ip, setIp] = useState('');
-    const [q, setQ] = useState('');
-    const [flaggedOnly, setFlaggedOnly] = useState(false);
-    const [data, setData] = useState<ListResponse | null>(null);
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState('');
-    const [sortKey, setSortKey] = useState<SortKey>('occurredAt');
-    const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+    /** 開いたときの URL の条件（⚠️ state の初期値にだけ使う） */
+    const [initUrl] = useState(() => new URLSearchParams(window.location.search));
+    const urlValue = (key: string) => initUrl.get(key) ?? '';
+    const initial: Conditions = {
+        from: urlValue('from'), to: urlValue('to'), event: urlValue('event'), ip: urlValue('ip'), q: urlValue('q'),
+        flagged: urlValue('flagged') === '1' ? '1' : '', sort: urlValue('sort') || DEFAULT_SORT.key, dir: urlValue('dir') === 'asc' ? 'asc' : urlValue('dir') === 'desc' ? 'desc' : DEFAULT_SORT.dir,
+    };
+    /** 入力欄（⚠️ 「表示」・Enter で cond に移す） */
+    const [from, setFrom] = useState(initial.from);
+    const [to, setTo] = useState(initial.to);
+    const [event, setEvent] = useState(initial.event);
+    const [ip, setIp] = useState(initial.ip);
+    const [q, setQ] = useState(initial.q);
+    /** ② に送っている条件（⚠️ 変わったら初めの30件から読み直す） */
+    const [cond, setCond] = useState<Conditions>(initial);
+    const sortKey = cond.sort as SortKey;
+    const sortOrder = cond.dir === 'asc' ? 'asc' : 'desc';
 
-    /** ⚠️ 期間・種類・IP・キーワードは ② で絞る（⚠️ 新しい順に上限まで返るため、画面で絞ると古い行が抜ける） */
-    const load = useCallback(async (filter: { from: string; to: string; event: string; ip: string; q: string }) => {
-        setLoading(true);
-        setError('');
-        try {
-            const res = await apiClient.post('', { request: 'security_log_list', ...filter });
-            const body = res.data as ListResponse;
-            if (body?.status !== 'ok') throw new Error('unexpected response');
-            setData(body);
-            setFrom(body.from);
-            setTo(body.to);
-        } catch (e) {
-            console.error('セキュリティログの取得に失敗しました:', e);
-            setError('セキュリティログを読み込めませんでした。時間をおいて「表示」を押してください。');
-        } finally {
-            setLoading(false);
-        }
-    }, []);
+    /** ② に送る条件・URL（⚠️ 空の条件と既定の並びは出さない。⚠️ 期間が空なら ② が直近7日にする） */
+    const listParams = useMemo(() => {
+        const p: Record<string, string> = {};
+        (['from', 'to', 'event', 'ip', 'q', 'flagged'] as const).forEach((k) => { if (cond[k] !== '') p[k] = cond[k]; });
+        if (cond.sort !== DEFAULT_SORT.key || cond.dir !== DEFAULT_SORT.dir) { p.sort = cond.sort; p.dir = cond.dir; }
+        return p;
+    }, [cond]);
+    useListUrlSync(listParams, 1, 20, []);
 
-    // ⚠️ 開いたときは期間を ② に任せる（直近7日。DB の日付）
-    useEffect(() => { void load({ from: '', to: '', event: '', ip: '', q: '' }); }, [load]);
+    /**
+     * v2.2.319 ② の security_log_page（GET）で、絞って並べた30件ずつを読む。表の下までスクロールすると続きを読む（usePagedList）。
+     * ⚠️ 期間・種類・IP・キーワード・要注意の IP だけ・並べ替えは ② がする。⚠️ KPI・要注意の IP は最初のページだけ届く（meta）。
+     * ⚠️ ② に届かないときは今までの POST の security_log_list に切り替え、画面で絞って並べる（headerPageRules.ts）。
+     */
+    const tableWrapRef = useRef<HTMLDivElement>(null);
+    const { rows: visibleRows, total, meta, loading, error, hasMore, onScroll } = usePagedList<LogRow>({
+        request: 'security_log_page', params: listParams, scrollRef: tableWrapRef, fallback: loadAllLogs,
+    });
+    const data = meta.totals ? (meta as unknown as ListMeta) : null;
 
-    const apply = (next: Partial<{ event: string; ip: string }> = {}) =>
-        void load({ from, to, event: next.event ?? event, ip: next.ip ?? ip, q });
+    // ⚠️ 期間を空で送ったときは ② が決めた期間（直近7日）を入力欄に出す
+    useEffect(() => {
+        if (data && from === '' && to === '') { setFrom(data.from); setTo(data.to); }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [data]);
+
+    const apply = (next: Partial<Conditions> = {}) => setCond((c) => ({ ...c, from, to, event, ip, q, ...next }));
 
     const flags = useMemo(() => data?.flags ?? {}, [data]);
-
-    const rows = useMemo(() => {
-        const list = (data?.rows ?? []).filter((r) => !flaggedOnly || flags[r.ip] !== undefined);
-        const dir = sortOrder === 'asc' ? 1 : -1;
-        return [...list].sort((a, b) => {
-            const av = a[sortKey] ?? '';
-            const bv = b[sortKey] ?? '';
-            if (typeof av === 'number' && typeof bv === 'number') return (av - bv) * dir;
-            return String(av).localeCompare(String(bv), 'ja') * dir;
-        });
-    }, [data, flaggedOnly, flags, sortKey, sortOrder]);
-
-    // ⚠️ v2.2.269: 最大2,000行を一度に描くとブラウザが落ちるため、100行ずつ描き、表の下までスクロールしたら続きを足す
-    const tableWrapRef = useRef<HTMLDivElement>(null);
-    const { visible: visibleRows, hasMore, more, sentinelRef, shown } = useIncrementalList(rows, ROW_STEP, tableWrapRef);
 
     const totals = data?.totals ?? {};
     /**
@@ -150,10 +157,9 @@ const SecurityLog = () => {
         const active = sortKey === key;
         return (
             <th className="sl_th sl_th_sort" style={{ width }} title="クリックで並べ替え"
-                onClick={() => {
-                    if (active) setSortOrder((p) => (p === 'asc' ? 'desc' : 'asc'));
-                    else { setSortKey(key); setSortOrder(key === 'occurredAt' || key === 'count' ? 'desc' : 'asc'); }
-                }}>
+                onClick={() => setCond((c) => (active
+                    ? { ...c, dir: c.dir === 'asc' ? 'desc' : 'asc' }
+                    : { ...c, sort: key, dir: key === 'occurredAt' || key === 'count' ? 'desc' : 'asc' }))}>
                 {label}<span className={`sl_sort_icon${active ? ' is_active' : ''}`}>{active ? (sortOrder === 'asc' ? '▲' : '▼') : '⇅'}</span>
             </th>
         );
@@ -225,9 +231,6 @@ const SecurityLog = () => {
                 .sl_msg { min-width: 160px; overflow-wrap: anywhere; }
                 .sl_empty { text-align: center; color: #9ca3af; padding: 32px 0; }
                 .sl_more { text-align: center; color: #6b7280; font-size: 11px; padding: 14px 0; }
-                .sl_more_btn { margin-left: 10px; border: 1px solid #cbd5e1; background: #fff; color: #334155; border-radius: 6px;
-                               font-size: 11px; font-weight: 700; padding: 2px 10px; cursor: pointer; }
-                .sl_more_btn:hover { background: #f1f5f9; }
                 @media (max-width: 900px) { .sl_wrap { padding: 12px 16px 16px; } }
             `}</style>
 
@@ -269,7 +272,7 @@ const SecurityLog = () => {
                         {loading ? '読み込み中…' : '表示'}
                     </button>
                     <label className="sl_check">
-                        <input type="checkbox" checked={flaggedOnly} onChange={(e) => setFlaggedOnly(e.target.checked)} />
+                        <input type="checkbox" checked={cond.flagged === '1'} onChange={(e) => apply({ flagged: e.target.checked ? '1' : '' })} />
                         要注意の IP だけ
                     </label>
                 </div>
@@ -313,7 +316,7 @@ const SecurityLog = () => {
                             {data.truncated && <><br />⚠️ 新しい順に {data.maxRows.toLocaleString()} 行までを出しています。期間を短くするか、種類・IP で絞ってください。</>}
                         </div>
 
-                        <div className="sl_table_wrap" ref={tableWrapRef}>
+                        <div className="sl_table_wrap" ref={tableWrapRef} onScroll={onScroll}>
                             <table className="sl_table">
                                 <thead>
                                     <tr>
@@ -329,7 +332,7 @@ const SecurityLog = () => {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {rows.length === 0 && (
+                                    {visibleRows.length === 0 && (
                                         <tr><td className="sl_td sl_empty" colSpan={9}>{loading ? '読み込み中…' : '該当する記録はありません'}</td></tr>
                                     )}
                                     {visibleRows.map((r) => {
@@ -360,11 +363,10 @@ const SecurityLog = () => {
                                             </tr>
                                         );
                                     })}
-                                    {hasMore && (
-                                        <tr ref={sentinelRef}>
+                                    {visibleRows.length > 0 && (hasMore || loading) && (
+                                        <tr>
                                             <td className="sl_td sl_more" colSpan={9}>
-                                                {shown.toLocaleString()} / {rows.length.toLocaleString()} 行を表示中（下までスクロールすると続きを表示します）
-                                                <button type="button" className="sl_more_btn" onClick={more}>続きを表示</button>
+                                                {loading ? '読み込み中…' : `${visibleRows.length.toLocaleString()} / ${total.toLocaleString()} 行を表示中（下までスクロールすると続きを読みます）`}
                                             </td>
                                         </tr>
                                     )}
