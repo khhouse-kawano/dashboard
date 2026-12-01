@@ -911,7 +911,7 @@ const ListOrder = ({ onReload }: Props) => {
                                           ⚠️⚠️ v2.2.276: 重複は注文・建売・中古をまたいで、メールか携帯が同じ反響（サーバーが数えた dup_count）。
                                             ⚠️ 画面では判定しない。⚠️ 札を押すと相手の一覧（DuplicateBadge.tsx）。
                                         */}
-                                        <td><DuplicateBadge brand="order" id={Number(item.id)} count={Number(item.dup_count ?? 0)} name={`${item.first_name || ''}${item.last_name || ''}`} /></td>
+                                        <td><DuplicateBadge brand="order" id={Number(item.id)} count={Number(item.dup_count ?? 0)} name={`${item.first_name || ''}${item.last_name || ''}`} onOpenCustomer={setEditId} /></td>
                                         <td>{item.area || ''}</td>
                                         <td>
                                             <div className='d-flex'>

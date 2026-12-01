@@ -86,6 +86,8 @@ export const saveOwnersHouseAdmin = async (staff: AuthenticatedStaff | null, bod
     values[column] = typeof raw === 'string' ? raw.trim() : raw === null ? '' : String(raw);
   }
 
+  // ⚠️ v2.2.324: 古いデータのブランド「なごみ」は Nagomi で保存する（reservation.ts の brandKeyOf と同じ読み替え。そのままだと「ブランドが不正です。」）
+  if (values.brand === 'なごみ') values.brand = 'Nagomi';
   if (values.category !== undefined && !CATEGORIES.includes(values.category)) return fail(400, '種別が不正です。');
   if (values.brand !== undefined && values.brand !== '' && !OWNERS_HOUSE_BRANDS.includes(values.brand)) return fail(400, 'ブランドが不正です。');
   if (values.flag !== undefined) values.flag = values.flag === '1' ? '1' : '0';

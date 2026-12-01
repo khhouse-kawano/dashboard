@@ -16,6 +16,7 @@ import { IMAGE_KEYS, brandOfShop, formatLatLng, parseLatLng, toFormalShopName, t
  *   ⚠️ 一覧に無い呼び名（出水阿久根・加世田・肝属）は「いまの値」として選択肢に残す。
  * ⚠️ 管理店舗は shop_list の注文事業の店舗名（略称）で選び、保存するときに正式名称に直す（types.ts の toFormalShopName / toShortShopName）。
  * ⚠️ 種別は本文の house_category で送る（category で送るとゲートウェイの振り分けの鍵になり 502）。
+ * ⚠️ v2.2.324 古いデータのブランド「なごみ」は、開いたときに Nagomi に直して出す（② は Nagomi しか通さない）。
  * ⚠️ 画像は OwnersHouseImages.tsx が枠ごとにすぐ保存する。画像を変えたあと閉じたら、一覧を読み直す（onSaved）。
  * ─────────────────────────────────────────────
  */
@@ -57,7 +58,11 @@ const OwnersHouseEditModal: React.FC<Props> = ({ house, shops, codes, categories
     useEffect(() => {
         if (!house) { setForm(null); return; }
         const shopName = toShortShopName(house.shop);
-        setForm({ ...house, shop: shops.some(s => s.shop === shopName) ? shopName : house.shop });
+        setForm({
+            ...house,
+            shop: shops.some(s => s.shop === shopName) ? shopName : house.shop,
+            brand: house.brand === 'なごみ' ? 'Nagomi' : house.brand,
+        });
         setError('');
         setSearchText(house.name);
         imagesChanged.current = false;

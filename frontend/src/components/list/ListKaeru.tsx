@@ -833,7 +833,7 @@ const ListKaeru = ({ onReload }: Props) => {
                                         <td>{extractNumbers(String(item.mobile || item.landline || ''))}</td>
                                         <td>{item.pref || ''}{item.city || ''}{item.town || ''}{item.street || ''}{item.building || ''}</td>
                                         {/* ⚠️ v2.2.276: 注文・建売・中古をまたいで、メールか携帯が同じ反響（サーバーが数えた dup_count）。札を押すと相手の一覧 */}
-                                        <td><DuplicateBadge brand="spec" id={Number(item.id)} count={Number(item.dup_count ?? 0)} name={`${item.first_name || ''}${item.last_name || ''}`} /></td>
+                                        <td><DuplicateBadge brand="spec" id={Number(item.id)} count={Number(item.dup_count ?? 0)} name={`${item.first_name || ''}${item.last_name || ''}`} onOpenCustomer={setEditId} /></td>
                                         <td>{item.property || ''}</td>
                                         <td>{item.area || ''}</td>
                                         <td>
