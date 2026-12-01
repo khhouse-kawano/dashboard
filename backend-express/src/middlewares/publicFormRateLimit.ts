@@ -167,7 +167,8 @@ export const publicFormRateLimit = (
   // ⚠️ v2.2.259 sync の実行結果（認証なしの書き込み口。合い言葉の総当たりだけを止める）
   // ⚠️ v2.2.263 SUUMO（建売）の反響の取り込み（suumo_kaeru）も、同じ合い言葉・同じ制限
   // ⚠️ v2.2.301 物件DB をポータルで補う（property_db_portal）も、同じ合い言葉・同じ制限
-  if (request === 'sync_log' || request === 'suumo_kaeru' || request === 'property_db_portal') {
+  // ⚠️ v2.2.321 かえるホームの物件 CSV の取り込み（kaeru_estate）も、同じ合い言葉・同じ制限
+  if (request === 'sync_log' || request === 'suumo_kaeru' || request === 'property_db_portal' || request === 'kaeru_estate') {
     void syncLogLimiter(req, res, next);
     return;
   }

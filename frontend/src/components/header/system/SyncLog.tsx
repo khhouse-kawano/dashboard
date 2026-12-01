@@ -108,6 +108,8 @@ const TASK_LABEL: Record<string, string> = {
     kaeeru: 'かえーる',
     geoCode: '住所の緯度経度',
     google_review: 'Google クチコミ',
+    // ⚠️ v2.2.321 かえるホームの物件管理（estaterobo）の物件 CSV
+    kaeru_estate: 'かえるホームの物件（建売）',
 };
 const labelOf = (task: string): string => TASK_LABEL[task] ?? task;
 
