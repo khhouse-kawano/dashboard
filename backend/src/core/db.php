@@ -49,6 +49,8 @@ const GET_ALLOWED_REQUESTS = [
     'customer_period', 'shop_period', 'calendar_month', 'update_log_page',
     // ⚠️ v2.2.330 競合サマリーを30件ずつ・カードを20件ずつ（② 専用。予備は POST の competitor）
     'competitor_summary', 'competitor_cards',
+    // ⚠️ v2.2.332 チームサマリー（② 専用。予備は無い）
+    'team_summary_options', 'team_summary_medium', 'team_summary_campaign', 'team_summary_monthly', 'team_summary_staff', 'team_summary_persona',
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
