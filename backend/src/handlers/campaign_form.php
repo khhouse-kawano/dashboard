@@ -63,6 +63,20 @@ function cfClean($value, int $max): string
     return mb_substr($text, 0, $max, 'UTF-8');
 }
 
+/**
+ * v2.2.331 年齢の入力（'34'・'34歳'・'３４'）→ 数。0〜129 の整数でなければ null（「30代」なども null）。
+ * ⚠️ ② の features/customerAge.ts の parseAge と同じ読み方
+ */
+function cfParseAge(string $value): ?int
+{
+    $text = preg_replace('/\s/u', '', mb_convert_kana($value, 'n', 'UTF-8')) ?? '';
+    if (!preg_match('/^(\d{1,3})歳?$/u', $text, $m)) {
+        return null;
+    }
+    $age = (int)$m[1];
+    return $age >= 0 && $age < 130 ? $age : null;
+}
+
 /** 自由記述。⚠️ 改行だけは残す */
 function cfCleanMultiline($value, int $max): string
 {
@@ -568,6 +582,10 @@ try {
     $values['url_params'] = $a['urlParams'] === '' ? null : $a['urlParams'];
     $values['landing_params'] = $a['landingParams'] === '' ? null : $a['landingParams'];
     $values['awareness_media'] = $a['awareness'] === '' ? null : $a['awareness'];
+    // ⚠️ v2.2.331 年齢（反響したときの年齢）と、その日（反響日）。② の features/customerAge.ts の parseAge と同じ読み方。読めなければ NULL
+    $cfAge = cfParseAge($a['age']);
+    $values['current_age'] = $cfAge;
+    $values['current_age_date'] = $cfAge === null ? null : date('Y-m-d', $now);
 
     $columns = array_keys($values);
     $stmt = $pdo->prepare('INSERT INTO inquiry_customer (' . implode(', ', $columns) . ') VALUES (' . implode(', ', array_fill(0, count($columns), '?')) . ')');

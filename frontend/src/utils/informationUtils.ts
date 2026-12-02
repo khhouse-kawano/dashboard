@@ -96,6 +96,78 @@ export const calculateAge = (birthDateString: string) => {
     return age;
 };
 
+// ---------------------------------------------------------------------------
+// v2.2.331 年齢（現在の年齢・反響時の年齢）
+//   current_age      … 現在の年齢（歳）。⚠️ current_age_date の時点の値（フォーム・pgcloud・通知メールの年齢は反響したときの年齢）
+//   current_age_date … current_age がその年齢だった日
+//   ⚠️ 生年月日があれば生年月日から計算する（いちばん正しい）。無ければ current_age に current_age_date からの経過年数を足す
+// ---------------------------------------------------------------------------
+
+/** 反響日の列（顧客台帳の3テーブル共通） */
+const REACTION_DATE_KEY = 'step_migration_item_01J82Z5F13B6QVM6X0TCWZHW99';
+
+/** 'YYYY-MM-DD' / 'YYYY/MM/DD'（後ろに時刻があってもよい）→ [年, 月, 日]。読めなければ null */
+const ymdOf = (value: unknown): [number, number, number] | null => {
+    const m = String(value ?? '').trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+    if (!m) return null;
+    const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    return y >= 1900 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31 ? [y, mo, d] : null;
+};
+
+/** from から to までの満年数（to が前なら負の数） */
+const fullYears = (from: [number, number, number], to: [number, number, number]): number => {
+    const sign = (to[0] - from[0]) * 10000 + (to[1] - from[1]) * 100 + (to[2] - from[2]) >= 0 ? 1 : -1;
+    const [a, b] = sign > 0 ? [from, to] : [to, from];
+    let years = b[0] - a[0];
+    if (b[1] < a[1] || (b[1] === a[1] && b[2] < a[2])) years--;
+    return years * sign;
+};
+
+const todayYmd = (now: Date): [number, number, number] => [now.getFullYear(), now.getMonth() + 1, now.getDate()];
+
+/**
+ * その日の年齢（生年月日 → current_age の順で使う）。分からなければ null。
+ * ⚠️ 生年月日から数えて 0〜129歳にならない（1081年・2081年などの入力ミス）ときは、生年月日が無いものとして current_age を使う
+ *   （一度だけ流す SQL（2026-12-02_customer_current_age_backfill.sql）と同じ扱い）
+ */
+const ageOn = (information: Record<string, unknown>, on: [number, number, number]): number | null => {
+    const birth = ymdOf(information.customer_contacts_birth_date);
+    if (birth) {
+        const age = fullYears(birth, on);
+        if (age >= 0 && age < 130) return age;
+    }
+    const raw = information.current_age;
+    if (raw === null || raw === undefined || String(raw).trim() === '' || !Number.isFinite(Number(raw))) return null;
+    const base = Number(raw);
+    const at = ymdOf(information.current_age_date);
+    const age = at ? base + fullYears(at, on) : base;
+    return age >= 0 && age < 130 ? age : null;
+};
+
+/**
+ * 関数①：画面に出す年齢。「34歳(反響時32歳)」。反響日が無ければ「34歳」、年齢が分からなければ ''。
+ * ⚠️ 生年月日があれば生年月日から、無ければ current_age（＋ current_age_date からの経過年数）から出す
+ */
+export const ageLabel = (information: Record<string, unknown>, now: Date = new Date()): string => {
+    const current = ageOn(information, todayYmd(now));
+    if (current === null) return '';
+    const reaction = ymdOf(information[REACTION_DATE_KEY]);
+    const atReaction = reaction ? ageOn(information, reaction) : null;
+    return atReaction === null ? `${current}歳` : `${current}歳(反響時${atReaction}歳)`;
+};
+
+/**
+ * 関数②：保存するときの現在の年齢。生年月日があれば { current_age, current_age_date（今日） }、無ければ null（⚠️ 入っている値を消さない）
+ */
+export const currentAgeForSave = (information: Record<string, unknown>, now: Date = new Date()): { current_age: number; current_age_date: string } | null => {
+    const birth = ymdOf(information.customer_contacts_birth_date);
+    if (!birth) return null;
+    const today = todayYmd(now);
+    const age = fullYears(birth, today);
+    if (age < 0 || age >= 130) return null;
+    return { current_age: age, current_age_date: today.map((n, i) => String(n).padStart(i === 0 ? 4 : 2, '0')).join('-') };
+};
+
 export const safeParse = (data: any) => {
     if (typeof data !== 'string' || data.trim() === '') return data ?? [];
     try {

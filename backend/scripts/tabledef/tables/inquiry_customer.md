@@ -34,6 +34,8 @@ inquiry_id は媒体ごとの接頭辞＋元の ID（例 `suumo…`・`homes…`
 - mobile: 携帯番号（電話の種別が分からない取り込みもここに入れる）
 - landline: 固定電話
 - mail: メールアドレス
+- current_age: 年齢（歳）。反響したときの年齢（v2.2.331）。フォーム（campaign_form:entry）の年齢、HOME'S の age_homes（portal/homes_order.php）、通知メールの「年齢：」（一時的な age_backfill_import）が入る。数として読めない入力（「30代」など）は NULL。顧客DB に取り込むと master_data.current_age に移る
+- current_age_date: current_age がその年齢だった日（反響日。v2.2.331）。画面がこの日からの経過年数を足して今の年齢を出す
 - line_id: LINE ID
 - zip: 郵便番号
 - pref: 都道府県

@@ -41,6 +41,8 @@ source: 改修
 - line_id: LINE ID
 - customer_contacts_gender [推論]: 性別
 - customer_contacts_birth_date: 生年月日
+- current_age: 現在の年齢（歳）。current_age_date の時点の値（v2.2.331）。master_data と同じ意味。⚠️ 建売では今は生年月日から入れたものだけ（一度だけ流した SQL）。建売の顧客情報（InformationEditKaeru.tsx）はまだ使っていない
+- current_age_date: current_age がその年齢だった日（v2.2.331）
 - customer_contacts_employment_type: 雇用形態
 - customer_contacts_employer_name: 勤務先名
 - customer_contacts_employer_address: 勤務先住所

@@ -154,6 +154,9 @@ return [
 'landing_params',
 // 認知媒体（v2.2.325。カンマ区切りの複数選択）。master_data・master_data_kaeru・master_data_resale に列がある
 'awareness_media',
+// 現在の年齢とその日（v2.2.331。2026-12-02_customer_current_age.sql）。master_data・master_data_kaeru・master_data_resale に列がある
+'current_age',
+'current_age_date',
 'memo_developer_application_company',
 'memo_fire_insurance',
 'memo_ground_survey',
