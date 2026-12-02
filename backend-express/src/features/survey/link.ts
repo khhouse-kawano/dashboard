@@ -36,7 +36,7 @@ const b64 = (buf: Buffer): string => buf.toString('base64url');
  * 署名の鍵。⚠️ SURVEY_LINK_SECRET が無ければ DB の接続情報から作る（.env の設定忘れでお客様が開けなくならないように）。
  * ⚠️ 鍵そのものはログにも応答にも出さない。
  */
-const secret = (): Buffer =>
+export const secret = (): Buffer =>
   env.surveyLinkSecret !== ''
     ? Buffer.from(env.surveyLinkSecret, 'utf8')
     : createHash('sha256').update(`survey-link|${env.db.user}|${env.db.password}|${env.db.database}`).digest();
