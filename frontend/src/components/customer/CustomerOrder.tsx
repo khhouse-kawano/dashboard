@@ -6,7 +6,7 @@ import Tooltip from 'react-bootstrap/Tooltip';
 import { getYearMonthArray } from '../../utils/getYearMonthArray';
 import { toLocalDate } from '../../utils/toLocalDate';
 import Category from '../Category';
-import apiClient from '../../utils/apiClient';
+import { defaultPeriod, usePeriodData } from '../../shared/hooks/usePeriodData';
 // ⚠️ グラフとその系列は shop/ と共有する。X軸が店舗名か販促媒体名かだけが違う。
 //   ⚠️ 同じものを2つ書くと、片方だけ直されて色や並びが食い違う
 import UnitPriceGraphModal from '../shop/UnitPriceGraphModal';
@@ -47,8 +47,8 @@ const CustomerOrder = () => {
     const [mediumArray, setMediumArray] = useState<Medium[]>([]);
     const [originalList, setOriginalList] = useState<Customer[]>([]);
     const [originalBudgetList, setOriginalBudgetList] = useState<Budget[]>([]);
-    const [startMonth, setStartMonth] = useState<string>('');
-    const [endMonth, setEndMonth] = useState<string>('');
+    const [startMonth, setStartMonth] = useState<string>(() => defaultPeriod().start);
+    const [endMonth, setEndMonth] = useState<string>(() => defaultPeriod().end);
     const [selectedShop, setSelectedShop] = useState<string>('');
     const [selectedSection, setSelectedSection] = useState<string>('');
     const [selectedArea, setSelectedArea] = useState<string>('');
@@ -60,22 +60,27 @@ const CustomerOrder = () => {
 
     useEffect(() => {
         setMonthArray(getYearMonthArray(2025, 1));
-
-        const fetchData = async () => {
-            try {
-                // ⚠️ 本番URLの直書きをやめた。apiClient が環境ごとの向き先を持つ
-                const response = await apiClient.post("", { request: "customer", category });
-                await setOriginalList(response.data.customer);
-                await setShopArray(response.data.shop.filter(s => !s.shop.includes('未設定') && !s.shop.includes('全店舗')));
-                await setMediumArray(response.data.medium.filter(m => m.list_medium === 1));
-                await setOriginalBudgetList(response.data.budget);
-                await setSectionList(response.data.section);
-            } catch (error) {
-                console.error("Error fetching data:", error);
-            }
-        };
-        fetchData();
     }, []);
+
+    /**
+     * ⚠️ v2.2.326 読み込みは GET の customer_period で、開始月〜終了月のぶんだけ（shared/hooks/usePeriodData.ts）。
+     *   開いたときの期間は今月の5か月前〜今月（defaultPeriod）。⚠️ 読み直すのは開始月・終了月を変えたときだけ。
+     *   ⚠️ ② に届かないときは今までの POST の customer（全件）を1回だけ読む。⚠️ 届いた行は下の filtered… で今までどおり絞る
+     */
+    const { data: periodData, loading: periodLoading, error: periodError } = usePeriodData({
+        request: 'customer_period', fallbackRequest: 'customer', category, startMonth, endMonth,
+    });
+    useEffect(() => {
+        if (!periodData) return;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const d = periodData as Record<string, any>;
+        setOriginalList(d.customer);
+        setShopArray(d.shop.filter(s => !s.shop.includes('未設定') && !s.shop.includes('全店舗')));
+        setMediumArray(d.medium.filter(m => m.list_medium === 1));
+        setOriginalBudgetList(d.budget);
+        setSectionList(d.section);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [periodData]);
 
     const filteredCustomers = useMemo(() => {
         if (!originalList.length) return [];
@@ -328,6 +333,9 @@ const CustomerOrder = () => {
             <div className="rk_wrap">
                 <div className="rk_head">
                     <span className="rk_title">販促媒体別 反響・歩留まり（注文事業）</span>
+                    {/* ⚠️ v2.2.326 期間を変えると読み直す。そのあいだの表示 */}
+                    {periodLoading && <span className="rk_note">読み込み中…</span>}
+                    {periodError && <span className="rk_note" style={{ color: '#dc2626' }}>{periodError}</span>}
                     <span className="rk_note">※来場数・契約数は"反響日"起算となります。</span>
                 </div>
 

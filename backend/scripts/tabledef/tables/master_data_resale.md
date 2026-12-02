@@ -22,6 +22,7 @@ source: 改修
 - first_interviewed_date [推論]: （推定）PG CLOUD 時代の初回面談日
 - full_address: 住所①
 - sales_promotion_name: 販促媒体①（反響媒体）。medium_resale の媒体名
+- awareness_media: 認知媒体（カンマ区切り。v2.2.325）。⚠️ 中古は今は使わない（書き込みを許す列の一覧が3テーブル共通のため列だけある）
 - status: 顧客の状況（例 見込み・契約済み・失注・会社管理・重複）。新規の既定は「見込み」
 - category: 取引区分（買い:中古リノベ／売り:ポータル／買い:ポータル）。古い行は「used」や「売：-」「買：-」のような旧システムの区分のまま
 - has_owned_land: 土地の有無

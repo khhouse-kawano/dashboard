@@ -3,6 +3,8 @@ import { logger } from '../../utils/logger';
 import { sanitizeHeader, sendMail } from '../../utils/mailer';
 import { NOT_NULL_COLUMNS } from '../campaignForm/entry';
 import { clean, cleanMultiline } from '../campaignForm/text';
+import { cleanAwareness } from '../inquiryMedia/awareness';
+import { lastClickMedium } from '../inquiryMedia/lastClick';
 
 /**
  * 見学クラウド（www.ie-miru.jp）の予約を inquiry_customer へ保存する。認証なし。
@@ -30,8 +32,19 @@ export interface KengakuCloudResult {
 const FORM_KEYS = new Set([
     'request', 'roll', 'name', 'kana', 'mail', 'mobile', 'full_address', 'brand', 'shop', 'campaign',
     'medium', 'reserved_date', 'reserved_time', 'age', 'line_id', 'message', 'benefit_agreement', 'url_params',
-    'landing_params', 'build_timing',
+    'landing_params', 'build_timing', 'awareness_media',
 ]);
+
+/**
+ * 認知媒体（v2.2.325。見学クラウドの「ご予約のきっかけ(複数選択可)」）。gtm_reserve_save_v5 が awareness_media で送る。
+ * ⚠️ v4 のままの GTM は、表の見出しの文字をそのまま名前にして送る（かっこが半角・全角のどちらでも読む）。
+ * ⚠️ 値は「あ,い」（カンマ区切り）。
+ */
+const AWARENESS_KEYS = ['awareness_media', 'ご予約のきっかけ(複数選択可)', 'ご予約のきっかけ（複数選択可）'];
+const readAwareness = (body: Record<string, unknown>): { value: string; sent: boolean } => {
+    const key = AWARENESS_KEYS.find(k => Object.prototype.hasOwnProperty.call(body, k));
+    return { value: key === undefined ? '' : cleanAwareness(body[key]), sent: key !== undefined };
+};
 
 /**
  * 建築予定時期（v2.2.310）。gtm_reserve_save_v4 が build_timing で送る。
@@ -147,6 +160,7 @@ export const runKengakuCloudEntry = async (
     const lineId = clean(body.line_id, 200).replace(/\s+/g, '').slice(0, 100);
     const message = cleanMultiline(body.message, 2000);
     const buildTiming = readBuildTiming(body);
+    const awareness = readAwareness(body);
     const urlParams = readUrlParams(body);
     const landingParams = readLandingParams(body);
     const query = new URLSearchParams(urlParams);
@@ -166,7 +180,10 @@ export const runKengakuCloudEntry = async (
     values.inquiry_id = id;
     values.inquiry_date = `${t.y}/${t.mo}/${t.d}`;
     values.medium = 'ホームページ反響';
-    values.response_medium = medium;
+    // ⚠️ v2.2.325 認知媒体（複数選択）が届いたら、response_medium はラストクリック媒体（landing_params から決める）。
+    //   ⚠️ 届かない（複数選択の欄が無い予約画面）ときは今までどおり「ご予約のきっかけ」の値
+    values.response_medium = awareness.sent ? await lastClickMedium(landingParams || urlParams, now) : medium;
+    values.awareness_media = awareness.value === '' ? null : awareness.value;
     // ⚠️ 移植元と同じく氏名・かなは分けずに first_name / first_name_kana、住所はまとめて building
     values.first_name = name;
     values.first_name_kana = kana;
@@ -191,7 +208,7 @@ export const runKengakuCloudEntry = async (
     values.url_params = urlParams === '' ? null : urlParams;
     values.landing_params = landingParams !== '' ? landingParams : values.url_params;
 
-    const columns = [...(NOT_NULL_COLUMNS as unknown as string[]), 'line_id', 'url_params', 'landing_params'];
+    const columns = [...(NOT_NULL_COLUMNS as unknown as string[]), 'line_id', 'url_params', 'landing_params', 'awareness_media'];
 
     try {
         await execute(
@@ -222,6 +239,7 @@ export const runKengakuCloudEntry = async (
         + line('年齢', age)
         + line('住所', address)
         + line('お問い合わせのきっかけ', medium)
+        + line('ご予約のきっかけ（複数選択）', awareness.value.split(',').filter(Boolean).join('、'))
         + line('建築予定時期', buildTiming)
         + line('ご質問・ご連絡事項', message)
         + '====================\n※のちほどDashboardへ反映されます。\n';

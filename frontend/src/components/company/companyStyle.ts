@@ -18,24 +18,20 @@ const PAGE = '#f4f6f8';
 
 export const COMPANY_STYLE = `
 .content.company.co_page { overflow: hidden; background: ${PAGE}; }
-.co_toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; padding: 8px 14px; background: #fff; border-bottom: 1px solid #e5e7eb; flex-shrink: 0; }
-.co_toolbar > * { white-space: nowrap; flex-shrink: 0; }
-.co_toolbar .target { font-size: 13px; }
-.co_btn { font-size: 13px; background: #fff; color: #0d6efd; border: 1px solid #0d6efd; border-radius: 6px; padding: 3px 10px; margin: 4px; cursor: pointer; }
-.co_btn:hover { background: #0d6efd; color: #fff; }
-.co_btn.spec { color: #198754; border-color: #198754; }
-.co_btn.spec:hover { background: #198754; color: #fff; }
-.co_check { font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 4px; margin: 4px 6px; color: #374151; }
-.co_note { font-size: 11px; color: #6b7280; margin-left: auto; padding-right: 4px; }
+/* ⚠️ v2.2.326 上のバーは顧客DB と同じ操作カード（rk_head・rk_bar・dbk_bar。色・枠・角丸は rankingUi.tsx・databaseListStyle.ts のまま）。ここは置き場所だけ */
+.co_toolbar_wrap { padding: 12px 18px 0; flex-shrink: 0; }
+.co_toolbar_wrap .rk_head { margin-bottom: 8px; }
+.co_toolbar_wrap .rk_bar { margin-bottom: 0; }
 
 /* ⚠️ 余白は .co_scroll ではなく中の .co_pad に付ける（.co_scroll に付けると、固定する行・列がその分だけずれて止まる） */
 .co_scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
 /* v2.2.300 年度の契約を読んでいるあいだは表を薄くする（⚠️ 前の年度の数字が新しい年度の数字に見えないように） */
 .co_page.co_loading .co_scroll { opacity: .4; pointer-events: none; transition: opacity .15s; }
 .co_pad { display: flex; justify-content: center; width: max-content; min-width: 100%; box-sizing: border-box; padding: 14px 18px 48px; }
-.co_card { width: max-content; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; box-shadow: 0 1px 3px rgba(16,24,40,.06); }
+/* ⚠️ v2.2.326 表の枠は顧客DB の表（dbk_table_wrap）と同じ（影を付けない） */
+.co_card { width: max-content; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; }
 .co_tbl { border-collapse: separate; border-spacing: 0; font-size: 12px; font-variant-numeric: tabular-nums; color: #1f2937; margin: 0; }
-.co_tbl td { padding: 4px 6px; height: 30px; text-align: center; vertical-align: middle; background: #fff; border-bottom: 1px solid #eef0f3; border-right: 1px solid #f3f4f6; white-space: nowrap; }
+.co_tbl td { padding: 4px 6px; height: 30px; text-align: center; vertical-align: middle; background: #fff; border-bottom: 1px solid #eef2f7; border-right: 1px solid #f3f4f6; white-space: nowrap; }
 .co_tbl .co_m { min-width: 64px; width: 64px; max-width: 64px; }
 
 /* 左の2列（固定） */
@@ -46,7 +42,8 @@ export const COMPANY_STYLE = `
 
 /* 上に固定する3行 */
 .co_tbl tr.co_s0 > td, .co_tbl tr.co_s1 > td, .co_tbl tr.co_s2 > td { position: sticky; z-index: 20; height: 34px; }
-.co_tbl tr.co_s0 > td { top: 0; background: #f8fafc; color: #475569; font-weight: 600; letter-spacing: .04em; border-bottom: 1px solid #e2e8f0; }
+/* ⚠️ v2.2.326 見出しの行は顧客DB の表の見出しと同じ（#f8fafc・#4b5563・太字・11px） */
+.co_tbl tr.co_s0 > td { top: 0; background: #f8fafc; color: #4b5563; font-weight: 700; font-size: 11px; border-bottom: 1px solid #e5e7eb; }
 .co_tbl tr.co_s1 > td { top: 34px; }
 .co_tbl tr.co_s2 > td { top: 68px; border-bottom: 2px solid #cbd5e1; }
 .co_tbl tr.co_s0 > td.co_c1, .co_tbl tr.co_s1 > td.co_c1, .co_tbl tr.co_s2 > td.co_c1 { z-index: 30; }
@@ -100,7 +97,7 @@ ${SECTION_COLORS.map((c, i) => `.co_tbl td.co_h-section.co_col${i} { background:
 
 @media screen and (max-width: 768px) {
   /* ⚠️ スマホでは上のバーを出さない（以前と同じ） */
-  .co_toolbar { display: none; }
+  .co_toolbar_wrap { display: none; }
   .co_pad { padding: 6px 4px 30px; }
   .co_tbl { font-size: 9px; }
   .co_tbl .co_m { min-width: 40px; width: 40px; max-width: 40px; }

@@ -1,0 +1,258 @@
+<!--
+  GTM カスタムHTMLタグ: URLパラメータ保存 ＋ 予約内容の保存（確認画面）  v5
+
+  【v5 の変更点（v2.2.325）】
+  - 予約内容の表の「ご予約のきっかけ(複数選択可)」（かっこが全角でも）を awareness_media として保存する
+    （値は「あ,い」のカンマ区切り。cellValue が .custom-form__multiple-value を読む。今までの「ご予約のきっかけ」（medium）はそのまま）
+  - 受け口（② features/kengakuCloud/entry.ts）は v4 のまま（見出しの文字のまま）でも読めるが、名前を決めておく
+  - それ以外・GTM の設定（トリガー）・送信タグ（gtm_reserve_send_v5.html）は v4 のまま
+
+  【v4 の変更点】
+  - 予約内容の表の「建築予定時期について」（または「建築予定時期」）を build_timing として保存する
+    （v3 までは見出しの文字のまま保存していて、受け口が読んでいなかった）
+  - 「質問・ご連絡事項」は v3 と同じく message
+  - それ以外・GTM の設定（トリガー）・送信タグ（gtm_reserve_send_v5.html）は v3 のまま
+  - ⚠️ 受け口（v2.2.310）を先に反映してから差し替えること
+
+  【GTM設定（v3・v4 共通）】
+  - トリガー: ページビュー - DOM Ready、すべてのページ
+    （動くアカウントの判定・予約内容の表があるかの判定はタグの中でしている。正規表現の条件は不要）
+
+  【v3 の変更点】
+  - URL パラメータ: 予約の手続き中のページ（/reserve/ を含む。例 /reserve/new?reserve_event[date]=…&_gl=…）でも保存する。
+      ただし前に覚えたパラメータは消さず、このページのパラメータを足す（同じ名前は新しい値）。
+      それ以外のページでは今までどおり置き換える
+  - 店舗（shop）: どのアカウントでも <title> の最後の「| ブランド名 ○○店」から取る（kokubuhousinggroup でも）
+      例）「【全店舗開催】新商品「Fit」誕生 | 国分ハウジング 都城店」→ 都城店 → KH都城店
+      ⚠️ 「… | なごみ工務店」「… | 株式会社国分ハウジング」のようにブランド名だけで終わるものは店舗にしない
+  - ブランド（kokubuhousinggroup）: 【】で決まらない（【全店舗開催】など）ときは <title> の最後のブランド名から
+      （国分ハウジング→KH ／ DAY JUST HOUSE・デイジャストハウス→DJH ／ なごみ工務店→Nagomi ／ 2Lhome・ニーエルホーム→2L ／
+        ジャスフィーホーム・JUSFY→JH）
+
+  【v2 の変更点】
+  - 動くページ: ブランドのアカウント（/yoyaku/khkagoshima/ ・ /yoyaku/djhsendai/ ・ /yoyaku/ngmkagoshima/ ・
+                /yoyaku/2lkagoshima/ のように kh・djh・ngm・2l で始まるもの）と
+                /yoyaku/kokubuhousinggroup/（グループ共通）のどちらでも動く
+  - ブランドの決め方:
+      ブランドのアカウント        → アカウント名の頭から（kh→KH / djh→DJH / ngm→Nagomi / 2l→2L）
+      kokubuhousinggroup の URL  → <title> の【】から（国分ハウジング→KH ／ デイジャストハウス→DJH ／
+                                    なごみ工務店→Nagomi ／ ジャスフィーホーム→JH ／ ニーエルホーム→2L。分からなければ KH）
+      ⚠️ なごみの brand は既存の反響に合わせて "Nagomi"。店舗名の頭は "なごみ"（例 なごみ鹿児島店）
+  - 店舗（shop）: ブランドのアカウントは <title> の「… | 国分ハウジング 宮崎店」の最後の「○○店」から（→ KH宮崎店）。
+      予約内容の表に「店舗」を含む見出しの行があればそちらを優先（v3 で kokubuhousinggroup もタイトルから取るようにした）
+  - URL パラメータ（? 以降）は「予約の手続き中のページ（/reserve/ を含む）」では保存しない
+    （予約画面の URL には reserve_event[date]・commit・_gl などが付き、広告から来たときの utm_… を上書きしてしまうため）
+  - それ以外（見出しで key を決める・LINE ID・予約日時の読み取り・店舗名の補正）は今の公開版と同じ
+
+  【GTM設定】
+  - トリガー: ページビュー - DOM Ready
+      条件: Page Path が 正規表現に一致 /yoyaku/(kokubuhousinggroup|(djh|kh|ngm|2l)[^/]*)(/|$)
+      ⚠️ 確認画面だけに絞らないこと（流入ページの URL パラメータを覚えるため）。予約内容の保存は確認画面でだけ動く
+-->
+<script>
+(function () {
+  var pathMatch = window.location.pathname.match(/\/yoyaku\/(kokubuhousinggroup|(?:djh|kh|ngm|2l)[a-z0-9_-]*)(\/|$)/i);
+  if (!pathMatch) return;
+  var account = pathMatch[1].toLowerCase();
+
+  // ========================================================
+  // 0. URLパラメータ（?以降）を url_params として保存
+  //    ⚠️ 予約の手続き中のページ（/reserve/）では、前に覚えたもの（広告の utm_… など）に足す（消さない）
+  // ========================================================
+  var query = window.location.search.replace(/^\?/, "");
+  if (query) {
+    var urlParams = {};
+    if (window.location.pathname.indexOf("/reserve/") !== -1) {
+      try {
+        var stored = JSON.parse(localStorage.getItem("url_params") || "{}");
+        if (stored && typeof stored === "object") urlParams = stored;
+      } catch (e) {}
+    }
+    var pairs = query.split("&");
+    for (var p = 0; p < pairs.length; p++) {
+      if (!pairs[p]) continue;
+      var eq = pairs[p].indexOf("=");
+      var pk = eq >= 0 ? pairs[p].slice(0, eq) : pairs[p];
+      var pv = eq >= 0 ? pairs[p].slice(eq + 1) : "";
+      try {
+        pk = decodeURIComponent(pk.replace(/\+/g, " "));
+        pv = decodeURIComponent(pv.replace(/\+/g, " "));
+      } catch (e) {}
+      if (pk) urlParams[pk] = pv;
+    }
+    try {
+      localStorage.setItem("url_params", JSON.stringify(urlParams));
+    } catch (e) {
+      console.error("url_paramsの保存に失敗しました", e);
+    }
+  }
+
+  // 予約内容テーブルが無いページではここで終了
+  var table = document.querySelector(".reserve-form__customer-info-table");
+  if (!table) return;
+
+  var postData = {};
+
+  // 1. OGPタイトルの取得とキャンペーン名の抽出
+  var meta = document.querySelector('meta[property="og:title"]');
+  var ogTitle = meta ? meta.getAttribute("content") : "";
+  var titleParts = ogTitle.split("|");
+  postData.campaign = titleParts.length > 0 ? titleParts[0].trim() : "";
+
+  // ========================================================
+  // ブランド: ブランドのアカウント（khkagoshima など）なら頭の kh・djh・ngm・2l から、kokubuhousinggroup なら <title> の【】から
+  // ========================================================
+  var accountBrand = { kh: "KH", djh: "DJH", ngm: "Nagomi", "2l": "2L" };
+  var titleBrand = {
+    "国分ハウジング": "KH",
+    "デイジャストハウス": "DJH",
+    "なごみ工務店": "Nagomi",
+    "ジャスフィーホーム": "JH",
+    "ニーエルホーム": "2L",
+  };
+  // <title> の最後の「|」のあと（例「国分ハウジング 都城店」）
+  var titleSegments = (document.title || "").split("|");
+  var titleTail = titleSegments.length > 1 ? titleSegments[titleSegments.length - 1].trim() : "";
+  // 最後のブランド名 → brand（【】で決まらないとき用）
+  var tailBrand = [
+    [/国分ハウジング/, "KH"],
+    [/DAY ?JUST ?HOUSE|デイジャストハウス/i, "DJH"],
+    [/なごみ/, "Nagomi"],
+    [/2L ?home|ニーエルホーム/i, "2L"],
+    [/ジャスフィー|JUSFY/i, "JH"],
+  ];
+
+  var detectedBrand = "KH"; // 分からなければ KH
+  var accountPrefix = account.match(/^(djh|kh|ngm|2l)/);
+  if (account !== "kokubuhousinggroup" && accountPrefix) {
+    detectedBrand = accountBrand[accountPrefix[1]];
+  } else {
+    var titleMatch = (document.title || "").match(/【([^】]+)】/);
+    if (titleMatch && titleBrand[titleMatch[1].trim()]) {
+      detectedBrand = titleBrand[titleMatch[1].trim()];
+    } else {
+      for (var tb = 0; tb < tailBrand.length; tb++) {
+        if (tailBrand[tb][0].test(titleTail)) {
+          detectedBrand = tailBrand[tb][1];
+          break;
+        }
+      }
+    }
+  }
+  postData.brand = detectedBrand;
+
+  // ========================================================
+  // 2. フォームデータの取得（先頭列の見出しで key を判断）
+  // ========================================================
+  // 見出し → key。未登録の見出しは見出し文字列をそのまま key にする
+  var keyMap = {
+    "姓名": "name",
+    "せいめい": "kana",
+    "メールアドレス": "mail",
+    "電話番号": "mobile",
+    "都道府県": "pref",
+    "市区町村": "town",
+    "番地": "street",
+    "建物名・部屋番号": "building",
+    "ご年齢": "age",
+    "ご予約のきっかけ": "medium",
+    "ご予約のきっかけ(複数選択可)": "awareness_media",
+    "ご予約のきっかけ（複数選択可）": "awareness_media",
+    "来場予約特典条件": "benefit_agreement",
+    "質問・ご連絡事項": "message",
+    "建築予定時期について": "build_timing",
+    "建築予定時期": "build_timing",
+    "LINEID": "line_id",
+  };
+
+  // 見出しの表記ゆれ吸収: 空白・【】を除去し、全角英数を半角に（LINE ID は "LINEID" に統一）
+  function normalizeLabel(text) {
+    return text
+      .replace(/[【】\s　]/g, "")
+      .replace(/[Ａ-Ｚａ-ｚ０-９]/g, function (c) {
+        return String.fromCharCode(c.charCodeAt(0) - 0xfee0);
+      })
+      .replace(/^lineid$/i, "LINEID");
+  }
+
+  function cellValue(td) {
+    var multi = td.querySelectorAll(".custom-form__multiple-value");
+    if (multi.length) {
+      var values = [];
+      for (var m = 0; m < multi.length; m++) {
+        values.push(multi[m].textContent.trim());
+      }
+      return values.join(",");
+    }
+    return td.textContent.replace(/\s+/g, " ").trim();
+  }
+
+  var rows = table.querySelectorAll("tr");
+  for (var r = 0; r < rows.length; r++) {
+    var cells = rows[r].querySelectorAll("td, th");
+    if (cells.length < 2) continue;
+    var label = normalizeLabel(cells[0].textContent);
+    if (!label) continue;
+    var key = keyMap.hasOwnProperty(label) ? keyMap[label] : /店舗/.test(label) ? "shop" : label;
+    var text = cellValue(cells[1]);
+
+    if (key === "pref" || key === "town" || key === "street" || key === "building") {
+      postData["full_address"] = (postData["full_address"] || "") + text;
+    } else {
+      postData[key] = text;
+    }
+  }
+
+  // 予約日時（テーブル外の見出し）
+  var dateNode = document.evaluate(
+    "/html/body/div[3]/div/h3",
+    document,
+    null,
+    XPathResult.FIRST_ORDERED_NODE_TYPE,
+    null
+  ).singleNodeValue;
+  postData.reserved_date = dateNode && dateNode.textContent ? dateNode.textContent.trim() : "";
+
+  // 店舗: 表に無ければ <title> の最後の「| ブランド名 ○○店」から（どのアカウントでも）
+  //   例）「【全店舗開催】… | 国分ハウジング 都城店」→「都城店」（下の補正で KH都城店 になる）
+  //   ⚠️ 「ブランド名 ○○店」のように空白の後ろの「○○店」だけを取る（「なごみ工務店」だけで終わるものは店舗にしない）
+  if (!postData.shop) {
+    var shopMatch = titleTail.match(/\s(\S+店)$/);
+    if (shopMatch) {
+      postData.shop = shopMatch[1];
+    }
+  }
+
+  // 補正: shop のブランド名を正しいもの（postData.brand）に強制補正
+  if (postData.shop) {
+    var pureShopName = postData.shop.replace(/^(KH|DJH|JH|2L|なごみ|Nagomi)/, "");
+    // ⚠️ なごみは brand が "Nagomi"、店舗名の頭は "なごみ"（既存の反響と同じ）
+    postData.shop = (postData.brand === "Nagomi" ? "なごみ" : postData.brand) + pureShopName;
+  }
+
+  // 3. 予約日時のパース処理
+  if (postData.reserved_date) {
+    var dateText = postData.reserved_date;
+    var match = dateText.match(/(\d{4})年(\d{2})月(\d{2})日/);
+    if (match) {
+      postData.reserved_date = match[1] + "-" + match[2] + "-" + match[3];
+    }
+    var timeMatch = dateText.match(/(\d{2}:\d{2})/);
+    if (timeMatch) {
+      postData.reserved_time = timeMatch[1];
+    }
+  }
+
+  // 4. 取得したデータをlocalStorageに保存
+  try {
+    localStorage.setItem("reserveData", JSON.stringify(postData));
+  } catch (e) {
+    console.error("localStorageへの保存に失敗しました", e);
+  }
+
+  console.log(postData);
+  if (!postData.name) {
+    console.log("顧客情報の取得に失敗しました");
+  }
+})();
+</script>

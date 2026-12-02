@@ -16,6 +16,9 @@ import CompanyTable, { GROUP_PENDING } from './CompanyTable';
 import DataLoading from '../../shared/ui/DataLoading';
 import type { CommitBudget } from './CompanyTable';
 import { COMPANY_STYLE } from './companyStyle';
+import { RankingStyle } from '../rankingUi';
+import { DBK_CSS } from '../database/databaseListStyle';
+import { SAAS_CONTROL_CSS } from '../saasControlStyle';
 import { formattedThisMonth } from './companyUtils';
 import { DIVISION_ORDER, REALTY_NAME, aggregateContracts, buildRows, multiChildrenOf } from './companyAggregate';
 import type { Achievement, Customer, RealtyDeal, Section, Shop, Staff } from './companyTypes';
@@ -310,6 +313,10 @@ const Company = () => {
     return (
         <>
             <div className={`content company co_page p-0${loading ? ' co_loading' : ''}`}>
+                {/* ⚠️ v2.2.326 上の操作カードは顧客DB と同じ（rankingUi.tsx の rk_・databaseListStyle.ts の dbk_・saasControlStyle.ts の sc_） */}
+                <RankingStyle />
+                <style>{DBK_CSS}</style>
+                <style>{SAAS_CONTROL_CSS}</style>
                 <style>{COMPANY_STYLE}</style>
                 <CompanyToolbar
                     category={category}

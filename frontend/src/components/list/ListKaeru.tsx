@@ -22,6 +22,10 @@ import { extractNumbers } from '../../utils/extraNumbers';
 import { useIsSp } from '../../utils/isSp';
 import { descending } from '../../utils/descending';
 import { mediumLabel } from '../../shared/format/mediumLabel';
+import { RankingStyle } from '../rankingUi';
+import { DBK_CSS } from '../database/databaseListStyle';
+import { SAAS_CONTROL_CSS } from '../saasControlStyle';
+import { awarenessAtSync } from '../../shared/awarenessMedia';
 
 type Shop = { brand: string, shop: string, section: string, area: string };
 
@@ -369,6 +373,12 @@ const ListKaeru = ({ onReload }: Props) => {
                 full_address: `${filteredCustomer.pref || ''} ${filteredCustomer.city || ''} ${filteredCustomer.town || ''} ${filteredCustomer.street || ''} ${filteredCustomer.building || ''}`,
                 // ⚠️ v2.2.295 媒体が空なら「Web検索」。検索の言い方はこの事業の媒体の表の名前にそろえる（listUtils.ts の syncMediumOf）
                 sales_promotion_name: syncMediumOf(filteredCustomer.response_medium, 'spec'),
+                // ⚠️ v2.2.325 認知媒体（ポータルはポータル名、HP は反響の認知媒体。無ければ「知ったきっかけ」の response_medium。shared/awarenessMedia.ts）
+                awareness_media: awarenessAtSync({
+                    medium: String(filteredCustomer.medium ?? ''),
+                    response_medium: String(filteredCustomer.response_medium ?? ''),
+                    awareness_media: String(filteredCustomer.awareness_media ?? ''),
+                }),
                 remarks: filteredCustomer.note || '',
                 reserved_interview: filteredCustomer.reserved_date || '',
                 hp_campaign: filteredCustomer.hp_campaign || '',
@@ -620,8 +630,16 @@ const ListKaeru = ({ onReload }: Props) => {
 
     return (
         <>
+            {/* ⚠️ v2.2.326 上の操作カードは顧客DB と同じ（rankingUi.tsx の rk_・databaseListStyle.ts の dbk_・saasControlStyle.ts の sc_） */}
+            <RankingStyle />
+            <style>{DBK_CSS}</style>
+            <style>{SAAS_CONTROL_CSS}</style>
             <div className='inquiry_table spec bg-white p-2'>
-                <div className="d-flex flex-wrap mb-3 align-items-center" style={{ paddingTop: isSp ? '30px' : '' }}>
+                <div className="rk_head ps-1" style={{ paddingTop: isSp ? '30px' : '4px' }}>
+                    <span className="rk_title">反響一覧（建売分譲事業）</span>
+                </div>
+                {/* ⚠️ v2.2.326 操作カード（顧客DB と同じ rk_bar・dbk_bar。selects は .target・ボタンは rk_btn） */}
+                <div className="rk_bar dbk_bar">
                     <div className="m-1">
                         {/*
                           ⚠️⚠️ **value で制御する。** 以前は <option selected> で
@@ -630,21 +648,21 @@ const ListKaeru = ({ onReload }: Props) => {
                             食い違いが起きる。
                           ⚠️ React は <option selected> に警告を出す作法違反でもある。
                         */}
-                        <select className="target" value={startMonth} onChange={(e) => setStartMonth(e.target.value)} style={{ fontSize: '13px' }}>
+                        <select className="target" value={startMonth} onChange={(e) => setStartMonth(e.target.value)}>
                             {descending(monthArray).map((month, index) => (<option key={index} value={month}>{month}</option>
                             ))}
                         </select>
                     </div>
-                    <div>~</div>
+                    <div className="sc_tilde">~</div>
                     <div className="m-1">
                         {/* ⚠️ 開始月と同じ理由で value 制御にする */}
-                        <select className="target" value={endMonth} onChange={(e) => setEndMonth(e.target.value)} style={{ fontSize: '13px' }}>
+                        <select className="target" value={endMonth} onChange={(e) => setEndMonth(e.target.value)}>
                             {descending(monthArray).map((month, index) => (<option key={index} value={month}>{month}</option>
                             ))}
                         </select>
                     </div>
                     <div className="m-1">
-                        <select className="target" onChange={(e) => setTargetShop(e.target.value)} style={{ fontSize: '13px' }}>
+                        <select className="target" onChange={(e) => setTargetShop(e.target.value)}>
                             <option value=''>全店舗表示</option>
                             {shopArray.map((item, index) =>
                                 <option key={index} value={item.shop}>{item.shop}</option>
@@ -653,7 +671,7 @@ const ListKaeru = ({ onReload }: Props) => {
                     </div>
                     {!isSp && <>
                         <div className="m-1">
-                            <select className="target" onChange={(e) => setTargetMedium(e.target.value)} style={{ fontSize: '13px' }}>
+                            <select className="target" onChange={(e) => setTargetMedium(e.target.value)}>
                                 <option value=''>全媒体表示</option>
                                 {mediumArray.map((item, index) =>
                                     <option key={index} value={item}>{mediumLabel(item)}</option>
@@ -664,41 +682,36 @@ const ListKaeru = ({ onReload }: Props) => {
                             <select className="target" onChange={(e) => {
                                 const value = e.target.value;
                                 setTargetSync(value === '' ? null : Number(value));
-                            }} style={{ fontSize: '13px' }}>
+                            }}>
                                 <option value="">全て表示</option>
                                 <option value="1" selected={targetSync === 1}>取込済み</option>
                                 <option value="0" selected={targetSync === 0}>未取込</option>
                             </select>
                         </div>
                         <div className="m-1">
-                            <input type="text" className='target' placeholder='氏名で検索' onChange={(e) => setTargetName(e.target.value)} style={{ fontSize: '13px' }} />
+                            <input type="text" className='target' placeholder='氏名で検索' onChange={(e) => setTargetName(e.target.value)} />
                         </div>
                         <div className="m-1">
-                            <input type="text" className='target' placeholder='ふりがな(平仮名)で検索' onChange={(e) => setTargetKana(e.target.value)} style={{ fontSize: '13px' }} />
+                            <input type="text" className='target' placeholder='ふりがな(平仮名)で検索' onChange={(e) => setTargetKana(e.target.value)} />
                         </div>
                         <div className="m-1">
-                            <input type="text" className='target' placeholder='住所で検索' onChange={(e) => setTargetAddress(e.target.value)} style={{ fontSize: '13px' }} />
+                            <input type="text" className='target' placeholder='住所で検索' onChange={(e) => setTargetAddress(e.target.value)} />
                         </div>
                         <div className="m-1">
-                            <input type="text" className='target' placeholder='電話番号で検索' onChange={(e) => setTargetMobile(e.target.value)} style={{ fontSize: '13px' }} />
+                            <input type="text" className='target' placeholder='電話番号で検索' onChange={(e) => setTargetMobile(e.target.value)} />
                         </div>
                     </>}
 
-                    <div className="bg-primary text-white px-2 py-1 rounded m-1 target d-flex justify-content-center align-items-center" style={{ border: 'transparent', cursor: 'pointer', fontSize: '13px' }}
-                        onClick={() => setEditId('new')}>新規登録</div>
+                    <button type="button" className="rk_btn m-1" onClick={() => setEditId('new')}>新規登録</button>
                     {/* ⚠️ v2.2.227: データだけ読み直す（絞り込みはそのまま） */}
-                    <button type="button" className="bg-white text-primary px-2 py-1 rounded m-1 target d-flex justify-content-center align-items-center"
-                        style={{ border: '1px solid #0d6efd', cursor: reloading ? 'wait' : 'pointer', fontSize: '13px' }}
-                        onClick={() => void reload()} disabled={reloading}>
-                        <i className={`fa-solid fa-arrows-rotate me-1${reloading ? ' fa-spin' : ''}`} aria-hidden="true" />再読み込み
+                    <button type="button" className="rk_btn rk_btn_ghost m-1" onClick={() => void reload()} disabled={reloading}>
+                        <i className={`fa-solid fa-arrows-rotate${reloading ? ' fa-spin' : ''}`} aria-hidden="true" />再読み込み
                     </button>
 
                     {checkedIds.length > 0 && (
-                        <div className="bg-success text-white px-3 py-1 rounded m-1 d-flex justify-content-center align-items-center"
-                            style={{ border: 'transparent', cursor: 'pointer', fontSize: '13px', fontWeight: 'bold' }}
-                            onClick={() => handleSync(checkedIds)}>
-                            <i className="fa-solid fa-check-double me-2"></i> {checkedIds.length}件を一括同期
-                        </div>
+                        <button type="button" className="rk_btn sc_btn_success m-1" onClick={() => handleSync(checkedIds)}>
+                            <i className="fa-solid fa-check-double" aria-hidden="true" />{checkedIds.length}件を一括同期
+                        </button>
                     )}
                 </div>
 

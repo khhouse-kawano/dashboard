@@ -8,6 +8,9 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer, Cart
 import { TREND_PERIOD_DEFAULTS, useMonthPeriod } from '../../utils/useMonthPeriod';
 import { useTrendData } from '../../utils/useTrendData';
 import TrendLoadingNotice from '../TrendLoadingNotice';
+import { RankingStyle } from '../rankingUi';
+import { DBK_CSS } from '../database/databaseListStyle';
+import { SAAS_CONTROL_CSS } from '../saasControlStyle';
 import { chartColors } from "./utils";
 import CustomerListModal from "../CustomerListModal";
 import InformationEdit from "../information/InformationEdit";
@@ -376,8 +379,17 @@ const CustomerTrendOrder: React.FC = () => {
 
     return (
         <>
+            {/* ⚠️ v2.2.326 上の操作カードは顧客DB と同じ（rankingUi.tsx の rk_・databaseListStyle.ts の dbk_・saasControlStyle.ts の sc_） */}
+            <RankingStyle />
+            <style>{DBK_CSS}</style>
+            <style>{SAAS_CONTROL_CSS}</style>
             <div className='content bg-white p-2'>
-                <div className="d-flex flex-wrap mb-1 search_condition">
+                <div className="rk_head ps-1 pt-1">
+                    <span className="rk_title">販促媒体別 反響推移（注文事業）</span>
+                    <span className="rk_note">※来場数・契約数は"実績日"起算となります。</span>
+                </div>
+                {/* ⚠️ v2.2.326 操作カード（顧客DB と同じ rk_bar・dbk_bar）。上の段は絞り込み、下の段は表示するもの */}
+                <div className="rk_bar dbk_bar">
                     {/* ⚠️ v2.2.278: 期間は URL で持つので value で制御する（以前は「開始月」「終了月」の見出しが選ばれたまま、実際は11か月前〜当月だった） */}
                     <div className="m-1">
                         <select className="target" value={startMonth} onChange={(e) => setStartMonth(e.target.value)}>
@@ -430,9 +442,7 @@ const CustomerTrendOrder: React.FC = () => {
                             )}
                         </select>
                     </div>
-                </div>
-                <div className='ps-2' style={{ fontSize: '13px' }}>※来場数・契約数は"実績日"起算となります。</div>
-                <div className="d-flex flex-wrap mb-1 search_condition">
+                    <div className="sc_break" />
                     {Object.entries(checked).map(([key, value], index) => {
                         if ((value.name === '広告費' || value.name === '昨年実績') && targetShop) return;
                         return <div className="m-1" key={index}>
@@ -487,7 +497,7 @@ const CustomerTrendOrder: React.FC = () => {
                                 </div>}</>}
                         </div>
                         <div style={{ width: `${(monthArray.length + 1) * 190}px` }}>
-                            <Table striped bordered>
+                            <Table striped bordered className="sc_table">
                                 <tbody style={{ fontSize: "12px" }}>
                                     <tr className="sticky-header">
                                         <td className="text-center sticky-column" style={{ width: '300px' }}>販促媒体名</td>

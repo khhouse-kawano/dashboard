@@ -50,12 +50,12 @@ const JSON_COLUMNS = [
 ] as const;
 
 /**
- * 後から足した JSON 列（LINE ID）。⚠️ **送られてきたときだけ書く。**
+ * 後から足した JSON 列（LINE ID・v2.2.325 の認知媒体 awareness）。⚠️ **送られてきたときだけ書く。**
  *   ⚠️ 列は `CHECK (json_valid(...))` 付き。⚠️ 送られてこない（古い画面）ときに JSON_COLUMNS と同じく
  *     `jsonText(undefined)` = '' を書くと ⚠️ **制約で保存ごと失敗する**。
  *   ⚠️ 送られてこなければ、登録は DB の既定値（表示する・任意・既定の文言）、更新は今の値のまま。
  */
-const OPTIONAL_JSON_COLUMNS = ['line_id'] as const;
+const OPTIONAL_JSON_COLUMNS = ['line_id', 'awareness'] as const;
 const presentOptionalJson = (body: FormBody): string[] =>
     OPTIONAL_JSON_COLUMNS.filter(key => body[key] !== undefined && body[key] !== null && body[key] !== '');
 

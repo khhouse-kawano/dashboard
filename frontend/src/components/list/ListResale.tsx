@@ -19,6 +19,9 @@ import { TAG_DEFINITIONS, TAG_FIELD, isExcluded, isTagOn, notNeedSync } from './
 import type { TagKey } from './listTags';
 import { hiraToKata } from '../../utils/nexusUtils';
 import { descending } from '../../utils/descending';
+import { RankingStyle } from '../rankingUi';
+import { DBK_CSS } from '../database/databaseListStyle';
+import { SAAS_CONTROL_CSS } from '../saasControlStyle';
 import { mediumLabel } from '../../shared/format/mediumLabel';
 
 type InquiryCustomer = {
@@ -534,8 +537,16 @@ const ListResale = ({ onReload }: Props) => {
 
     return (
         <>
+            {/* ⚠️ v2.2.326 上の操作カードは顧客DB と同じ（rankingUi.tsx の rk_・databaseListStyle.ts の dbk_・saasControlStyle.ts の sc_） */}
+            <RankingStyle />
+            <style>{DBK_CSS}</style>
+            <style>{SAAS_CONTROL_CSS}</style>
             <div className='inquiry_table spec bg-white p-2'>
-                <div className="d-flex flex-wrap mb-3 align-items-center" style={{ paddingTop: isSp ? '30px' : '' }}>
+                <div className="rk_head ps-1" style={{ paddingTop: isSp ? '30px' : '4px' }}>
+                    <span className="rk_title">反響一覧（中古リノベ事業）</span>
+                </div>
+                {/* ⚠️ v2.2.326 操作カード（顧客DB と同じ rk_bar・dbk_bar。selects は .target・ボタンは rk_btn） */}
+                <div className="rk_bar dbk_bar">
                     <div className="m-1">
                         {/*
                           ⚠️⚠️ **value で制御する。** 以前は <option selected> で
@@ -544,21 +555,21 @@ const ListResale = ({ onReload }: Props) => {
                             食い違いが起きる。
                           ⚠️ React は <option selected> に警告を出す作法違反でもある。
                         */}
-                        <select className="target" value={startMonth} onChange={(e) => setStartMonth(e.target.value)} style={{ fontSize: '13px' }}>
+                        <select className="target" value={startMonth} onChange={(e) => setStartMonth(e.target.value)}>
                             {descending(monthArray).map((month, index) => (<option key={index} value={month}>{month}</option>
                             ))}
                         </select>
                     </div>
-                    <div>~</div>
+                    <div className="sc_tilde">~</div>
                     <div className="m-1">
                         {/* ⚠️ 開始月と同じ理由で value 制御にする */}
-                        <select className="target" value={endMonth} onChange={(e) => setEndMonth(e.target.value)} style={{ fontSize: '13px' }}>
+                        <select className="target" value={endMonth} onChange={(e) => setEndMonth(e.target.value)}>
                             {descending(monthArray).map((month, index) => (<option key={index} value={month}>{month}</option>
                             ))}
                         </select>
                     </div>
                     <div className="m-1">
-                        <select className="target" onChange={(e) => setTargetCategory(e.target.value)} style={{ fontSize: '13px', }} value={targetCategory}>
+                        <select className="target" onChange={(e) => setTargetCategory(e.target.value)} value={targetCategory}>
                             <option value=''>全カテゴリー表示</option>
                             {categoryList.map((item, index) =>
                                 <option key={index} value={item}>{item}</option>
@@ -567,7 +578,7 @@ const ListResale = ({ onReload }: Props) => {
                     </div>
                     {!isSp && <>
                         <div className="m-1">
-                            <select className="target" onChange={(e) => setTargetMedium(e.target.value)} style={{ fontSize: '13px' }}>
+                            <select className="target" onChange={(e) => setTargetMedium(e.target.value)}>
                                 <option value=''>全媒体表示</option>
                                 {mediumArray.map((item, index) =>
                                     <option key={index} value={item}>{mediumLabel(item)}</option>
@@ -578,38 +589,33 @@ const ListResale = ({ onReload }: Props) => {
                             <select className="target" onChange={(e) => {
                                 const value = e.target.value;
                                 setTargetSync(value === '' ? null : Number(value));
-                            }} style={{ fontSize: '13px' }}>
+                            }}>
                                 <option value="">全て表示</option>
                                 <option value="1" selected={targetSync === 1}>取込済み</option>
                                 <option value="0" selected={targetSync === 0}>未取込</option>
                             </select>
                         </div>
                         <div className="m-1">
-                            <input type="text" className='target' placeholder='氏名で検索' onChange={(e) => setTargetName(e.target.value)} style={{ fontSize: '13px' }} />
+                            <input type="text" className='target' placeholder='氏名で検索' onChange={(e) => setTargetName(e.target.value)} />
                         </div>
                         <div className="m-1">
-                            <input type="text" className='target' placeholder='住所で検索' onChange={(e) => setTargetAddress(e.target.value)} style={{ fontSize: '13px' }} />
+                            <input type="text" className='target' placeholder='住所で検索' onChange={(e) => setTargetAddress(e.target.value)} />
                         </div>
                     </>}
 
 
 
-                    <div className="bg-warning text-dark px-2 py-1 rounded m-1 target d-flex justify-content-center align-items-center" style={{ border: 'transparent', cursor: 'pointer', fontSize: '13px' }}
-                        onClick={() => setEditId('new')}>新規登録</div>
+                    <button type="button" className="rk_btn m-1" onClick={() => setEditId('new')}>新規登録</button>
                     {/* ⚠️ v2.2.227: データだけ読み直す（絞り込みはそのまま） */}
-                    <button type="button" className="bg-white text-primary px-2 py-1 rounded m-1 target d-flex justify-content-center align-items-center"
-                        style={{ border: '1px solid #0d6efd', cursor: reloading ? 'wait' : 'pointer', fontSize: '13px' }}
-                        onClick={() => void reload()} disabled={reloading}>
-                        <i className={`fa-solid fa-arrows-rotate me-1${reloading ? ' fa-spin' : ''}`} aria-hidden="true" />再読み込み
+                    <button type="button" className="rk_btn rk_btn_ghost m-1" onClick={() => void reload()} disabled={reloading}>
+                        <i className={`fa-solid fa-arrows-rotate${reloading ? ' fa-spin' : ''}`} aria-hidden="true" />再読み込み
                     </button>
 
                     {/* 💡 一括登録ボタン（チェックされている場合のみ表示） */}
                     {checkedIds.length > 0 && (
-                        <div className="bg-success text-white px-3 py-1 rounded m-1 d-flex justify-content-center align-items-center"
-                            style={{ border: 'transparent', cursor: 'pointer', fontSize: '13px', fontWeight: 'bold' }}
-                            onClick={() => handleSync(checkedIds)}>
-                            <i className="fa-solid fa-check-double me-2"></i> {checkedIds.length}件を一括同期
-                        </div>
+                        <button type="button" className="rk_btn sc_btn_success m-1" onClick={() => handleSync(checkedIds)}>
+                            <i className="fa-solid fa-check-double" aria-hidden="true" />{checkedIds.length}件を一括同期
+                        </button>
                     )}
                 </div>
                 <div className='p-0 inquiry'>

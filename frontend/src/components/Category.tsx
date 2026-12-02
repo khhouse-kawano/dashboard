@@ -1,33 +1,69 @@
 import { useNavigate } from 'react-router-dom';
-import React, { useState, useContext, useEffect } from 'react';
+import React, { useContext, useEffect, useRef } from 'react';
 import AuthContext from "../context/AuthContext";
 import Logo from "../assets/images/logo.png";
 import apiClient from '../utils/apiClient';
-import Table from "react-bootstrap/Table";
 import { useIsSp } from '../utils/isSp';
 import { markCategoryChosen } from './DailyAction';
 import { openGuide } from './guide/openGuide';
 import { canEnterCategory } from '../utils/shopAccess';
+import { usePagedList } from '../shared/hooks/usePagedList';
+import { RankingStyle } from './rankingUi';
 
 type Log = { no: number, version: string, date: string, note: string };
+
+/**
+ * 更新履歴の表の見た目（v2.2.326。顧客DB の表と同じ色・枠・角丸。接頭辞 cat_）。
+ * ⚠️ 見出しは表の枠の上に固定する（rankingUi.tsx の rk_th と同じ）。⚠️ この文字列の中にバッククォートを書かないこと
+ */
+const CATEGORY_CSS = `
+.cat_log { width: 90%; max-width: 640px; margin: 30px auto 0; }
+.cat_log_head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.cat_log_title { font-size: 13px; font-weight: 700; color: #1f2937; }
+.cat_log_count { font-size: 11px; color: #6b7280; font-variant-numeric: tabular-nums; }
+.cat_log_wrap { border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; overflow: auto; height: 240px; }
+.cat_log_table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 11px; color: #1f2937; }
+.cat_log_table th { position: sticky; top: 0; z-index: 1; background: #f8fafc; color: #4b5563; font-weight: 700; font-size: 11px;
+                    text-align: left; padding: 7px 10px; border-bottom: 1px solid #e5e7eb; white-space: nowrap; }
+.cat_log_table td { padding: 7px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+.cat_log_table tr:hover > td { background: #f8fafc; }
+.cat_log_ver { font-weight: 700; color: #2563eb; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cat_log_date { color: #6b7280; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cat_log_more { text-align: center; color: #6b7280; padding: 8px; font-size: 11px; }
+`;
+
+/** 予備（② に届かないとき）：今までの POST の update_log（全件）を新しい順に */
+const loadLogFallback = (userName: string) => async () => {
+    const response = await apiClient.post("", { request: 'update_log', userName },);
+    const rows = [...(response.data.log as Log[])].sort((a, b) => b.no - a.no);
+    return { rows, meta: { shop: response.data.shop ? response.data.shop.shop : '' } };
+};
 
 const Category = () => {
     const { version, userName, setShopName } = useContext(AuthContext);
     const navigate = useNavigate();
     const { setCategory } = useContext(AuthContext);
-    const [log, setLog] = useState<Log[]>([]);
-    const [shopValue, setShopValue] = useState('');
     const isSp = useIsSp();
+    const scrollRef = useRef<HTMLDivElement>(null);
+
+    /**
+     * ⚠️ v2.2.326 更新履歴は GET の update_log_page で10件ずつ（新しい順）。表の下に近づいたら続きを読む（shared/hooks/usePagedList.ts）。
+     *   所属（担当事業）は最初のページに付いてくる（ログイン中の人。以前の update_log は名前で引いていた）。
+     */
+    const { rows: log, total, meta, loading, onScroll } = usePagedList<Log>({
+        request: 'update_log_page',
+        params: {},
+        scrollRef,
+        fallback: loadLogFallback(userName),
+        pageSize: 10,
+        margin: 60,
+    });
+    const shopValue = typeof meta.shop === 'string' ? meta.shop : '';
 
     useEffect(() => {
-        const fetchData = async () => {
-            const response = await apiClient.post("", { request: 'update_log', userName },);
-            setLog(response.data.log);
-            setShopValue(response.data.shop.shop);
-            setShopName(response.data.shop.shop);
-        }
-        fetchData();
-    }, []);
+        if (shopValue) setShopName(shopValue);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [shopValue]);
 
     const goToDashboard = async (categoryValue: string) => {
         // ⚠️ v2.2.228: 中古（used）と不動産企画係（realty）の人は、どちらも中古リノベと不動産企画係に入れる（utils/shopAccess.ts）
@@ -60,6 +96,8 @@ const Category = () => {
 
     return (
         <>
+            <RankingStyle />
+            <style>{CATEGORY_CSS}</style>
             <div className="d-block w-100">
                 <div className="home_logo position-relative">
                     <img src={Logo} className='w-100' />
@@ -88,29 +126,35 @@ const Category = () => {
                         </button>
                     </div>
                 )}
-                <div style={{ width: '90%', maxWidth: '568px', margin: '30px auto 0', height: '180px', overflowY: 'scroll' }}>
-                    <Table striped>
-                        <tbody style={{ fontSize: '10px' }}>
-                            <tr>
-                                <td>No</td>
-                                <td>version</td>
-                                <td>日付</td>
-                                <td>詳細</td>
-                            </tr>
-                            {log
-                                .sort((a, b) => {
-                                    return b.no - a.no
-                                })
-                                .map((item, index) =>
-                                    <tr key={`${item}_${index}`}>
-                                        <td>{index + 1}</td>
-                                        <td>{item.version}</td>
-                                        <td>{item.date}</td>
-                                        <td>{item.note.split('\n').map((line, lineIndex) =>
+                {/* ⚠️ v2.2.326 更新履歴：顧客DB と同じカードの表。見出しは固定。10件ずつ読む */}
+                <div className="cat_log">
+                    <div className="cat_log_head">
+                        <span className="cat_log_title">更新履歴</span>
+                        <span className="cat_log_count">{total > 0 ? `${log.length} / ${total} 件` : ''}</span>
+                    </div>
+                    <div className="cat_log_wrap" ref={scrollRef} onScroll={onScroll} data-perf="update-log">
+                        <table className="cat_log_table">
+                            <thead>
+                                <tr>
+                                    <th style={{ width: '44px' }}>No</th>
+                                    <th style={{ width: '70px' }}>版</th>
+                                    <th style={{ width: '84px' }}>日付</th>
+                                    <th>詳細</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {log.map((item, index) =>
+                                    <tr key={item.no}>
+                                        <td className="cat_log_date">{index + 1}</td>
+                                        <td className="cat_log_ver">{item.version}</td>
+                                        <td className="cat_log_date">{item.date}</td>
+                                        <td>{String(item.note ?? '').split('\n').map((line, lineIndex) =>
                                             <div key={lineIndex}>{line}</div>)}</td>
                                     </tr>)}
-                        </tbody>
-                    </Table>
+                            </tbody>
+                        </table>
+                        {loading && <div className="cat_log_more">読み込み中…</div>}
+                    </div>
                 </div>
             </div>
         </>

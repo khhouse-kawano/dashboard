@@ -25,7 +25,8 @@
  *   `header` 系の店舗編集画面は全件を扱うため、こちらとは条件が違う。
  */
 
-$sql = "SELECT brand, shop, section, area, division
+// ⚠️ v2.2.326 report_flag を足した（カレンダーの予備が、calendar_month と同じ「注文事業・report_flag = 1」で店舗を選ぶため）。② の features/shopList.ts も同じ
+$sql = "SELECT brand, shop, section, area, division, report_flag
         FROM shop_list WHERE show_flag = 1";
 
 $stmt = $pdo->prepare($sql);

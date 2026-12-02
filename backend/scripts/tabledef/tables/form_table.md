@@ -35,7 +35,8 @@ source: 改修
 - attention: フォームの注意事項（JSON。text_red などに改行区切りの文言）
 - shop: 項目「店舗」の設定と選択肢（JSON）
 - date: 項目「来場希望日・時間」の設定と選択肢（JSON）
-- medium: 項目「お問い合わせのきっかけ」の設定と選択肢（JSON。YouTube を足したのは 2026-10-05）
+- medium: 項目「お問い合わせのきっかけ」の設定と選択肢（JSON。YouTube を足したのは 2026-10-05）。⚠️ v2.2.325 から媒体を聞くフォームは awareness に切り替え、ここは特典の選択などに使うフォームだけ出す
+- awareness: 項目「当社を知ったきっかけ」（認知媒体・複数選択）の設定と選択肢（JSON。{bool, required, text, awarenessName}。v2.2.325）。⚠️ 出すフォームだけが awareness_media を送り、② は反響の awareness_media に入れて response_medium をラストクリック媒体にする
 - thanks_subject: サンクスメールの件名。空なら既定（mailTemplate.ts）
 - thanks_body: サンクスメールの本文。空なら既定
 - internal_subject: 社内通知メールの件名。空なら既定
