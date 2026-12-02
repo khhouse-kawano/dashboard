@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { getJson, loadConfig, postJson } from './apiClient.js';
 
 /**
- * 注文事業のKPI・歩留まりを Claude Desktop から問い合わせるための MCP サーバー。
+ * 注文事業・建売分譲事業・中古リノベ・不動産企画係のKPI・歩留まりを Claude Desktop から問い合わせるための MCP サーバー。
  *
  * ─────────────────────────────────────────────
  * 構成
@@ -79,6 +79,8 @@ server.registerTool(
     description:
       '分析APIで指定できる集計軸・指標・比率の一覧と、データ品質の注意点を返す。' +
       '⚠️ 注文事業（order）と建売分譲事業（kaeru）の両方に対応している。' +
+      '⚠️ 中古リノベ（中専・リノベ）は get_used_kpi、不動産企画係（企画係・仲介チーム）は get_realty_kpi、' +
+      '全社報告用フォーマットの中古・企画係（万円）は get_company_division を使う。' +
       '\n\n他のツールを使う前に必ず1度呼ぶこと。軸や指標の正確な名前がわからないまま' +
       'query_analysis_pivot を呼ぶと、存在しない名前を指定してエラーになる。' +
       '\n\nこの応答には「フェーズの到達件数は単調減少しない」など、数字を読み違えないための' +
@@ -337,6 +339,119 @@ server.registerTool(
       section: args.section,
       area: args.area,
     })
+);
+
+// ---------------------------------------------------------------------------
+// 4-3. 中古リノベ・不動産企画係・全社報告・指標の説明（v2.2.329）
+// ---------------------------------------------------------------------------
+
+server.registerTool(
+  'explain_division_metrics',
+  {
+    title: '事業部ごとの指標の意味（説明用）',
+    description:
+      '事業部ごとに、指標の意味・計算のしかた・どの日付で数えるか・同じ数字が出るダッシュボードの画面を返す。' +
+      '事業部の呼び方の対応も返す。' +
+      '\n\n「◯◯率ってどういう意味？」「この数字はどう出しているの？」「画面の数字と合う？」と聞かれたら、' +
+      '必ずこれを呼んで、その内容を相手の言葉に言いかえて説明すること。推測で説明しないこと。' +
+      '\n\n事業部の呼び方：' +
+      'order＝注文事業・注文 / kaeru＝建売分譲事業・建売 / ' +
+      'used＝中古リノベ・中古住宅専門店・中専・リノベ・リノベ事業 / ' +
+      'realty＝不動産企画係・企画係・仲介チーム。',
+    inputSchema: z.object({
+      division: z
+        .enum(['order', 'kaeru', 'used', 'realty'])
+        .optional()
+        .describe('事業部。省略すると全事業部'),
+    }),
+  },
+  async (args) => call('glossary', { division: args.division })
+);
+
+server.registerTool(
+  'get_used_kpi',
+  {
+    title: '中古リノベの反響・歩留まり・粗利・広告費',
+    description:
+      '中古リノベ事業（中古住宅専門店・中専・リノベ・リノベ事業）の 総反響 → 接触 → 対面 → 契約 の件数と率、' +
+      '粗利総額（万円）、広告費と単価を返す。' +
+      '\n\n⚠️ ダッシュボードの「店舗別反響推移（中古リノベ）」とまったく同じ数え方（実績日起算）。' +
+      '\n\n中古は区分（買い:中古リノベ・買い:ポータル・売り:ポータル）ごとに工程の名前が違う' +
+      '（例：売り:ポータルは 査定アポ → 訪問査定 → 媒介取得）。応答の meta の「区分ごとの工程の名前」を使って説明すること。' +
+      '\n\n⚠️ 中古には query_analysis_pivot・get_funnel・get_ad_spend は使えない（注文・建売だけ）。中古はこのツールを使う。' +
+      '\n\n担当者別に見たいときは shop（区分）を指定する。月ごとの推移は byMonth=true。' +
+      '\n\n全社報告用フォーマットの粗利（万円・期・予算）は get_company_division（division=used）。',
+    inputSchema: z.object({
+      from: monthField.describe('開始月。省略すると 2025-01（画面と同じ）'),
+      to: monthField.describe('終了月。省略すると今月'),
+      medium: z.string().optional().describe('販促媒体で絞る。例: SUUMO'),
+      shop: z
+        .enum(['買い:中古リノベ', '買い:ポータル', '売り:ポータル'])
+        .optional()
+        .describe('区分。指定するとその区分と全体だけを返し、担当者別も付く'),
+      byMonth: z.boolean().optional().describe('true なら月ごとの数字も返す（行が増える）'),
+      withAdSpend: z.boolean().optional().describe('true なら広告費と単価（反響・対面・契約）も返す'),
+    }),
+  },
+  async (args) =>
+    call('used', {
+      from: args.from,
+      to: args.to,
+      medium: args.medium,
+      shop: args.shop,
+      byMonth: args.byMonth ? 'true' : undefined,
+      withAdSpend: args.withAdSpend ? 'true' : undefined,
+    })
+);
+
+server.registerTool(
+  'get_realty_kpi',
+  {
+    title: '不動産企画係の売上・契約・媒介・歩留まり',
+    description:
+      '不動産企画係（企画係・仲介チーム）の 売上計上額（仲介手数料＋リフォーム粗利）・契約件数・媒介獲得数・' +
+      '年間予算の進捗・担当者別の数字と、売り（売却反響→通電→訪問査定→査定書提出→媒介受託）・' +
+      '買い（買い反響→通電→内見→購入申込→成約）の歩留まり、反響費用を返す。' +
+      '\n\n⚠️ ダッシュボードの「チームサマリー」とまったく同じ数え方。金額は円。' +
+      '\n\n反響媒体（売り）・ポータル（買い）ごとや担当者ごとの歩留まり（売りKPI・買いKPI）は media と axis を指定する。' +
+      '\n\n⚠️ 企画係の「期」は設定の期首月から12か月。全社報告用フォーマットの数字（万円・6月〜翌5月・予算）は ' +
+      'get_company_division（division=realty）を使う。',
+    inputSchema: z.object({
+      period: z
+        .string()
+        .regex(/^(fy|\d{4}-\d{2})$/, "'fy' か YYYY-MM")
+        .optional()
+        .describe("'fy' = 今期の通期（既定） / 'YYYY-MM' = 今期のその月（今期に無い月は通期になる）"),
+      media: z.enum(['sell', 'buy']).optional().describe('売りKPI（sell）か買いKPI（buy）の媒体別・担当者別も返す'),
+      axis: z.enum(['src', 'staff']).optional().describe('media の行。src = 反響媒体・ポータル（既定） / staff = 担当者'),
+      mediaPeriod: z
+        .string()
+        .regex(/^(cum|all|m:\d{4}-\d{2}|fy:\d{4}-\d{2})$/)
+        .optional()
+        .describe("media の期間。cum = 期首〜対象月の累計（既定・画面と同じ） / all = 全期間 / m:YYYY-MM = その月 / fy:YYYY-MM = その期首月からの期"),
+    }),
+  },
+  async (args) =>
+    call('realty', { period: args.period, media: args.media, axis: args.axis, mediaPeriod: args.mediaPeriod })
+);
+
+server.registerTool(
+  'get_company_division',
+  {
+    title: '全社報告用フォーマットの中古リノベ・不動産企画係（万円）',
+    description:
+      'ダッシュボードの「全社報告用フォーマット」と同じ、中古リノベの粗利・不動産企画係の売上の実績と予算を万円で返す。' +
+      '期（Y年5月期＝前年6月〜Y年5月）の月別・期合計・昨年。' +
+      '\n\n中古リノベ（division=used）は事業部の合計と、店舗別・担当者別の粗利。' +
+      '不動産企画係（division=realty）は事業部の合計と担当者別の売上（担当者一覧に居ない人は「その他」）。' +
+      '\n\n「中専の今期の粗利は予算に対してどうか」「企画係の売上の予算達成は」といった質問に使う。',
+    inputSchema: z.object({
+      division: z.enum(['used', 'realty']).describe('used = 中古リノベ（中専・リノベ） / realty = 不動産企画係（企画係・仲介チーム）'),
+      year: z.number().int().min(2020).max(2100).optional().describe('Y年5月期の Y。例: 2027 = 2026年6月〜2027年5月。省略すると今の期'),
+    }),
+  },
+  async (args) =>
+    call('company', { division: args.division, year: args.year === undefined ? undefined : String(args.year) })
 );
 
 // ---------------------------------------------------------------------------
