@@ -1,6 +1,7 @@
 import React from 'react';
 import DataLoading from '../../shared/ui/DataLoading';
 import { useSortable } from './teamSummaryRules';
+import { ariaSort, SortHeader } from './KpiTable';
 
 /**
  * チームサマリー ⑤ 担当者ごとの月ごとの来場・次アポ・契約（商談記録 interview_sheet の日付）。
@@ -21,13 +22,13 @@ const StaffTable: React.FC<{ data: StaffData | null; loading: boolean; error: st
             <table className="ts_table">
                 <thead>
                     <tr>
-                        <th rowSpan={2}><button type="button" className="ts_sort" onClick={() => toggle('staff', 'asc')}>担当者<span className="ts_mark">{mark('staff')}</span></button></th>
+                        <th rowSpan={2} aria-sort={ariaSort(mark('staff'))}><SortHeader label="担当者" mark={mark('staff')} onClick={() => toggle('staff', 'asc')} /></th>
                         <th colSpan={3} style={{ textAlign: 'center' }}>期間の合計</th>
                         {months.map((m) => <th key={m} colSpan={3} style={{ textAlign: 'center', borderLeft: '2px solid #e5e7eb' }}>{m}</th>)}
                     </tr>
                     <tr>
                         {(['interview', 'appointment', 'contract'] as const).map((k, i) => (
-                            <th key={k} style={{ top: 30 }}><button type="button" className="ts_sort" onClick={() => toggle(k)}>{LABELS[i]}<span className="ts_mark">{mark(k)}</span></button></th>
+                            <th key={k} style={{ top: 30 }} aria-sort={ariaSort(mark(k))}><SortHeader label={LABELS[i]} mark={mark(k)} onClick={() => toggle(k)} /></th>
                         ))}
                         {months.map((m) => LABELS.map((l, i) => <th key={`${m}-${l}`} style={{ top: 30, ...(i === 0 ? { borderLeft: '2px solid #e5e7eb' } : {}) }}>{l}</th>))}
                     </tr>
