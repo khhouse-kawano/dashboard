@@ -412,6 +412,11 @@ function expressProxyRequests(): array
         'owners_house_admin_list',
         // ⚠️ v2.2.324: 上の一覧を30件ずつ（GET。② だけ）。⚠️ db.php の GET_ALLOWED_REQUESTS にも入れてある
         'owners_house_admin_page',
+        // ⚠️ v2.2.326: 期間・月のぶんだけ読む（GET。② だけ。予備は今までの POST の customer・shop・calendar・update_log）。⚠️ db.php の GET_ALLOWED_REQUESTS にも入れてある
+        'customer_period',
+        'shop_period',
+        'calendar_month',
+        'update_log_page',
         'owners_house_admin_save',
         // v2.2.285 新規。オーナーズハウスの画像1枠の登録・削除。⚠️ ① に PHP ハンドラは無い（② だけ）
         'owners_house_admin_image',
@@ -1005,6 +1010,11 @@ function expressProxyExclusive(): array
         'owners_house_admin_list',
         // ⚠️ v2.2.324: 上の一覧を30件ずつ（GET。② だけ）。⚠️ db.php の GET_ALLOWED_REQUESTS にも入れてある
         'owners_house_admin_page',
+        // ⚠️ v2.2.326: 期間・月のぶんだけ読む（GET。② だけ。予備は今までの POST の customer・shop・calendar・update_log）。⚠️ db.php の GET_ALLOWED_REQUESTS にも入れてある
+        'customer_period',
+        'shop_period',
+        'calendar_month',
+        'update_log_page',
         'owners_house_admin_save',
         // v2.2.285 新規。オーナーズハウスの画像1枠の登録・削除。⚠️ ① に PHP ハンドラは無い（② だけ）
         'owners_house_admin_image',

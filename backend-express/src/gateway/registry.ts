@@ -53,12 +53,12 @@ import { runList } from '../features/list';
 import { runInquiryDup } from '../features/inquiryDup';
 import { runShopTrend } from '../features/shopTrend';
 import { runCustomerTrend } from '../features/customerTrend';
-import { runShop } from '../features/shop';
+import { runShop, runShopPeriod } from '../features/shop';
 import { runInside } from '../features/inside';
 import { runBudgetSimulator } from '../features/budgetSimulator';
 import { runDatabase } from '../features/database';
 import { runDatabaseList, type DatabaseListParams } from '../features/database/list';
-import { runCustomer } from '../features/customer';
+import { runCustomer, runCustomerPeriod } from '../features/customer';
 import { runMap } from '../features/map';
 import type { MapCategory } from '../features/map/queries';
 import { runSatbaseImport, runSatbaseList, runSatbaseUpdate } from '../features/satbase';
@@ -161,7 +161,8 @@ import { runPropertyDetail, runPropertyList, runPropertySuumoLatest } from '../f
 import { importPropertyFromPortal } from '../features/propertyPortal';
 import { runSuumoPropertyInsert } from '../features/suumoProperty';
 import { runShopList } from '../features/shopList';
-import { runUpdateLog } from '../features/updateLog';
+import { runUpdateLog, runUpdateLogPage } from '../features/updateLog';
+import { runCalendarMonth } from '../features/calendarMonth';
 import { getLatestLoanRates, uploadLoanRates } from '../features/loanRate';
 import { listLoanPlanRates, uploadLoanPlanRates } from '../features/loanPlanRate';
 import { listSecurityLog } from '../features/securityLog';
@@ -389,6 +390,15 @@ register({
     const userName = typeof ctx.body.userName === 'string' ? ctx.body.userName : '';
     return runUpdateLog(userName);
   },
+});
+
+// ⚠️ v2.2.326 トップの更新履歴を10件ずつ（GET）。所属はトークンの人から。予備は上の POST の update_log
+register({
+  request: 'update_log_page',
+  summary: '更新履歴を新しい順に少しずつ（offset・limit）と、ログイン中スタッフの所属（最初のページだけ）',
+  phpSource: '（新規。PHP版なし。予備は POST の update_log）',
+  auth: 'staff',
+  handler: async (ctx) => runUpdateLogPage(ctx.body as Record<string, unknown>, ctx.staff?.shop ?? ''),
 });
 
 /**
@@ -2298,6 +2308,30 @@ for (const category of ['', 'order', 'spec']) {
   });
 }
 
+// ⚠️ v2.2.326 期間のぶんだけ（GET）。予備は上の POST の shop（全件。⚠️ 建売は ① に PHP が無い）
+for (const category of ['order', 'spec'] as const) {
+  register({
+    request: 'shop_period',
+    category,
+    summary: `店舗ランキング：開始月〜終了月の反響と販促費だけ（${category}。GET）`,
+    phpSource: '（新規。PHP版なし。予備は POST の shop）',
+    auth: 'staff',
+    handler: async (ctx) => {
+      const result = await runShopPeriod(category, ctx.body as Record<string, unknown>);
+      if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+      return result.body;
+    },
+  });
+}
+
+register({
+  request: 'calendar_month',
+  summary: 'イベントカレンダーの1か月分（その月のイベント・実績・反響集計の顧客・注文事業の店舗。GET）',
+  phpSource: '（新規。PHP版なし。予備は POST の calendar・shop_list・customer_list）',
+  auth: 'staff',
+  handler: async (ctx) => runCalendarMonth(ctx.body as Record<string, unknown>),
+});
+
 // ---------------------------------------------------------------------------
 // インサイドセールスの架電一覧（insideSales/InsideSales.tsx）
 //
@@ -2551,6 +2585,19 @@ for (const category of customerCategories) {
     auth: 'staff',
     handler: async (ctx) => {
       const result = await runCustomer(category);
+      if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+      return result.body;
+    },
+  });
+  // ⚠️ v2.2.326 期間のぶんだけ（GET）。予備は上の POST の customer（全件）
+  register({
+    request: 'customer_period',
+    category,
+    summary: `販促媒体別ランキング：開始月〜終了月の反響と販促費だけ（${category}。GET）`,
+    phpSource: '（新規。PHP版なし。予備は POST の customer）',
+    auth: 'staff',
+    handler: async (ctx) => {
+      const result = await runCustomerPeriod(category, ctx.body as Record<string, unknown>);
       if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
       return result.body;
     },

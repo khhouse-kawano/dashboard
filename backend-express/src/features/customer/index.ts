@@ -2,6 +2,7 @@ import type { RowDataPacket } from 'mysql2/promise';
 import { query } from '../../db/pool';
 import { customerSql } from './queries';
 import type { CustomerCategory } from './queries';
+import { filterByBudgetPeriod, filterByRegister, monthParam, periodOf } from '../periodFilter';
 
 /**
  * 販促媒体別ランキングの初期データ（customer/CustomerOrder.tsx / CustomerKaeru.tsx）。
@@ -49,5 +50,32 @@ export const runCustomer = async (category: CustomerCategory): Promise<CustomerR
   return {
     httpStatus: 200,
     body: { shop, section, customer, medium, budget },
+  };
+};
+
+/**
+ * 期間のぶんだけ返す（GET。v2.2.326。request: customer_period）。
+ * ⚠️ 顧客は反響日、販促費は budget_period が期間に入る行だけ（features/periodFilter.ts。画面と同じ式）。
+ *   店舗・営業課・販促媒体は全件（少ない）。⚠️ 画面は届いた行を今までどおり絞り直す（店舗・課・エリアも画面で絞る）。
+ * ⚠️ 予備は POST の customer（全件）。② に届かないとき画面が切り替える。
+ */
+export const runCustomerPeriod = async (category: CustomerCategory, body: Record<string, unknown>): Promise<CustomerResult> => {
+  const result = await runCustomer(category);
+  const data = result.body as { shop: DynamicRow[]; section: DynamicRow[]; customer: DynamicRow[]; medium: DynamicRow[]; budget: DynamicRow[] };
+  const startMonth = monthParam(body.startMonth);
+  const endMonth = monthParam(body.endMonth);
+  const period = periodOf(startMonth, endMonth);
+  return {
+    httpStatus: 200,
+    body: {
+      status: 'ok',
+      startMonth,
+      endMonth,
+      shop: data.shop,
+      section: data.section,
+      customer: filterByRegister(data.customer, period),
+      medium: data.medium,
+      budget: filterByBudgetPeriod(data.budget, period),
+    },
   };
 };

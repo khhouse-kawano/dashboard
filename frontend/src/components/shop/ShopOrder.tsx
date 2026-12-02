@@ -6,7 +6,7 @@ import Tooltip from 'react-bootstrap/Tooltip';
 import UnitPriceGraphModal from './UnitPriceGraphModal';
 import { getYearMonthArray } from '../../utils/getYearMonthArray';
 import { toLocalDate } from '../../utils/toLocalDate';
-import apiClient from '../../utils/apiClient';
+import { defaultPeriod, usePeriodData } from '../../shared/hooks/usePeriodData';
 import { sortShops } from '../header/ambassador/useAmbassadorMaster';
 import { UNIT_PRICE_SERIES } from './unitPriceSeries';
 // ⚠️ 見た目は customer/ と shop/ の4画面で共通（components/rankingUi.tsx）
@@ -36,8 +36,8 @@ const ShopOrder = () => {
     const [originalList, setOriginalList] = useState<Customer[]>([]);
     const [staff, setStaff] = useState<Staff[]>([]);
     const [originalBudgetList, setOriginalBudgetList] = useState<Budget[]>([]);
-    const [startMonth, setStartMonth] = useState<string>('');
-    const [endMonth, setEndMonth] = useState<string>('');
+    const [startMonth, setStartMonth] = useState<string>(() => defaultPeriod().start);
+    const [endMonth, setEndMonth] = useState<string>(() => defaultPeriod().end);
     const [selectedShop, setSelectedShop] = useState<string>('');
     const [selectedSection, setSelectedSection] = useState<string>('');
     const [selectedArea, setSelectedArea] = useState<string>('');
@@ -60,24 +60,30 @@ const ShopOrder = () => {
 
     useEffect(() => {
         setMonthArray(getYearMonthArray(2025, 1));
-
-        const fetchData = async () => {
-            try {
-                // ⚠️⚠️ 2026-09-11 まで axios で**本番URLを直書き**していた。
-                //   ローカル開発からでも本番DBを読んでいた。apiClient を通すこと。
-                const response = await apiClient.post("", { request: 'shop', category });
-                await setOriginalList(response.data.customer);
-                await setOriginalShopArray(response.data.shop.filter(s => !s.shop.includes('未設定') && !s.shop.includes('全店舗')));
-                await setMediumArray(response.data.medium.filter(m => m.list_medium === 1));
-                await setOriginalBudgetList(response.data.budget);
-                await setSectionList(response.data.section);
-                await setStaff(response.data.staff.filter(s => s.rank === 1 && s.period === String(thisYear)));
-            } catch (error) {
-                console.error("Error fetching data:", error);
-            }
-        };
-        fetchData();
     }, []);
+
+    /**
+     * ⚠️ v2.2.326 読み込みは GET の shop_period で、開始月〜終了月のぶんだけ（shared/hooks/usePeriodData.ts）。
+     *   開いたときの期間は今月の5か月前〜今月（defaultPeriod）。⚠️ 読み直すのは開始月・終了月を変えたときだけ。
+     *   ⚠️ ② に届かないときは今までの POST の shop（全件）を1回だけ読む。⚠️ 届いた行は下の filtered… で今までどおり絞る
+     */
+    const { data: periodData, loading: periodLoading, error: periodError } = usePeriodData({
+        request: 'shop_period', fallbackRequest: 'shop', category, startMonth, endMonth,
+    });
+    useEffect(() => {
+        if (!periodData) return;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const d = periodData as Record<string, any>;
+        // ⚠️⚠️ 2026-09-11 まで axios で**本番URLを直書き**していた。
+        //   ローカル開発からでも本番DBを読んでいた。apiClient を通すこと。
+        setOriginalList(d.customer);
+        setOriginalShopArray(d.shop.filter(s => !s.shop.includes('未設定') && !s.shop.includes('全店舗')));
+        setMediumArray(d.medium.filter(m => m.list_medium === 1));
+        setOriginalBudgetList(d.budget);
+        setSectionList(d.section);
+        setStaff(d.staff.filter(s => s.rank === 1 && s.period === String(thisYear)));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [periodData]);
 
     /**
      * 親店舗名 → まとめ先に吸収する子店舗名の一覧。
@@ -427,6 +433,9 @@ const ShopOrder = () => {
             <div className="rk_wrap">
                 <div className="rk_head">
                     <span className="rk_title">店舗別 反響・歩留まり（注文事業）</span>
+                    {/* ⚠️ v2.2.326 期間を変えると読み直す。そのあいだの表示 */}
+                    {periodLoading && <span className="rk_note">読み込み中…</span>}
+                    {periodError && <span className="rk_note" style={{ color: '#dc2626' }}>{periodError}</span>}
                     <span className="rk_note">※来場数・契約数は"反響日"起算となります。</span>
                 </div>
 

@@ -45,6 +45,8 @@ const GET_ALLOWED_REQUESTS = [
     'campaign_summary', 'campaign_summary_customers',
     // ⚠️ v2.2.324 オーナーズハウスの管理画面の一覧（② 専用。予備は POST の owners_house_admin_list）
     'owners_house_admin_page',
+    // ⚠️ v2.2.326 販促媒体別・店舗別（期間）・カレンダー（月）・トップの更新履歴（② 専用。予備は今までの POST）
+    'customer_period', 'shop_period', 'calendar_month', 'update_log_page',
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {

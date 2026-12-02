@@ -32,6 +32,35 @@ export interface UpdateLogResponse {
   shop: Record<string, unknown> | false;
 }
 
+/**
+ * 更新履歴を新しい順に少しずつ（GET。v2.2.326。request: update_log_page。トップ Category.tsx の表）。
+ * 応答：{ status: 'ok', rows, total, offset, shop }（shop はログイン中の人の所属。⚠️ offset 0 のときだけ）
+ * ⚠️ 所属はトークンの人（staff.shop）。今までの update_log は名前で引いていた（同じ staff の行）。
+ * ⚠️ 予備は POST の update_log（全件）。② に届かないとき画面が切り替える（shared/hooks/usePagedList.ts）。
+ */
+const PAGE_MAX = 100;
+export const runUpdateLogPage = async (
+  body: Record<string, unknown>,
+  staffShop: string,
+): Promise<Record<string, unknown>> => {
+  const offsetRaw = Math.floor(Number(body.offset));
+  const limitRaw = Math.floor(Number(body.limit));
+  const offset = Number.isFinite(offsetRaw) && offsetRaw > 0 ? offsetRaw : 0;
+  const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(limitRaw, PAGE_MAX) : 10;
+  const [rows, count] = await Promise.all([
+    // ⚠️ 並びは画面と同じ no の大きい順
+    query<DynamicRow>(`SELECT no, version, date, note FROM update_log ORDER BY no DESC LIMIT ${limit} OFFSET ${offset}`),
+    query<DynamicRow>('SELECT COUNT(*) AS n FROM update_log'),
+  ]);
+  return {
+    status: 'ok',
+    rows,
+    total: Number(count[0]?.n ?? 0),
+    offset,
+    ...(offset === 0 ? { shop: staffShop } : {}),
+  };
+};
+
 export const runUpdateLog = async (userName: string): Promise<UpdateLogResponse> => {
   const [log, shopRows] = await Promise.all([
     query<DynamicRow>(LOG_SQL),

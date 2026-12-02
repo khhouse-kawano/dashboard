@@ -25,6 +25,9 @@ import { hiraToKata } from '../../utils/nexusUtils';
 import { descending } from '../../utils/descending';
 import { mediumLabel } from '../../shared/format/mediumLabel';
 import { awarenessAtSync } from '../../shared/awarenessMedia';
+import { RankingStyle } from '../rankingUi';
+import { DBK_CSS } from '../database/databaseListStyle';
+import { SAAS_CONTROL_CSS } from '../saasControlStyle';
 
 type Shop = { brand: string, shop: string, section: string, area: string };
 
@@ -656,6 +659,10 @@ const ListOrder = ({ onReload }: Props) => {
 
     return (
         <>
+            {/* ⚠️ v2.2.326 上の操作カードは顧客DB と同じ（rankingUi.tsx の rk_・databaseListStyle.ts の dbk_・saasControlStyle.ts の sc_） */}
+            <RankingStyle />
+            <style>{DBK_CSS}</style>
+            <style>{SAAS_CONTROL_CSS}</style>
             {/*
               ⚠️ v2.2.165: SaaS 風の見た目。⚠️ **このコンポーネント専用**（lo_ で始まるクラス）。
               ⚠️⚠️ **表を包む要素に overflow: hidden を付けないこと。**
@@ -663,22 +670,8 @@ const ListOrder = ({ onReload }: Props) => {
                 ⚠️ 間に overflow: hidden を挟むと固定が外れる。⚠️ 角丸と影は .inquiry 自体に付ける。
             */}
             <style>{`
-                .lo_saas { background: #f6f7f9; color: #1f2937; }
-                .lo_saas .lo_toolbar { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px;
-                                       box-shadow: 0 1px 2px rgba(15, 23, 42, .05); padding: 6px 8px; gap: 2px; }
-                .lo_saas .lo_toolbar .target { border: 1px solid #d1d5db; border-radius: 8px; background: #fff;
-                                               color: #1f2937; padding: 0 8px; outline: none; }
-                .lo_saas .lo_toolbar .target:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, .12); }
-                .lo_saas .lo_tilde { color: #9ca3af; }
-                .lo_saas .lo_btn { border: 0; border-radius: 8px; font-size: 13px; font-weight: 600; height: 30px;
-                                   padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
-                .lo_saas .lo_btn_primary { background: #2563eb; color: #fff; }
-                .lo_saas .lo_btn_primary:hover { background: #1d4ed8; }
-                .lo_saas .lo_btn_success { background: #16a34a; color: #fff; }
-                .lo_saas .lo_btn_success:hover { background: #15803d; }
-                .lo_saas .lo_btn_secondary { background: #fff; color: #2563eb; border: 1px solid #2563eb; }
-                .lo_saas .lo_btn_secondary:hover { background: #eff6ff; }
-                .lo_saas .lo_btn:disabled { opacity: .6; cursor: wait; }
+                /* ⚠️ v2.2.326 上の操作カード・ボタンは顧客DB と同じ（rk_bar・dbk_bar・rk_btn）にしたので、lo_toolbar・lo_btn は消した。背景も顧客DB と同じ白 */
+                .lo_saas { background: #fff; color: #1f2937; }
 
                 .lo_saas .inquiry { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px;
                                     box-shadow: 0 1px 3px rgba(15, 23, 42, .06), 0 1px 2px rgba(15, 23, 42, .04); }
@@ -700,7 +693,11 @@ const ListOrder = ({ onReload }: Props) => {
                 .lo_saas .lo_flow.is_id { border-color: #e5e7eb; background: #f9fafb; color: #6b7280; }
             `}</style>
             <div className='inquiry_table spec lo_saas p-2'>
-                <div className="lo_toolbar d-flex flex-wrap mb-2 align-items-center" style={{ paddingTop: isSp ? '30px' : '' }}>
+                <div className="rk_head ps-1" style={{ paddingTop: isSp ? '30px' : '4px' }}>
+                    <span className="rk_title">反響一覧（注文事業）</span>
+                </div>
+                {/* ⚠️ v2.2.326 操作カード（顧客DB と同じ rk_bar・dbk_bar。selects は .target・ボタンは rk_btn） */}
+                <div className="rk_bar dbk_bar">
                     <div className="m-1">
                         {/*
                           ⚠️⚠️ **value で制御する。** 以前は <option selected> で
@@ -709,21 +706,21 @@ const ListOrder = ({ onReload }: Props) => {
                             食い違いが起きる。
                           ⚠️ React は <option selected> に警告を出す作法違反でもある。
                         */}
-                        <select className="target" value={startMonth} onChange={(e) => setStartMonth(e.target.value)} style={{ fontSize: '13px' }}>
+                        <select className="target" value={startMonth} onChange={(e) => setStartMonth(e.target.value)}>
                             {descending(monthArray).map((month) => (<option key={month} value={month}>{month}</option>
                             ))}
                         </select>
                     </div>
-                    <div className="lo_tilde">~</div>
+                    <div className="sc_tilde">~</div>
                     <div className="m-1">
                         {/* ⚠️ 開始月と同じ理由で value 制御にする */}
-                        <select className="target" value={endMonth} onChange={(e) => setEndMonth(e.target.value)} style={{ fontSize: '13px' }}>
+                        <select className="target" value={endMonth} onChange={(e) => setEndMonth(e.target.value)}>
                             {descending(monthArray).map((month) => (<option key={month} value={month}>{month}</option>
                             ))}
                         </select>
                     </div>
                     <div className="m-1">
-                        <select className="target" value={targetShop} onChange={(e) => setTargetShop(e.target.value)} style={{ fontSize: '13px' }}>
+                        <select className="target" value={targetShop} onChange={(e) => setTargetShop(e.target.value)}>
                             <option value=''>全店舗表示</option>
                             {shopArray.map((item) =>
                                 <option key={item.shop} value={item.shop}>{item.shop}</option>
@@ -732,7 +729,7 @@ const ListOrder = ({ onReload }: Props) => {
                     </div>
                     {!isSp && <>
                         <div className="m-1">
-                            <select className="target" value={targetSection} onChange={(e) => setTargetSection(e.target.value)} style={{ fontSize: '13px' }}>
+                            <select className="target" value={targetSection} onChange={(e) => setTargetSection(e.target.value)}>
                                 <option value=''>全課表示</option>
                                 {sections.map(item =>
                                     <option key={item} value={item}>{item}</option>
@@ -740,7 +737,7 @@ const ListOrder = ({ onReload }: Props) => {
                             </select>
                         </div>
                         <div className="m-1">
-                            <select className="target" value={targetMedium} onChange={(e) => setTargetMedium(e.target.value)} style={{ fontSize: '13px' }}>
+                            <select className="target" value={targetMedium} onChange={(e) => setTargetMedium(e.target.value)}>
                                 <option value=''>全媒体表示</option>
                                 {mediumArray.map((item) =>
                                     <option key={item.medium} value={item.medium}>{mediumLabel(item.medium)}</option>
@@ -752,30 +749,30 @@ const ListOrder = ({ onReload }: Props) => {
                             <select className="target" value={targetSync === null ? '' : String(targetSync)} onChange={(e) => {
                                 const value = e.target.value;
                                 setTargetSync(value === '' ? null : Number(value));
-                            }} style={{ fontSize: '13px' }}>
+                            }}>
                                 <option value="">全て表示</option>
                                 <option value="1">取込済み</option>
                                 <option value="0">未取込</option>
                             </select>
                         </div>
                         <div className="m-1">
-                            <input type="text" className='target' placeholder='氏名で検索' onChange={(e) => setTargetName(e.target.value)} style={{ fontSize: '13px' }} />
+                            <input type="text" className='target' placeholder='氏名で検索' onChange={(e) => setTargetName(e.target.value)} />
                         </div>
                         <div className="m-1">
-                            <input type="text" className='target' placeholder='住所で検索' onChange={(e) => setTargetAddress(e.target.value)} style={{ fontSize: '13px' }} />
+                            <input type="text" className='target' placeholder='住所で検索' onChange={(e) => setTargetAddress(e.target.value)} />
                         </div>
                     </>}
 
-                    <button type="button" className="lo_btn lo_btn_primary m-1" onClick={() => setEditId('new')}>
+                    <button type="button" className="rk_btn m-1" onClick={() => setEditId('new')}>
                         <i className="fa-solid fa-plus" aria-hidden="true" />新規登録
                     </button>
                     {/* ⚠️ v2.2.227: データだけ読み直す（絞り込みはそのまま） */}
-                    <button type="button" className="lo_btn lo_btn_secondary m-1" onClick={() => void reload()} disabled={reloading}>
+                    <button type="button" className="rk_btn rk_btn_ghost m-1" onClick={() => void reload()} disabled={reloading}>
                         <i className={`fa-solid fa-arrows-rotate${reloading ? ' fa-spin' : ''}`} aria-hidden="true" />再読み込み
                     </button>
 
                     {checkedIds.length > 0 && (
-                        <button type="button" className="lo_btn lo_btn_success m-1" onClick={() => handleSync(checkedIds)}>
+                        <button type="button" className="rk_btn sc_btn_success m-1" onClick={() => handleSync(checkedIds)}>
                             <i className="fa-solid fa-check-double" aria-hidden="true" /> {checkedIds.length}件を一括同期
                         </button>
                     )}

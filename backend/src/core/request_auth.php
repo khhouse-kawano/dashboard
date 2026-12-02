@@ -69,6 +69,11 @@ const REQUEST_AUTH_REQUIRED = [
     'campaign_summary_customers',
     // ⚠️ v2.2.324: オーナーズハウスの管理画面の一覧（GET。② だけ）
     'owners_house_admin_page',
+    // ⚠️ v2.2.326: 期間・月のぶんだけ読む（GET。② だけ）
+    'customer_period',
+    'shop_period',
+    'calendar_month',
+    'update_log_page',
     'ice_world',
     'information',
     // ⚠️ v2.2.276: 反響一覧の重複の詳細（相手の氏名・店舗を返す。② だけ）
