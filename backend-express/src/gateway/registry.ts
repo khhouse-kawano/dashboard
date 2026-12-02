@@ -135,6 +135,7 @@ import { runCampaignSummaryCustomers, runCampaignSummaryPage } from '../features
 import { runDailyReport } from '../features/dailyReport';
 import { runLostList } from '../features/lostList';
 import { runCompetitor } from '../features/competitor';
+import { runCompetitorCardsPage, runCompetitorSummaryPage } from '../features/competitorSummary';
 import {
   runInquiryUpdateBeforeSurvey,
   runInquiryUpdateDuplicate,
@@ -3411,6 +3412,21 @@ register({
   phpSource: 'backend/src/handlers/competitor.php',
   auth: 'staff',
   handler: async () => runCompetitor(),
+});
+// ⚠️ v2.2.330 競合サマリーを30件ずつ・カードを20件ずつ（GET。② だけ。予備は上の POST の competitor）
+register({
+  request: 'competitor_summary',
+  summary: '競合サマリーの行を30件ずつ（総数・契約・失注・勝率・追客中）。総数行・選択肢は最初のページだけ',
+  phpSource: '（新規。PHP版なし。予備は POST の competitor）',
+  auth: 'staff',
+  handler: async (ctx) => runCompetitorSummaryPage(ctx.body),
+});
+register({
+  request: 'competitor_cards',
+  summary: '競合サマリーの契約・失注のカードを20件ずつ（お客様名・担当は返さない）',
+  phpSource: '（新規。PHP版なし。予備は POST の competitor）',
+  auth: 'staff',
+  handler: async (ctx) => runCompetitorCardsPage(ctx.body),
 });
 
 // ---------------------------------------------------------------------------

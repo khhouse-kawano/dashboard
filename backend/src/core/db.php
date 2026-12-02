@@ -47,6 +47,8 @@ const GET_ALLOWED_REQUESTS = [
     'owners_house_admin_page',
     // ⚠️ v2.2.326 販促媒体別・店舗別（期間）・カレンダー（月）・トップの更新履歴（② 専用。予備は今までの POST）
     'customer_period', 'shop_period', 'calendar_month', 'update_log_page',
+    // ⚠️ v2.2.330 競合サマリーを30件ずつ・カードを20件ずつ（② 専用。予備は POST の competitor）
+    'competitor_summary', 'competitor_cards',
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
