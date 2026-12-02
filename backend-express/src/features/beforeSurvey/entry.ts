@@ -3,6 +3,7 @@ import { logger } from '../../utils/logger';
 import { sanitizeHeader, sendMail } from '../../utils/mailer';
 import { BRANDS, QUESTIONS } from './questions';
 import type { SurveyBrand } from './questions';
+import { guardBeforeSurvey, rememberSent } from './guard';
 
 /**
  * 事前アンケートの受付（v2.2.207。`before_survey_entry`。⚠️ 公開・認証なし）。
@@ -15,6 +16,7 @@ import type { SurveyBrand } from './questions';
  *   ⚠️ 列名はすべて questions.ts の定数。⚠️ 長さで切る・制御文字を落とす。⚠️ ブランドは BRANDS のキーだけ。
  *   ⚠️ 流量の上限は middlewares/publicFormRateLimit.ts。
  * ⚠️ 選択肢の値は検証しない（選択肢を変えたときにフォームと食い違っても回答を捨てないため）。必須の未入力だけ弾く。
+ * ⚠️ v2.2.328 迷惑送信（ボット）対策を guard.ts に。合い札（before_survey_token）・おとり欄・メール・URL の記入・同じメールの連続。
  * ⚠️ お客様へのサンクスメールは送らない（指示書）。⚠️ 通知メールの失敗では 500 にしない（保存は済んでいる。再送で二重になる）。
  * ─────────────────────────────────────────────
  */
@@ -23,6 +25,10 @@ import type { SurveyBrand } from './questions';
 const CONTROL_CHARS = /[\u0000-\u001F\u007F]/g;
 /** 制御文字（改行は残す） */
 const CONTROL_CHARS_KEEP_NEWLINE = /[\u0000-\u0009\u000B\u000C\u000E-\u001F\u007F]/g;
+
+/** 全角→半角（英数・記号）にそろえる（画面の toHalf と同じ。ＡＢＣ＠ｅｘａｍｐｌｅ．ｃｏｍ のような入力を救う） */
+const toHalf = (value: string): string =>
+  value.replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/　/g, ' ');
 
 const asText = (value: unknown): string =>
   typeof value === 'string' || typeof value === 'number' ? String(value) : '';
@@ -94,9 +100,26 @@ export const runBeforeSurveyEntry = async (body: Record<string, unknown>): Promi
     answers[q.column] =
       q.kind === 'check' ? cleanChecks(raw, q.max) : q.kind === 'textarea' ? cleanMultiline(raw, q.max) : cleanLine(raw, q.max);
   }
+  // ⚠️ v2.2.328 メールは画面と同じく全角→半角・空白を除く・小文字にそろえる（同じアドレスの連続を数えるため）
+  answers.emailAddress = toHalf(answers.emailAddress).replace(/\s+/g, '').toLowerCase();
   const missing = QUESTIONS.filter((q) => q.required && answers[q.column] === '');
   if (missing.length > 0) return failure(400, `未回答の必須項目があります（${missing[0].label}）。`);
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(answers.emailAddress)) return failure(400, 'メールアドレスの形式が正しくありません。');
+
+  /**
+   * ⚠️ v2.2.328 迷惑送信（ボット）対策（guard.ts）。
+   *   silent … 保存もメールもせず、成功したように返す（ボットに止めたことを気づかせない）
+   *   reject … お客様に理由を返す（画面と同じ文言）
+   *   ⚠️ どちらも理由をログに残す（⚠️ 回答の中身は残さない）
+   */
+  const guard = await guardBeforeSurvey(body, answers);
+  if (guard.action === 'silent') {
+    logger.warn(`before_survey_entry: 迷惑送信とみなして捨てました reason=${guard.reason} brand=${brand.code}`);
+    return { httpStatus: 200, body: { status: 'ok' } };
+  }
+  if (guard.action === 'reject') {
+    logger.warn(`before_survey_entry: 受け付けませんでした reason=${guard.reason} brand=${brand.code}`);
+    return failure(400, guard.message);
+  }
 
   // ⚠️ 列名は questions.ts の定数だけ。⚠️ sync は 0 固定（リクエストから受け取らない）
   const row: Record<string, string | number> = { sync: 0, brand: brand.code, dateStr: todayJst(), ...answers };
@@ -114,6 +137,7 @@ export const runBeforeSurveyEntry = async (body: Record<string, unknown>): Promi
     return failure(500, '送信に失敗しました。お手数ですが時間をおいて再度お試しください。');
   }
   logger.info(`before_survey_entry: 受け付けました id=${id} brand=${brand.code}`);
+  rememberSent(answers.emailAddress);
 
   const sent = await sendMail({
     to: brand.notify,

@@ -176,6 +176,7 @@ import { importKaeruEstate } from '../features/kaeruEstate';
 import { BUDGET_TABLE_AUTHORITY, listBudgetTable, uploadBudgetTable } from '../features/budgetTable';
 import { CALL_STATUS_AUTHORITY, adminCallStatus, listCallStatusOptions, saveCallStatus, saveInsideStaff } from '../features/callStatusMaster';
 import { runBeforeSurveyEntry } from '../features/beforeSurvey/entry';
+import { issueFormToken } from '../features/beforeSurvey/guard';
 import { runSurveyCustomers, runSurveyLink, runSurveyStaff } from '../features/survey/staff';
 import { runSurveyPublicAfter, runSurveyPublicBefore, runSurveyPublicMaster, runSurveyPublicStaff } from '../features/survey/public';
 import { runMemberEntry } from '../features/memberEntry/entry';
@@ -2971,6 +2972,19 @@ register({
     if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
     return result.body;
   },
+});
+
+/**
+ * ⚠️ v2.2.328 事前アンケートの合い札（ページを開いた証明。features/beforeSurvey/guard.ts）。
+ *   ページを開いたときに受け取り、回答と一緒に送る。② で「開いてから 20 秒以上・24 時間以内」を確かめる。
+ *   ⚠️ 画面は ② へ直接 POST する（before_survey_entry と同じ道。② は GET を直接受けない）。⚠️ 中身は時刻と署名だけ（個人情報なし）
+ */
+register({
+  request: 'before_survey_token',
+  summary: '【認証なし・読み込み】事前アンケートの合い札（開いた時刻の署名）',
+  phpSource: '(Express のみ)',
+  auth: 'none',
+  handler: async () => ({ status: 'ok', token: issueFormToken() }),
 });
 
 /**

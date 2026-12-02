@@ -6,6 +6,9 @@
   ⚠️ 質問は ② の backend-express/src/features/beforeSurvey/questions.ts と対（column がそのまま before_survey の列名）。片方だけ直さないこと。
   ⚠️ 見た目は form_get（src/components/publicForm.css）に合わせている（.pf の変数・部品名も同じ）。
   ⚠️ ローカルの確認では ?brand=kh を付ける（localhost では ② も localhost:3001 へ送る）。
+  ⚠️ v2.2.328 迷惑送信（ボット）対策は ② でも確かめる（backend-express/src/features/beforeSurvey/guard.ts）。
+    開いたときに ② から合い札（before_survey_token）を受け取り、回答と一緒に form_token として送る。おとり欄も website_url で送る。
+    ⚠️ GUARD・BLOCKED_MAIL_DOMAINS・SPAM_RE は guard.ts と同じ値にする（片方だけ直さない）。
 -->
 <html lang="ja">
 <head>
@@ -115,6 +118,7 @@ body {
 .pf-state { padding: 48px 16px; text-align: center; font-size: 14px; color: var(--pf-sub); line-height: 1.9; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+.pf-hp{position:absolute!important;left:-10000px!important;top:auto!important;width:1px!important;height:1px!important;overflow:hidden!important}
 </style>
 </head>
 <body>
@@ -178,6 +182,67 @@ body {
 
     var local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
     var ENDPOINT = local ? 'http://localhost:3001/api/gateway' : 'https://api.khg-marketing.info/api/gateway';
+
+    /**
+     * ⚠️ 迷惑送信（ボット・クローラー）対策の設定。
+     *   minFillMs     … ページを開いてから最終送信までの最短時間。人が全項目を答えるのに 20 秒未満はまずあり得ない
+     *   minConfirmMs  … 確認画面を開いてから「入力内容で登録」を押すまでの最短時間
+     *   cooldownMs    … 送信成功後、同じ端末で次の送信を受け付けない時間
+     *   maxPerDay     … 同じ端末（ブラウザ）で 24 時間に送れる回数
+     *   SEND_META     … true にすると elapsed_ms / interacted を送信データに付ける（受け取り側の API が未知の項目を許す場合のみ）
+     */
+    var GUARD = { minFillMs: 20000, minConfirmMs: 1500, cooldownMs: 60000, maxPerDay: 3 };
+    var SEND_META = false;
+    /** 使い捨て・ダミー用のドメイン。必要に応じて追加する */
+    var BLOCKED_MAIL_DOMAINS = ['example.com', 'example.net', 'example.org', 'example.jp', 'test.com', 'test.jp', 'invalid', 'localhost',
+        'mailinator.com', 'guerrillamail.com', 'guerrillamail.net', '10minutemail.com', 'tempmail.com', 'temp-mail.org', 'yopmail.com',
+        'trashmail.com', 'sharklasers.com', 'getnada.com', 'dispostable.com', 'maildrop.cc', 'fakeinbox.com', 'throwawaymail.com'];
+    var startedAt = Date.now();
+    var confirmOpenedAt = 0;
+    /**
+     * ⚠️ v2.2.328 合い札（ページを開いた証明）。開いたときに ② から受け取り、送るときに付ける。
+     *   ⚠️ 受け取れなかったとき（通信の失敗）は、送る直前にもう一度受け取る。② は「開いてから 20 秒以上」を合い札の時刻で数える。
+     */
+    var formToken = '';
+    var fetchToken = function () {
+        return fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ request: 'before_survey_token' }) })
+            .then(function (res) { return res.json(); })
+            .then(function (body) { if (body && body.status === 'ok' && body.token) formToken = body.token; return formToken; })
+            .catch(function () { return ''; });
+    };
+    fetchToken();
+    var humanSeen = false;      // 実際の人の操作（isTrusted なマウス・タッチ・キー入力）があったか
+    ['pointerdown', 'touchstart', 'keydown'].forEach(function (t) {
+        document.addEventListener(t, function (ev) { if (ev.isTrusted) humanSeen = true; }, true);
+    });
+
+    /** 全角→半角（英数・記号）にそろえる。ＡＢＣ＠ｅｘａｍｐｌｅ．ｃｏｍ のような入力を救う */
+    var toHalf = function (v) {
+        return String(v).replace(/[！-～]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/\u3000/g, ' ').replace(/[\u2010-\u2015\u2212\uFF0D]/g, '-');
+    };
+    var MAIL_RE = /^([A-Za-z0-9.!#$%&'*+\/=?^_`{|}~-]+)@([A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+)$/;
+    /** 戻り値: '' = OK / それ以外はエラー文 */
+    var mailProblem = function (v) {
+        if (v === '') return '';
+        var m = MAIL_RE.exec(v);
+        if (!m || v.length > 254) return 'メールアドレスの形式が正しくありません。';
+        var local = m[1], domain = m[2].toLowerCase();
+        if (local.length > 64 || local.charAt(0) === '.' || local.slice(-1) === '.' || local.indexOf('..') >= 0) return 'メールアドレスの形式が正しくありません。';
+        if (!/\.[a-z]{2,}$/.test(domain)) return 'メールアドレスの形式が正しくありません。';
+        if (BLOCKED_MAIL_DOMAINS.indexOf(domain) >= 0) return 'このメールアドレスはご利用いただけません。普段お使いのメールアドレスをご入力ください。';
+        return '';
+    };
+    /** 記入欄に URL や HTML を入れる迷惑送信が多いので止める */
+    var SPAM_RE = /(https?:\/\/|www\.|<\s*\/?\s*[a-z][^>]*>|\[\s*url\s*=|href\s*=)/i;
+
+    /** 同じ端末からの連続送信を制限（ブラウザ内の記録なので、あくまで簡易） */
+    var LS_KEY = 'pf_sent_log';
+    var readLog = function () {
+        try { return (JSON.parse(localStorage.getItem(LS_KEY) || '[]') || []).filter(function (t) { return Date.now() - t < 86400000; }); } catch (e) { return []; }
+    };
+    var writeLog = function () {
+        try { var l = readLog(); l.push(Date.now()); localStorage.setItem(LS_KEY, JSON.stringify(l)); } catch (e) { /* 使えなくても送信は止めない */ }
+    };
 
     var dirMatch = /\/survey_([a-z0-9]+)\//i.exec(location.pathname);
     var brandKey = ((dirMatch && dirMatch[1]) || (local ? new URLSearchParams(location.search).get('brand') : '') || '').toLowerCase();
@@ -314,6 +379,14 @@ body {
         });
         form.appendChild(card);
     });
+    // ---- おとり欄（人には見えない。ボットが埋めたら送信しない） ----
+    var hp = el('div', { 'class': 'pf-hp', 'aria-hidden': 'true' });
+    var hpLabel = el('label', {}, 'この欄は空のままにしてください');
+    var hpInput = el('input', { type: 'text', name: 'website_url', id: 'pf-website-url', tabindex: '-1', autocomplete: 'off' });
+    hpLabel.appendChild(hpInput);
+    hp.appendChild(hpLabel);
+    form.appendChild(hp);
+
     var actions = el('div', { 'class': 'pf-actions' });
     actions.appendChild(el('button', { type: 'submit', 'class': 'pf-btn pf-btn-primary' }, '入力内容の確認'));
     form.appendChild(actions);
@@ -324,7 +397,9 @@ body {
             return Array.prototype.slice.call(form.querySelectorAll('input[name="' + q.column + '"]:checked')).map(function (i) { return i.value; });
         }
         var node = document.getElementById('pf-' + q.column);
-        return node.value.trim();
+        var val = node.value.trim();
+        if (q.kind === 'email') val = toHalf(val).replace(/\s+/g, '').toLowerCase();
+        return val;
     };
     var isShown = function (q) {
         if (!q.show) return true;
@@ -362,7 +437,8 @@ body {
         if (q.required && (Array.isArray(v) ? v.length === 0 : v === '')) {
             return q.kind === 'check' ? '1つ以上選択してください。' : q.kind === 'select' ? '選択してください。' : '入力してください。';
         }
-        if (q.kind === 'email' && v !== '' && !EMAIL.test(v)) return 'メールアドレスの形式が正しくありません。';
+        if (q.kind === 'email') return mailProblem(v);
+        if ((q.kind === 'text' || q.kind === 'textarea') && v !== '' && SPAM_RE.test(v)) return 'URL や HTML タグは入力できません。';
         return '';
     };
     var validateOne = function (q) {
@@ -406,6 +482,7 @@ body {
         modalError.hidden = true;
         document.getElementById('pf-modal-body').scrollTop = 0;
         modal.hidden = false;
+        confirmOpenedAt = Date.now();
         document.body.style.overflow = 'hidden';
         setStep(2);
         submitBtn.focus();
@@ -440,8 +517,29 @@ body {
 
     // ---- 登録 ----
     var sending = false;
-    submitBtn.addEventListener('click', function () {
+    var guardMessage = function (msg) {
+        modalError.textContent = msg;
+        modalError.hidden = false;
+        modalError.scrollIntoView({ block: 'nearest' });
+    };
+    submitBtn.addEventListener('click', function (ev) {
         if (sending || answers === null) return;
+        // 1) プログラムが作った偽のクリックは受け付けない
+        if (!ev.isTrusted) return;
+        // 2) おとり欄が埋まっていたら送信せず、成功したように見せる（ボットに気づかせない）
+        if (hpInput.value !== '') { console.warn('blocked: honeypot'); showDone(); return; }
+        // 3) 実際の人の操作（マウス・タッチ・キー）が一度もない
+        if (!humanSeen) { guardMessage('操作を確認できませんでした。もう一度ボタンを押してください。'); return; }
+        // 4) 入力が早すぎる／確認画面からの送信が早すぎる
+        var now = Date.now();
+        if (now - startedAt < GUARD.minFillMs || now - confirmOpenedAt < GUARD.minConfirmMs) {
+            guardMessage('送信が早すぎます。入力内容をご確認のうえ、数秒おいてからもう一度ボタンを押してください。');
+            return;
+        }
+        // 5) 同じ端末からの連続送信
+        var log = readLog();
+        if (log.length && now - log[log.length - 1] < GUARD.cooldownMs) { guardMessage('続けての送信はできません。しばらくしてからお試しください。'); return; }
+        if (log.length >= GUARD.maxPerDay) { guardMessage('本日の送信回数の上限に達しました。お急ぎの場合はお電話でお問い合わせください。'); return; }
         sending = true;
         submitBtn.disabled = true;
         submitBtn.setAttribute('aria-busy', 'true');
@@ -450,13 +548,21 @@ body {
 
         var payload = { request: 'before_survey_entry', brand: brandKey };
         Object.keys(answers).forEach(function (k) { payload[k] = answers[k]; });
+        if (SEND_META) { payload.elapsed_ms = Date.now() - startedAt; payload.interacted = humanSeen; }
+        // ⚠️ v2.2.328 ② でも確かめるため、おとり欄の値（人なら空）と合い札を付ける
+        payload.website_url = hpInput.value;
 
-        fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+        (formToken ? Promise.resolve(formToken) : fetchToken())
+            .then(function (token) {
+                payload.form_token = token;
+                return fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            })
             .then(function (res) {
                 return res.json().catch(function () { return {}; }).then(function (body) { return { ok: res.ok, body: body }; });
             })
             .then(function (r) {
                 if (r.ok && r.body && r.body.status === 'ok') {
+                    writeLog();
                     showDone();
                     return;
                 }
