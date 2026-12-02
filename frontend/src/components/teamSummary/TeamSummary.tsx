@@ -1,4 +1,4 @@
-import React, { useContext, useMemo, useState } from 'react';
+import React, { useCallback, useContext, useMemo, useRef, useState } from 'react';
 import AuthContext from '../../context/AuthContext';
 import DataLoading from '../../shared/ui/DataLoading';
 import { RankingStyle } from '../rankingUi';
@@ -30,6 +30,7 @@ import { TS_CSS } from './teamSummaryStyle';
  * ⑤ 担当者ごと … 課か店舗を選んだときに出す（全体はボタンで読む。人数が多く転送量が大きいため）
  * ⑥〜⑩ 顧客ペルソナ … PersonaSection.tsx
  * ⚠️ 部品ごとに読み込み、読み終わるまでその場所に DataLoading を出す（画面全体を真っ白で待たせない）。
+ * ⚠️ v2.2.333 タイトル・操作部分・部品へのリンクは固定し、その下（ts_scroll）だけがスクロールする。
  * ⚠️ 数え方は ② の features/teamSummary/。画面では数えない。
  * ─────────────────────────────────────────────
  */
@@ -37,6 +38,15 @@ import { TS_CSS } from './teamSummaryStyle';
 type Options = { sections: string[]; shops: { shop: string; section: string }[]; term: { from: string; to: string } };
 type MediumRow = KpiRow & { medium: string; adSpend: number; leadUnit: number | null; interviewUnit: number | null; appointmentUnit: number | null; contractUnit: number | null };
 type CampaignRow = KpiRow & { campaign: string };
+
+/** 部品へのリンク（v2.2.333）。⚠️ id は下の部品の枠の id と同じにする */
+const SECTIONS = [
+    { id: 'ts_medium', label: '販促媒体ごと' },
+    { id: 'ts_monthly', label: '月ごとの実績と達成率' },
+    { id: 'ts_campaign', label: 'キャンペーンごと' },
+    { id: 'ts_staff', label: '担当者ごと' },
+    { id: 'ts_persona', label: '顧客ペルソナ' },
+] as const;
 
 const MEDIUM_COLUMNS: Column[] = [
     ...KPI_COLUMNS,
@@ -95,6 +105,34 @@ const TeamSummary: React.FC = () => {
     const showStaff = !!section || !!shop || staffAll;
     const staff = useTeamSummaryPart<StaffData>('team_summary_staff', base, showStaff);
 
+    /**
+     * ⚠️ v2.2.333 下の部品だけがスクロールする（画面全体の枠 .content は高さ 100vh・overflow hidden なので、
+     *   自分でスクロールの枠を持たないと1枚目より下が見えない）。上のタイトル・操作部分・リンクは動かない。
+     * 今見えている部品のリンクに色を付ける（枠の上の端から 40px 以内に入った最後の部品）。
+     */
+    const scrollRef = useRef<HTMLDivElement>(null);
+    const [active, setActive] = useState<string>(SECTIONS[0].id);
+    const onScroll = useCallback(() => {
+        const box = scrollRef.current;
+        if (!box) return;
+        const top = box.getBoundingClientRect().top + 40;
+        let current: string = SECTIONS[0].id;
+        for (const s of SECTIONS) {
+            const el = document.getElementById(s.id);
+            if (el && el.getBoundingClientRect().top <= top) current = s.id;
+        }
+        // ⚠️ いちばん下までスクロールしたら最後の部品（短い部品が最後にあると上の端に届かないため）
+        if (box.scrollTop + box.clientHeight >= box.scrollHeight - 4) current = SECTIONS[SECTIONS.length - 1].id;
+        setActive(current);
+    }, []);
+    const jump = (id: string) => {
+        const box = scrollRef.current;
+        const el = document.getElementById(id);
+        if (!box || !el) return;
+        box.scrollTo({ top: box.scrollTop + el.getBoundingClientRect().top - box.getBoundingClientRect().top - 4, behavior: 'smooth' });
+        setActive(id);
+    };
+
     const scope = shop || section || '全体';
     const periodText = `${monthLabel(base.from)}〜${monthLabel(base.to)}`;
 
@@ -104,7 +142,7 @@ const TeamSummary: React.FC = () => {
             <style>{DBK_CSS}</style>
             <style>{SAAS_CONTROL_CSS}</style>
             <style>{TS_CSS}</style>
-            <div className="content bg-white rk_wrap dbk_wrap">
+            <div className="content bg-white rk_wrap dbk_wrap ts_page">
                 <div className="rk_head">
                     <span className="rk_title">チームサマリー（{division === 'spec' ? '建売分譲事業' : '注文事業'}）</span>
                     {options.loading && <DataLoading variant="inline" />}
@@ -140,47 +178,59 @@ const TeamSummary: React.FC = () => {
                     <span className="sc_note">{scope}・{periodText}</span>
                 </div>
 
-                <div className="ts_grid mt-2">
-                    <div className="ts_card">
-                        <div className="ts_card_head">
-                            <span className="ts_card_title">販促媒体ごと</span>
-                            <span className="ts_note">件数と率は実績日起算（率の分母は総反響）。広告費と単価は反響日起算（「顧客分析」と同じ）{division === 'spec' ? '。建売の次アポ単価は「顧客分析」に次アポが無いため出しません' : ''}</span>
-                        </div>
-                        <KpiTable nameKey="medium" nameLabel="販促媒体" columns={MEDIUM_COLUMNS} rows={medium.data?.rows ?? null} loading={medium.loading} error={medium.error} pinFirst />
-                    </div>
+                {/* ⚠️ v2.2.333 部品へのリンク。⚠️ ここから上は固定（下の ts_scroll だけがスクロールする） */}
+                <nav className="ts_nav" aria-label="チームサマリーの部品">
+                    {SECTIONS.map((s) => (
+                        <button key={s.id} type="button" className={active === s.id ? 'is_on' : ''} aria-current={active === s.id ? 'true' : undefined}
+                            onClick={() => jump(s.id)}>{s.label}</button>
+                    ))}
+                </nav>
 
-                    <div className="ts_card">
-                        <div className="ts_card_head">
-                            <span className="ts_card_title">月ごとの実績と達成率</span>
-                            <span className="ts_note">総反響・来場・次アポは実績日起算。契約と契約目標は全社報告用フォーマットと同じ{division === 'spec' ? '（仲介契約を含む）' : ''}。達成率 ＝ 契約 ÷ 契約目標</span>
+                <div className="ts_scroll" ref={scrollRef} onScroll={onScroll}>
+                    <div className="ts_grid">
+                        <div className="ts_card" id="ts_medium">
+                            <div className="ts_card_head">
+                                <span className="ts_card_title">販促媒体ごと</span>
+                                <span className="ts_note">件数と率は実績日起算（率の分母は総反響）。広告費と単価は反響日起算（「顧客分析」と同じ）{division === 'spec' ? '。建売の次アポ単価は「顧客分析」に次アポが無いため出しません' : ''}</span>
+                            </div>
+                            <KpiTable nameKey="medium" nameLabel="販促媒体" columns={MEDIUM_COLUMNS} rows={medium.data?.rows ?? null} loading={medium.loading} error={medium.error} pinFirst />
                         </div>
-                        <MonthlyChart rows={monthly.data?.rows ?? null} loading={monthly.loading} error={monthly.error} />
-                    </div>
 
-                    <div className="ts_card">
-                        <div className="ts_card_head">
-                            <span className="ts_card_title">キャンペーンごと</span>
-                            <span className="ts_note">実績日起算（率の分母は総反響）。キャンペーンの入っていないお客様は「（キャンペーンなし）」</span>
+                        <div className="ts_card" id="ts_monthly">
+                            <div className="ts_card_head">
+                                <span className="ts_card_title">月ごとの実績と達成率</span>
+                                <span className="ts_note">総反響・来場・次アポは実績日起算。契約と契約目標は全社報告用フォーマットと同じ{division === 'spec' ? '（仲介契約を含む）' : ''}。達成率 ＝ 契約 ÷ 契約目標</span>
+                            </div>
+                            <MonthlyChart rows={monthly.data?.rows ?? null} loading={monthly.loading} error={monthly.error} />
                         </div>
-                        <KpiTable nameKey="campaign" nameLabel="キャンペーン" columns={KPI_COLUMNS} rows={campaign.data?.rows ?? null} loading={campaign.loading} error={campaign.error} />
-                    </div>
 
-                    <div className="ts_card">
-                        <div className="ts_card_head">
-                            <span className="ts_card_title">担当者ごと（月別）</span>
-                            <span className="ts_note">商談記録の日付で数えます（初回面談＝来場、2回目以降面談＝次アポ、{division === 'spec' ? '自社契約・仲介契約' : '契約'}＝契約）。記録に担当者が無いときは、そのお客様の担当営業</span>
+                        <div className="ts_card" id="ts_campaign">
+                            <div className="ts_card_head">
+                                <span className="ts_card_title">キャンペーンごと</span>
+                                <span className="ts_note">実績日起算（率の分母は総反響）。キャンペーンの入っていないお客様は「（キャンペーンなし）」</span>
+                            </div>
+                            <KpiTable nameKey="campaign" nameLabel="キャンペーン" columns={KPI_COLUMNS} rows={campaign.data?.rows ?? null} loading={campaign.loading} error={campaign.error} />
                         </div>
-                        {showStaff
-                            ? <StaffTable data={staff.data} loading={staff.loading} error={staff.error} />
-                            : (
-                                <div className="ts_placeholder">
-                                    課か店舗を選ぶと出ます。
-                                    <button type="button" className="rk_btn rk_btn_ghost" onClick={() => setStaffAll(true)}>全体で表示する</button>
-                                </div>
-                            )}
-                    </div>
 
-                    <PersonaSection base={base} filters={persona} onChange={setPersona} division={division} />
+                        <div className="ts_card" id="ts_staff">
+                            <div className="ts_card_head">
+                                <span className="ts_card_title">担当者ごと（月別）</span>
+                                <span className="ts_note">商談記録の日付で数えます（初回面談＝来場、2回目以降面談＝次アポ、{division === 'spec' ? '自社契約・仲介契約' : '契約'}＝契約）。記録に担当者が無いときは、そのお客様の担当営業</span>
+                            </div>
+                            {showStaff
+                                ? <StaffTable data={staff.data} loading={staff.loading} error={staff.error} />
+                                : (
+                                    <div className="ts_placeholder">
+                                        課か店舗を選ぶと出ます。
+                                        <button type="button" className="rk_btn rk_btn_ghost" onClick={() => setStaffAll(true)}>全体で表示する</button>
+                                    </div>
+                                )}
+                        </div>
+
+                        <div id="ts_persona">
+                            <PersonaSection base={base} filters={persona} onChange={setPersona} division={division} />
+                        </div>
+                    </div>
                 </div>
             </div>
         </>

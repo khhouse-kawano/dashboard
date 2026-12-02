@@ -39,8 +39,23 @@ const cell = (c: Column, v: unknown): string => {
 /** 0件は薄く（数字があるところに目が行くように） */
 const cellClass = (c: Column, v: unknown): string => [c.group ? 'ts_group' : '', c.kind === 'num' && v === 0 ? 'ts_zero' : ''].join(' ').trim();
 
+/**
+ * 並べ替えの見出し（v2.2.333）。⚠️ 並べ替えていない列にも ⇅ を出して、押せることが分かるようにする。
+ *   押すと ▼（多い順・高い順）、もう一度押すと ▲（少ない順・低い順）。名前の列は ▲（あいうえお順）から。
+ */
+export const SortHeader: React.FC<{ label: string; mark: string; title?: string; onClick: () => void }> = ({ label, mark, title, onClick }) => (
+    <button type="button" className={`ts_sort ${mark ? 'is_on' : ''}`} onClick={onClick}
+        title={`${title ? `${title}。` : ''}押すと並べ替え（もう一度押すと逆の順）`}>
+        {label}<span className="ts_mark" aria-hidden="true">{mark || '⇅'}</span>
+    </button>
+);
+
+/** 見出しのセルの aria-sort（読み上げで並べ替えの向きが伝わる） */
+export const ariaSort = (mark: string): 'ascending' | 'descending' | undefined => (mark === '▲' ? 'ascending' : mark === '▼' ? 'descending' : undefined);
+
 const KpiTable: React.FC<Props> = ({ nameKey, nameLabel, columns, rows, loading, error, pinFirst = false, best }) => {
-    const { sorted, toggle, mark } = useSortable(rows ?? [], null, pinFirst);
+    // ⚠️ v2.2.333 既定は総反響の多い順（▼）。合計の行（pinFirst）は先頭のまま
+    const { sorted, toggle, mark } = useSortable(rows ?? [], { key: 'register', dir: 'desc' }, pinFirst);
     if (error) return <div className="ts_error">{error}</div>;
     if (loading && !rows) return <DataLoading variant="block" />;
     return (
@@ -48,10 +63,10 @@ const KpiTable: React.FC<Props> = ({ nameKey, nameLabel, columns, rows, loading,
             <table className="ts_table">
                 <thead>
                     <tr>
-                        <th><button type="button" className="ts_sort" onClick={() => toggle(nameKey, 'asc')}>{nameLabel}<span className="ts_mark">{mark(nameKey)}</span></button></th>
+                        <th aria-sort={ariaSort(mark(nameKey))}><SortHeader label={nameLabel} mark={mark(nameKey)} onClick={() => toggle(nameKey, 'asc')} /></th>
                         {columns.map((c) => (
-                            <th key={c.key} title={c.title}>
-                                <button type="button" className="ts_sort" onClick={() => toggle(c.key)}>{c.label}<span className="ts_mark">{mark(c.key)}</span></button>
+                            <th key={c.key} aria-sort={ariaSort(mark(c.key))}>
+                                <SortHeader label={c.label} mark={mark(c.key)} title={c.title} onClick={() => toggle(c.key)} />
                             </th>
                         ))}
                     </tr>

@@ -6,6 +6,15 @@
  * ⚠️ この文字列の中にバッククォートを書かないこと。
  */
 export const TS_CSS = `
+/* ⚠️ v2.2.333 画面全体の枠（.content）は高さ 100vh・overflow hidden。上の部分は縮めず、ts_scroll だけが残りの高さでスクロールする */
+.ts_page > .rk_head, .ts_page > .rk_bar, .ts_page > .ts_nav { flex-shrink: 0; }
+.ts_nav { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 10px; }
+.ts_nav button { height: 28px; padding: 0 12px; border: 1px solid #d1d5db; border-radius: 999px; background: #fff;
+                 color: #374151; font-size: 12px; white-space: nowrap; }
+.ts_nav button:hover { border-color: #2563eb; color: #1d4ed8; }
+.ts_nav button.is_on { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 700; }
+.ts_nav button:focus-visible { outline: 2px solid #93c5fd; outline-offset: 1px; }
+.ts_scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-bottom: 24px; }
 .ts_grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
 .ts_grid2 { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(520px, 1fr)); }
 .ts_card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 16px; min-width: 0; }
@@ -31,9 +40,17 @@ export const TS_CSS = `
 .ts_table td.ts_group { border-left: 2px solid #e5e7eb; }
 .ts_table td.ts_zero { color: #cbd5e1; }
 .ts_table tr.ts_best > td { background: #eff6ff; }
-.ts_sort { background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
-.ts_sort:hover { color: #111827; text-decoration: underline; }
-.ts_mark { font-size: 9px; margin-left: 2px; color: #475569; }
+/* 並べ替えの見出し（v2.2.333）。⇅ は薄く、並べ替えている列は ▲▼ を青で */
+.ts_sort { background: none; border: none; padding: 2px 4px; margin: -2px -4px; border-radius: 6px; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+.ts_sort:hover { color: #1d4ed8; background: #eff6ff; }
+.ts_sort:focus-visible { outline: 2px solid #93c5fd; outline-offset: 1px; }
+.ts_sort.is_on { color: #1d4ed8; }
+.ts_mark { font-size: 10px; margin-left: 3px; color: #cbd5e1; }
+.ts_sort:hover .ts_mark { color: #93c5fd; }
+.ts_sort.is_on .ts_mark { color: #2563eb; }
+/* ⚠️ 合計の行は見出しのすぐ下に固定する（スクロールしても見える）。top は見出しの高さ */
+.ts_table tr.ts_total > td { position: sticky; top: 31px; z-index: 1; }
+.ts_table tr.ts_total > td:first-child { z-index: 2; }
 
 /* ペルソナ：区切りごとの横棒（総反響の薄い棒に、来場・次アポ・契約を重ねる） */
 .ts_filter { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; background: #f8fafc; border: 1px solid #e5e7eb;
