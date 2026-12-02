@@ -25,6 +25,9 @@ import { thisYear } from '../../utils/thisYear';
 import { TREND_PERIOD_DEFAULTS, useMonthPeriod } from '../../utils/useMonthPeriod';
 import { useTrendData } from '../../utils/useTrendData';
 import TrendLoadingNotice from '../TrendLoadingNotice';
+import { RankingStyle } from '../rankingUi';
+import { DBK_CSS } from '../database/databaseListStyle';
+import { SAAS_CONTROL_CSS } from '../saasControlStyle';
 import { descending } from '../../utils/descending';
 import { mediumLabel } from '../../shared/format/mediumLabel';
 
@@ -371,8 +374,17 @@ const ShopTrendOrder = () => {
 
     return (
         <>
+            {/* ⚠️ v2.2.326 上の操作カードは顧客DB と同じ（rankingUi.tsx の rk_・databaseListStyle.ts の dbk_・saasControlStyle.ts の sc_） */}
+            <RankingStyle />
+            <style>{DBK_CSS}</style>
+            <style>{SAAS_CONTROL_CSS}</style>
             <div className='content bg-white p-2'>
-                <div className="d-flex flex-wrap mb-1 search_condition">
+                <div className="rk_head ps-1 pt-1">
+                    <span className="rk_title">店舗別 反響推移（注文事業）</span>
+                    <span className="rk_note">※来場数・契約数は"実績日"起算となります。</span>
+                </div>
+                {/* ⚠️ v2.2.326 操作カード（顧客DB と同じ rk_bar・dbk_bar）。上の段は絞り込み、下の段は表示するもの */}
+                <div className="rk_bar dbk_bar">
                     {/* ⚠️ v2.2.277: 期間は URL で持つので value で制御する（以前は「開始月」「終了月」の見出しが選ばれたまま、実際は11か月前〜当月だった） */}
                     <div className="m-1">
                         <select className="target" value={startMonth} onChange={(e) => setStartMonth(e.target.value)}>
@@ -439,8 +451,7 @@ const ShopTrendOrder = () => {
                             )}
                         </select>
                     </div>
-                </div>
-                <div className="d-flex flex-wrap mb-1 search_condition">
+                    <div className="sc_break" />
                     {Object.entries(checked).map(([key, value], index) => {
                         if ((value.name === '広告費' || value.name === '昨年実績') && targetShop) return;
                         return <div className="m-1" key={index}>
@@ -462,8 +473,9 @@ const ShopTrendOrder = () => {
                     </div>
                 </div>
                 {targetMedium === 'all' && <>
-                    <div style={{ fontSize: '12px' }}>表示する販促媒体を選択</div>
-                    <div className="d-flex flex-wrap my-1 search_condition rounded" style={{ backgroundColor: '#d4d4d4' }}>
+                    {/* ⚠️ v2.2.326 「詳細設定」の販促媒体の選択も同じ操作カード */}
+                    <div className="rk_bar dbk_bar">
+                        <span className="rk_label w-100">表示する販促媒体を選択</span>
                         {[...mediumArray, { id: 0, medium: 'その他', list_number: 0 }].map((m, mIndex) =>
                             <div className="mx-1" key={mIndex}>
                                 <label className="target checkbox d-flex align-items-center">
@@ -475,12 +487,11 @@ const ShopTrendOrder = () => {
                             </div>
                         )}
                     </div></>}
-                <div className='ps-2' style={{ fontSize: '13px' }}>※来場数・契約数は"実績日"起算となります。</div>
                 {!trend.isReady ? <TrendLoadingNotice failed={trend.failed} /> : <div className="table-wrapper">
                     <div className="list_table">
                         <div style={{ width: `${(monthArray.length + 1) * 190 + 120}px` }}>
                             {targetShop ?
-                                <Table striped bordered>
+                                <Table striped bordered className="sc_table">
                                     <tbody style={{ fontSize: '12px', letterSpacing: '.5px' }}>
                                         <tr className='sticky-header text-center'>
                                             <td className='sticky-column text-center' style={{ width: '120px' }}>店舗名</td>
@@ -531,7 +542,7 @@ const ShopTrendOrder = () => {
                                             </tr>
                                         )}
                                     </tbody>
-                                </Table> : <Table striped bordered>
+                                </Table> : <Table striped bordered className="sc_table">
                                     <tbody style={{ fontSize: '12px', letterSpacing: '.5px' }}>
                                         <tr className='sticky-header text-center'>
                                             <td className='sticky-column text-center' style={{ width: '120px' }}>店舗名</td>

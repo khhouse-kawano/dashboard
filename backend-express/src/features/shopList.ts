@@ -23,7 +23,8 @@ interface DynamicRow extends RowDataPacket {
 }
 
 const SHOP_LIST_SQL = `
-  SELECT brand, shop, section, area, division
+  -- ⚠️ v2.2.326 report_flag を足した（カレンダーの予備が calendar_month と同じ条件で店舗を選ぶため）。① の shop_list.php も同じ
+  SELECT brand, shop, section, area, division, report_flag
     FROM shop_list WHERE show_flag = 1
 `;
 

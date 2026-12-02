@@ -1,9 +1,14 @@
 import React from 'react'
-import { positions } from '../list/listUtils';
+import DataLoading from '../../shared/ui/DataLoading';
 
+/**
+ * イベントカレンダーの上の操作カード（v2.2.326 で作り直した）。
+ * ⚠️ 見た目は顧客DB と同じ操作カード（rk_bar・dbk_bar。selects は .target）。カレンダー専用の部品は calendarStyle.ts の cal_。
+ * ⚠️ 以前は position: fixed で画面の上に貼り付けていた。いまはページの中の1枚のカード（表だけが動く）。
+ * ⚠️ 全体表示のときは店舗を選べない（以前と同じ）。店舗表示のときだけ、その月の実績の合計（4色）を出す。
+ */
 type Shop = { brand: string, shop: string };
 type Response = { id: number, shop: string, event: string, date: string, count: number, category: string, url: string, note: string };
-
 type Props = {
     targetMonth: string,
     setTargetMonth: React.Dispatch<React.SetStateAction<string>>,
@@ -15,85 +20,70 @@ type Props = {
     targetShop: string,
     setTargetShop: React.Dispatch<React.SetStateAction<string>>,
     shopList: Shop[],
-    response: Response[]
+    response: Response[],
+    /** その月を読み込んでいる途中 */
+    loading: boolean,
 };
 
 const today = new Date();
 const year = today.getFullYear();
 const month = today.getMonth() + 1;
 
-const CalendarHeader = ({ targetMonth, setTargetMonth, setShow, setSummary, setListShop, setDisplay, display, targetShop, setTargetShop, shopList, response }: Props) => {
-    const nextMonth = () => {
-        const [year, month] = targetMonth.split('/').map(Number);
-        const next = new Date(year, month, 1);
-        const y = next.getFullYear();
-        const m = String(next.getMonth() + 1).padStart(2, '0');
-        setTargetMonth(`${y}/${m}`);
+/** 実績の4区分（⚠️ 色は calendarStyle.ts の cal_dot。以前の色のまま） */
+const COUNTS = [
+    { key: 'reserved', label: '新規来場者', className: 'register' },
+    { key: 'new', label: '有効新規数', className: 'new' },
+    { key: 'next', label: '次アポ数', className: 'appointment' },
+    { key: 'registered', label: '管理客', className: 'listed' },
+];
+
+const CalendarHeader = ({ targetMonth, setTargetMonth, setShow, setSummary, setListShop, setDisplay, display, targetShop, setTargetShop, shopList, response, loading }: Props) => {
+    const moveMonth = (diff: number) => {
+        const [y, m] = targetMonth.split('/').map(Number);
+        const next = new Date(y, m - 1 + diff, 1);
+        setTargetMonth(`${next.getFullYear()}/${String(next.getMonth() + 1).padStart(2, '0')}`);
     };
-
-    const beforeMonth = () => {
-        const [year, month] = targetMonth.split('/').map(Number);
-        const prev = new Date(year, month - 2, 1);
-        const y = prev.getFullYear();
-        const m = String(prev.getMonth() + 1).padStart(2, '0');
-        setTargetMonth(`${y}/${m}`);
+    const changeDisplay = (value: string) => {
+        if (value === display) return;
+        setListShop('');
+        setDisplay(value);
     };
-
-    const menuStyle = { width: '100%', position: 'fixed' as const, top: 30, zIndex: 1006, height: 'auto', backgroundColor: '#fff', padding: '15px 0' };
-    const innerMenuStyle = { width: '80%', left: '17%' }
-
     return (
-        <>
-            <div style={menuStyle}>
-                <div style={innerMenuStyle} className="d-flex justify-content-between align-items-center">
-                    <div onClick={beforeMonth} className='bg-primary text-white py-2 px-3 rounded-pill' style={{ cursor: 'pointer' }}>前の月</div>
-                    <div className="d-flex align-items-center position-relative">
-                        <div className="me-2">{targetMonth.replace('/', '年')}月</div>
-                        <div className="me-2">
-                            <div onClick={() => {
-                                setShow(true);
-                                setSummary(true);
-                            }} className='bg-light text-dark border py-2 px-4 rounded-pill' style={{ cursor: 'pointer' }}>
-                                反響集計
-                            </div>
-                        </div>
-                        <div className="me-2">
-                            <div onClick={() => setTargetMonth(`${year}/${String(month).padStart(2, '0')}`)}
-                                className='bg-light text-dark border py-2 px-4 rounded-pill'
-                                style={{ cursor: 'pointer' }}>
-                                今月
-                            </div>
-                        </div>
-                        <div className="me-2">
-                            <div onClick={() => {
-                                setListShop('');
-                                setDisplay(display === 'list' ? 'shop' : 'list');
-                            }} className='bg-light text-dark border py-2 px-4 rounded-pill' style={{ cursor: 'pointer' }}>
-                                {display === 'list' && '店舗表示'}{display === 'shop' && '全体表示'}
-                            </div>
-                        </div>
-                        <div className='me-2'>
-                            <select className='target' onChange={(e) => {
-                                setTargetShop(e.target.value);
-                            }} disabled={display === 'list'}>
-                                <option value="" selected={targetShop === ''}>店舗を選択</option>
-                                <option value="iceWorld">アイスワールド</option>
-                                {shopList.map((shop, index) => <option value={shop.shop} key={index} selected={targetShop === shop.shop}>{shop.shop.replace('khg', 'KHG')}</option>)}
-                            </select>
-                        </div>
-                        {display === 'shop' && <div className="calendarResponse menu">
-                            <div className="d-flex">
-                                <div className="response sample register px-2">新規来場者:{response.filter(r => r.category === 'reserved').reduce((acc, cur) => acc + cur.count, 0)}名</div>
-                                <div className="response sample new px-2">有効新規数:{response.filter(r => r.category === 'new').reduce((acc, cur) => acc + cur.count, 0)}名</div>
-                                <div className="response sample appointment px-2">次アポ数:{response.filter(r => r.category === 'next').reduce((acc, cur) => acc + cur.count, 0)}名</div>
-                                <div className="response sample listed px-2">管理客:{response.filter(r => r.category === 'registered').reduce((acc, cur) => acc + cur.count, 0)}名</div>
-                            </div>
-                        </div>}
-                    </div>
-                    <div onClick={nextMonth} className='bg-primary text-white py-2 px-3 rounded-pill' style={{ cursor: 'pointer' }}>次の月</div>
-                </div>
+        <div className="rk_bar dbk_bar">
+            <button type="button" className="rk_btn rk_btn_ghost m-1" onClick={() => moveMonth(-1)} aria-label="前の月">
+                <i className="fa-solid fa-chevron-left" aria-hidden="true" />前の月
+            </button>
+            <div className="cal_month">{targetMonth.replace('/', '年')}月</div>
+            <button type="button" className="rk_btn rk_btn_ghost m-1" onClick={() => moveMonth(1)} aria-label="次の月">
+                次の月<i className="fa-solid fa-chevron-right" aria-hidden="true" />
+            </button>
+            <button type="button" className="rk_btn rk_btn_ghost m-1" onClick={() => setTargetMonth(`${year}/${String(month).padStart(2, '0')}`)}>今月</button>
+            <div className="cal_seg" role="group" aria-label="表示">
+                <button type="button" className={display === 'list' ? 'is_on' : ''} onClick={() => changeDisplay('list')}>全体表示</button>
+                <button type="button" className={display === 'shop' ? 'is_on' : ''} onClick={() => changeDisplay('shop')}>店舗表示</button>
             </div>
-        </>
+            <div className="m-1">
+                <select className='target' aria-label="店舗" value={display === 'list' ? '' : targetShop}
+                    onChange={(e) => setTargetShop(e.target.value)} disabled={display === 'list'}>
+                    <option value="">店舗を選択</option>
+                    <option value="iceWorld">アイスワールド</option>
+                    {shopList.map((shop) => <option value={shop.shop} key={shop.shop}>{shop.shop === 'khg' ? '探客イベント' : shop.shop}</option>)}
+                </select>
+            </div>
+            <button type="button" className="rk_btn m-1" onClick={() => {
+                setShow(true);
+                setSummary(true);
+            }}>反響集計</button>
+            {loading && <DataLoading label="データ取得中…" />}
+            {display === 'shop' && <div className="cal_kpis">
+                {COUNTS.map(c => (
+                    <span key={c.key} className="cal_kpi">
+                        <span className={`cal_dot ${c.className}`} aria-hidden="true" />{c.label}
+                        <b>{response.filter(r => r.category === c.key).reduce((acc, cur) => acc + cur.count, 0)}</b>名
+                    </span>
+                ))}
+            </div>}
+        </div>
     )
 }
 

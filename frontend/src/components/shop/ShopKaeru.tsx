@@ -6,7 +6,7 @@ import Tooltip from 'react-bootstrap/Tooltip';
 import UnitPriceGraphModal from './UnitPriceGraphModal';
 import { getYearMonthArray } from '../../utils/getYearMonthArray';
 import { toLocalDate } from '../../utils/toLocalDate';
-import apiClient from '../../utils/apiClient';
+import { defaultPeriod, usePeriodData } from '../../shared/hooks/usePeriodData';
 import { sortShops } from '../header/ambassador/useAmbassadorMaster';
 import { UNIT_PRICE_SERIES_SPEC } from './unitPriceSeries';
 // ⚠️ 見た目は customer/ と shop/ の4画面で共通（components/rankingUi.tsx）
@@ -70,8 +70,8 @@ const ShopKaeru = () => {
     const [originalList, setOriginalList] = useState<Customer[]>([]);
     const [staff, setStaff] = useState<Staff[]>([]);
     const [originalBudgetList, setOriginalBudgetList] = useState<Budget[]>([]);
-    const [startMonth, setStartMonth] = useState<string>('');
-    const [endMonth, setEndMonth] = useState<string>('');
+    const [startMonth, setStartMonth] = useState<string>(() => defaultPeriod().start);
+    const [endMonth, setEndMonth] = useState<string>(() => defaultPeriod().end);
     const [selectedShop, setSelectedShop] = useState<string>('');
     const [selectedSection, setSelectedSection] = useState<string>('');
     const [selectedMedium, setSelectedMedium] = useState<string>('');
@@ -87,24 +87,29 @@ const ShopKaeru = () => {
 
     useEffect(() => {
         setMonthArray(getYearMonthArray(2025, 1));
-
-        const fetchData = async () => {
-            try {
-                const response = await apiClient.post("", { request: 'shop', category });
-                setOriginalList(response.data.customer);
-                setOriginalShopArray(response.data.shop.filter(s => !s.shop.includes('未設定') && !s.shop.includes('全店舗')));
-                // ⚠️ 建売の媒体は medium_kaeru。list_medium で絞らない（列が無い）
-                setMediumArray(response.data.medium);
-                setOriginalBudgetList(response.data.budget);
-                setSectionList(response.data.section);
-                setStaff(response.data.staff.filter(s => s.rank === 1 && s.period === String(thisYear)));
-            } catch (error) {
-                console.error("Error fetching data:", error);
-            }
-        };
-        fetchData();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    /**
+     * ⚠️ v2.2.326 読み込みは GET の shop_period で、開始月〜終了月のぶんだけ（shared/hooks/usePeriodData.ts）。
+     *   開いたときの期間は今月の5か月前〜今月（defaultPeriod）。⚠️ 読み直すのは開始月・終了月を変えたときだけ。
+     *   ⚠️ ② に届かないときは今までの POST の shop（全件）を1回だけ読む。⚠️ 届いた行は下の filtered… で今までどおり絞る
+     */
+    const { data: periodData, loading: periodLoading, error: periodError } = usePeriodData({
+        request: 'shop_period', fallbackRequest: 'shop', category, startMonth, endMonth,
+    });
+    useEffect(() => {
+        if (!periodData) return;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const d = periodData as Record<string, any>;
+        setOriginalList(d.customer);
+        setOriginalShopArray(d.shop.filter(s => !s.shop.includes('未設定') && !s.shop.includes('全店舗')));
+        // ⚠️ 建売の媒体は medium_kaeru。list_medium で絞らない（列が無い）
+        setMediumArray(d.medium);
+        setOriginalBudgetList(d.budget);
+        setSectionList(d.section);
+        setStaff(d.staff.filter(s => s.rank === 1 && s.period === String(thisYear)));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [periodData]);
 
     const filteredCustomers = useMemo(() => {
         if (!originalList.length) return [];
@@ -436,6 +441,9 @@ const ShopKaeru = () => {
             <div className="rk_wrap">
                 <div className="rk_head">
                     <span className="rk_title">店舗別 反響・歩留まり（建売分譲事業）</span>
+                    {/* ⚠️ v2.2.326 期間を変えると読み直す。そのあいだの表示 */}
+                    {periodLoading && <span className="rk_note">読み込み中…</span>}
+                    {periodError && <span className="rk_note" style={{ color: '#dc2626' }}>{periodError}</span>}
                     <span className="rk_note">※接触数・契約数は"反響日"起算となります。</span>
                 </div>
 
