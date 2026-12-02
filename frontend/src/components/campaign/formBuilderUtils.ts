@@ -24,10 +24,10 @@ export interface BuilderField {
     /** ② が受け取るキー。⚠️ entry.ts の readAnswers と合わせること */
     key: string;
     label: string;
-    /** `text` / `tel` / `email` / `date` / `textarea` / `select` */
-    type: 'text' | 'tel' | 'email' | 'date' | 'textarea' | 'select';
+    /** `text` / `tel` / `email` / `date` / `textarea` / `select` / `checkboxes`（v2.2.327 複数選択） */
+    type: 'text' | 'tel' | 'email' | 'date' | 'textarea' | 'select' | 'checkboxes';
     required: boolean;
-    /** select のときの選択肢 */
+    /** select・checkboxes のときの選択肢 */
     options?: string[];
 }
 
@@ -54,6 +54,13 @@ export const BUILDER_FIELDS: BuilderField[] = [
     { key: 'date', label: '来場希望日', type: 'date', required: false },
     { key: 'time', label: '来場希望時間', type: 'select', required: false, options: [] },
     { key: 'medium', label: 'お問い合わせのきっかけ', type: 'select', required: false, options: [] },
+    /**
+     * ⚠️ v2.2.327 認知媒体（当社を知ったきっかけ・複数選択）。キャンペーン設定の awareness（awarenessName）から選択肢を取る。
+     *   ⚠️ 送る名前は awareness_media（選んだものの配列）。この名前が届くと ② の受付は「新しいフォーム」とみなし、
+     *     認知媒体を保存して、反響媒体を最後に来た元（ラストクリック）にする（features/campaignForm/entry.ts）。
+     *   ⚠️ 項目を使わないときは awareness_media を送らない（今までの HTML と同じ）。
+     */
+    { key: 'awareness', label: '当社を知ったきっかけ（複数選択可）', type: 'checkboxes', required: false, options: [] },
     { key: 'question', label: 'ご要望・ご質問', type: 'textarea', required: false },
 ];
 
@@ -82,6 +89,7 @@ export const SETTING_TO_FIELDS: Record<string, string[]> = {
     address: ['zip', 'pref', 'city', 'town', 'street'],
     date: ['date', 'time'],
     medium: ['medium'],
+    awareness: ['awareness'],
     question: ['question'],
 };
 
@@ -167,6 +175,18 @@ const inputFor = (field: BuilderField): string => {
     if (field.type === 'textarea') {
         return `      <textarea name="${name}" rows="4"${req}></textarea>`;
     }
+    /**
+     * ⚠️ v2.2.327 複数選択はチェックボックスを並べる（デザインは付けない）。名前は awareness_media。
+     *   ⚠️ 複数のチェックボックスに HTML の required は付けられない（全部に付くと全部選ばないと送れない）。
+     *     必須は data-required を付けて、送る前にスクリプトで確かめる（buildHtml）。
+     */
+    if (field.type === 'checkboxes') {
+        const boxes = (field.options ?? [])
+            .filter(o => o.trim() !== '')
+            .map(o => `        <label><input type="checkbox" name="awareness_media" value="${esc(o)}"> ${esc(o)}</label><br>`)
+            .join('\n');
+        return `      <span id="khg-awareness"${field.required ? ' data-required="1"' : ''}>\n${boxes}\n      </span>`;
+    }
     if (field.type === 'select') {
         const options = (field.options ?? [])
             .filter(o => o.trim() !== '')
@@ -203,6 +223,9 @@ export const buildHtml = (input: BuildInput): string => {
         + `    </p>`
     ).join('\n');
 
+    // ⚠️ v2.2.327 認知媒体の項目を使うときだけ awareness_media を送る（使わない HTML は今までと同じ本文）
+    const hasAwareness = input.fields.some(field => field.key === 'awareness');
+
     const done = input.thanksUrl.trim() !== ''
         ? `        location.href = ${JSON.stringify(input.thanksUrl.trim())};`
         : `        form.innerHTML = '<p>送信しました。ありがとうございました。</p>';`;
@@ -223,6 +246,8 @@ ${rows}
   var form = document.getElementById('khg-form');
   var button = document.getElementById('khg-submit');
   var error = document.getElementById('khg-error');
+  // ⚠️ 当社を知ったきっかけ（複数選択）を聞いているか
+  var hasAwareness = ${JSON.stringify(hasAwareness)};
 
   // ⚠️ localStorage が使えないブラウザ（プライベートモードなど）でも送信は止めない
   function storedLandingParams() {
@@ -236,6 +261,20 @@ ${rows}
     if (button.disabled) return;
     button.disabled = true;
     error.hidden = true;
+
+    // ⚠️ 当社を知ったきっかけ：選んだものを配列で送る。必須なら1つ以上（チェックボックスに required は付けられないため、ここで確かめる）
+    var awareness = [];
+    if (hasAwareness) {
+      var boxes = form.querySelectorAll('input[name="awareness_media"]:checked');
+      for (var i = 0; i < boxes.length; i++) awareness.push(boxes[i].value);
+      var area = document.getElementById('khg-awareness');
+      if (area && area.getAttribute('data-required') === '1' && awareness.length === 0) {
+        error.textContent = '当社を知ったきっかけを1つ以上お選びください。';
+        error.hidden = false;
+        button.disabled = false;
+        return;
+      }
+    }
 
     var body = {
       request: 'campaign_form',
@@ -252,7 +291,9 @@ ${rows}
       landing_params: storedLandingParams()
     };
 
-    new FormData(form).forEach(function (value, key) { body[key] = value; });
+    new FormData(form).forEach(function (value, key) { if (key !== 'awareness_media') body[key] = value; });
+    // ⚠️ この名前が届くと、受付は認知媒体を保存し、反響媒体を最後に来た元（ラストクリック）にする
+    if (hasAwareness) body.awareness_media = awareness;
 
     fetch(${JSON.stringify(ENTRY_URL)}, {
       method: 'POST',
