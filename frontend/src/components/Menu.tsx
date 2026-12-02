@@ -246,7 +246,8 @@ const Menu = ({ key, onReload }: Props) => {
     const MENU_CONFIG: MenuItem[] = useMemo(() => [
         { id: 'company', path: '/company', icon: 'fa-rainbow', label: '全社報告用フォーマット', show: category !== 'realty', exact: true },
         // ⚠️ v2.2.332 チームサマリー（注文・建売。teamSummary/TeamSummary.tsx）。⚠️ 業務ガイドの GUIDE_SCREENS は「チームサマリー（注文・建売）」（不動産企画係のチームサマリーと分ける）
-        { id: 'team_summary', path: '/teamSummary', icon: 'fa-people-group', label: 'チームサマリー', show: category === 'order' || category === 'spec', exact: true },
+        // ⚠️ v2.2.333 条件（課・店舗・期間など）が URL に付くので、完全一致（exact）ではなく activePaths で選ばれた表示にする
+        { id: 'team_summary', path: '/teamSummary', activePaths: ['/teamSummary'], icon: 'fa-people-group', label: 'チームサマリー', show: category === 'order' || category === 'spec' },
         // ⚠️ v2.2.239: 中古リノベの今日の架電キュー（callq/UsedCallQueue.tsx）。⚠️ 不動産企画係の同じ名前の画面は realty/RealtyMenu.tsx
         { id: 'callq_used', path: '/usedCallQueue', icon: 'fa-phone-volume', label: '今日の架電キュー', show: category === 'used', exact: true },
         // ⚠️ v2.2.225: 不動産企画係（category = realty）の項目は realty/RealtyMenu.tsx に移した（以前のアプリと同じ並び・見出し）
