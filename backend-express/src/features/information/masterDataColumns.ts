@@ -84,6 +84,8 @@ export const MASTER_DATA_COLUMNS: readonly string[] = [
   'url_params', 'landing_params',
   // ⚠️ v2.2.325 認知媒体（カンマ区切り）。allowed_columns.php にも同じ位置で足した。3テーブルとも列あり
   'awareness_media',
+  // ⚠️ v2.2.331 現在の年齢とその日（2026-12-02_customer_current_age.sql。3テーブルとも列あり）。allowed_columns.php にも同じ位置で足した
+  'current_age', 'current_age_date',
   'memo_developer_application_company', 'memo_fire_insurance', 'memo_ground_survey',
   'memo_lawyer', 'memo_marketing', 'memo_other_related_person', 'memo_site_survey', 'monthly_repayment_amount',
   // ⚠️ v2.2.175 追加（次回アクション日。⚠️ 3テーブルとも 2026-10-08_master_next_action_date.sql で追加）

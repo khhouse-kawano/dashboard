@@ -44,6 +44,8 @@ source: 改修
 - landing_params: 最後に見たパラメータ付きページのURLパラメータ（?以降）。広告運用 API の customers に出す
 - customer_contacts_gender [推論]: 性別（PGクラウド由来）
 - customer_contacts_birth_date: 生年月日
+- current_age: 現在の年齢（歳）。current_age_date の時点の値（v2.2.331）。顧客情報で保存すると生年月日から計算して入れる。生年月日が無い顧客は、反響の年齢（フォーム・HOME'S・pgcloud・通知メール。反響したときの年齢）が入る。画面は「{現在}歳(反響時{反響時}歳)」と出す（informationUtils.ts の ageLabel）
+- current_age_date: current_age がその年齢だった日（v2.2.331）。生年月日から入れたときは保存した日、反響の年齢のときは反響した日。画面はこの日からの経過年数を足して今の年齢を出す
 - customer_contacts_employment_type: 雇用形態
 - customer_contacts_employer_name: 勤務先名
 - customer_contacts_employer_address: 勤務先住所

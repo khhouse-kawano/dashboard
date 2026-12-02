@@ -188,6 +188,7 @@ import { runMyhomesEntry } from '../features/myhomes/entry';
 import { importOwnersHouseApplication, listOwnersHouseApplications } from '../features/ownersHouse/application';
 import { importHomesAssessment } from '../features/realty/homesAssessment';
 import { appendAllgritSurvey } from '../features/list/allgritSurvey';
+import { runAgeBackfillImport } from '../features/customerAgeImport';
 import { runOwnersHouseReservation } from '../features/ownersHouse/reservation';
 import { getOwnersHouse, listOwnersHouses } from '../features/ownersHouse/houses';
 import { listOwnersHouseAdmin, saveOwnersHouseAdmin } from '../features/ownersHouse/admin';
@@ -3204,6 +3205,23 @@ register({
   auth: 'none',
   handler: async (ctx) => {
     const result = await appendAllgritSurvey(ctx.body as Record<string, unknown>);
+    if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+    return result.body;
+  },
+});
+
+/**
+ * ⚠️⚠️ **一時的な書き込み口（v2.2.331）。** 通知メールの「年齢：」を、メールアドレスが一致する顧客台帳（注文）と反響一覧に入れる。
+ *   ⚠️ 送ってくるのは GAS（backend/scripts/gas/AgeBackfill.gs。過去500日を1回だけ）。⚠️ 合い言葉は MEMBER_ENTRY_KEY（本文の `key`）。
+ *   ⚠️ 取り込みが終わったら消してよい（features/customerAgeImport.ts とこの登録）。
+ */
+register({
+  request: 'age_backfill_import',
+  summary: '【一時・書き込み・合い言葉】通知メールの年齢を顧客台帳（注文）と反響一覧に入れる（current_age）',
+  phpSource: '(Express のみ)',
+  auth: 'none',
+  handler: async (ctx) => {
+    const result = await runAgeBackfillImport(ctx.body as Record<string, unknown>);
     if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
     return result.body;
   },

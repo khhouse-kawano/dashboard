@@ -7,6 +7,7 @@ import { clean, cleanMultiline, dateOnly, dateTime, stamp } from './text';
 import { remarksText } from '../list/inquiryRemarks';
 import { cleanAwareness, hasAwarenessKey } from '../inquiryMedia/awareness';
 import { lastClickMedium } from '../inquiryMedia/lastClick';
+import { parseAge, toDateKey } from '../customerAge';
 
 /**
  * キャンペーンフォームの公開受付。
@@ -334,8 +335,15 @@ export const runCampaignFormEntry = async (
     values.landing_params = a.landingParams === '' ? null : a.landingParams;
     // ⚠️ v2.2.325 認知媒体。NULL 可。⚠️ 列が無い DB だと反響ごと保存できない（2026-12-01_update_log_2.2.325.sql を先に流す）
     values.awareness_media = a.awareness === '' ? null : a.awareness;
+    /**
+     * ⚠️ v2.2.331 年齢（反響したときの年齢）と、その日（反響日）。数として読めない（空・「30代」など）ときは NULL。
+     * ⚠️ 列が無い DB だと反響ごと保存できない（2026-12-02_customer_current_age.sql を先に流す）
+     */
+    const age = parseAge(a.age);
+    values.current_age = age;
+    values.current_age_date = age === null ? null : toDateKey(values.inquiry_date);
 
-    const columns = [...(NOT_NULL_COLUMNS as unknown as string[]), 'line_id', 'url_params', 'landing_params', 'awareness_media'];
+    const columns = [...(NOT_NULL_COLUMNS as unknown as string[]), 'line_id', 'url_params', 'landing_params', 'awareness_media', 'current_age', 'current_age_date'];
 
     try {
         await execute(

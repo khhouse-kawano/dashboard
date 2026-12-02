@@ -10,7 +10,7 @@ import { generateULID } from '../../utils/createULID';
 import AuthContext from '../../context/AuthContext';
 import KSnap from './KSnap';
 import IceWorld from '../calendar/IceWorld';
-import { labelStyle, buttonStyle, valueStyle, inputStyle, requiredStyle, safeFormate, expandButton, safeParse, dateFormate, statusRequiredError, collapsedMask, openOnClickCapture } from '../../utils/informationUtils';
+import { labelStyle, buttonStyle, valueStyle, inputStyle, requiredStyle, safeFormate, expandButton, safeParse, dateFormate, statusRequiredError, collapsedMask, openOnClickCapture, ageLabel, currentAgeForSave } from '../../utils/informationUtils';
 import { kpiColumnFor } from '../../utils/interviewKpi';
 import TableInput from './TableInput';
 import LineIdRow from './LineIdRow';
@@ -535,6 +535,8 @@ const InformationEdit = ({ id, token, onClose, authority }: Props) => {
         try {
             await apiClient.post("", {
                 ...updatedMasterData,
+                // ⚠️ v2.2.331 生年月日があれば、現在の年齢（current_age・current_age_date）も入れる。無ければ入っている値を消さない
+                ...(currentAgeForSave(updatedMasterData) ?? {}),
                 request: 'information',
                 roll: 'customer_info',
                 call_log: callLength,
@@ -801,23 +803,6 @@ const InformationEdit = ({ id, token, onClose, authority }: Props) => {
     }, [originalMakerList, competitorsInput]);
 
 
-    const calculateAge = (birthDateString: string) => {
-        if (!birthDateString) return "";
-
-        const today = new Date();
-        const birthDate = new Date(birthDateString);
-
-        let age = today.getFullYear() - birthDate.getFullYear();
-
-        const monthDifference = today.getMonth() - birthDate.getMonth();
-
-        if (monthDifference < 0 || (monthDifference === 0 && today.getDate() < birthDate.getDate())) {
-            age--;
-        }
-
-        return age;
-    };
-
     const generateRandomId = (): string => {
         const chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
         let result = '';
@@ -1021,7 +1006,8 @@ const InformationEdit = ({ id, token, onClose, authority }: Props) => {
                                             <div className="d-flex align-items-center">
                                                 <TableInput type='date' information={information} setInformation={setInformation}
                                                     itemKey='customer_contacts_birth_date' formattedValue={dateFormate(information.customer_contacts_birth_date)} />
-                                                {information.customer_contacts_birth_date && <div className="ms-2">({calculateAge(information.customer_contacts_birth_date)}歳)</div>}
+                                                {/* ⚠️ v2.2.331「{現在の年齢}歳(反響時{反響時の年齢}歳)」。生年月日が無くても、フォームなどの年齢があれば出す（informationUtils の ageLabel） */}
+                                                {ageLabel(information) !== '' && <div className="ms-2 text-nowrap">{ageLabel(information)}</div>}
                                             </div>
                                         </td>
                                         <td style={labelStyle} className='table-secondary'>家族情報</td>
