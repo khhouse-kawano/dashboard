@@ -110,6 +110,8 @@ const FormBuilder: React.FC<Props> = ({ activeTab }) => {
                     if (field.key === 'shop') return { ...field, required, options: optionsFrom(row.shop, 'shopName') };
                     if (field.key === 'time') return { ...field, required, options: optionsFrom(row.date, 'time') };
                     if (field.key === 'medium') return { ...field, required, options: optionsFrom(row.medium, 'mediumName') };
+                    // ⚠️ v2.2.327 当社を知ったきっかけ（認知媒体・複数選択）。⚠️ 列の無い古い DB では空（項目も使わない扱い）
+                    if (field.key === 'awareness') return { ...field, required, options: optionsFrom(row.awareness, 'awarenessName') };
                     return { ...field, required };
                 }));
 
@@ -250,7 +252,8 @@ const FormBuilder: React.FC<Props> = ({ activeTab }) => {
                                                 f.key === field.key ? { ...f, required: !f.required } : f))} />
                                     </td>
                                     <td style={{ verticalAlign: 'middle', color: '#666' }}>
-                                        {field.type !== 'select' ? '—'
+                                        {/* ⚠️ v2.2.327 複数選択（checkboxes）も選択肢を出す */}
+                                        {field.type !== 'select' && field.type !== 'checkboxes' ? '—'
                                             : (field.options ?? []).length === 0
                                                 ? 'キャンペーン設定に選択肢がありません'
                                                 : (field.options ?? []).join(' / ')}
