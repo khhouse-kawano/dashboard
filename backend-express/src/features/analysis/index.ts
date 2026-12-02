@@ -6,6 +6,10 @@ import { DIVISION_CONFIG } from './columns';
 import type { CompetitorDivision } from './competitor';
 import { runCompetitor } from './competitor';
 import { getReport, listReports, MAX_HTML_BYTES, reportSpec, saveReport } from './report';
+import { currentFiscalYear, runCompanyReport } from './companyReport';
+import { glossaryOf } from './glossary';
+import { loadRealty, realtyMedia, realtySummary } from './realty';
+import { runUsed, USED_LABELS, USED_SHOPS } from './used';
 import type { DimensionKey } from './dimensions';
 import { DIMENSION_KEYS } from './dimensions';
 import { buildCatalog, buildResponseMeta, unsyncedCaveats } from './meta';
@@ -180,6 +184,46 @@ const adspendQuery = z.object({
   shop: optionalText,
   section: optionalText,
   area: optionalText,
+});
+
+/** 月（01〜12 だけ。v2.2.329 の新しいルートで使う） */
+const strictMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'YYYY-MM 形式（例: 2026-04）で指定してください');
+
+/** 中古リノベ（v2.2.329）。店舗別反響推移（中古リノベ）と同じ */
+const usedQuery = z.object({
+  from: strictMonth.optional(),
+  to: strictMonth.optional(),
+  medium: optionalText,
+  shop: z.enum(USED_SHOPS).optional(),
+  byMonth: booleanQuery.optional().transform((v) => v === true),
+  withAdSpend: booleanQuery.optional().transform((v) => v === true),
+});
+
+/**
+ * 不動産企画係（v2.2.329）。チームサマリー・売りKPI／買いKPI と同じ。
+ *   period … 'fy'（今期の通期。既定）か 'YYYY-MM'（今期の月）
+ *   media  … 'sell' / 'buy' を指定すると媒体別（axis=src）か担当者別（axis=staff）の歩留まりも返す。
+ *            mediaPeriod は 'cum'（期首〜対象月の累計。既定）・'all'・'m:YYYY-MM'・'fy:YYYY-MM'（期首月）
+ */
+const realtyQuery = z.object({
+  period: z.union([z.literal('fy'), strictMonth]).optional().transform((v) => v ?? 'fy'),
+  media: z.enum(['sell', 'buy']).optional(),
+  axis: z.enum(['src', 'staff']).optional().transform((v) => v ?? 'src'),
+  mediaPeriod: z
+    .string()
+    .regex(/^(cum|all|m:\d{4}-\d{2}|fy:\d{4}-\d{2})$/, "mediaPeriod は cum・all・m:YYYY-MM・fy:YYYY-MM のどれかです")
+    .optional()
+    .transform((v) => v ?? 'cum'),
+});
+
+/** 全社報告用フォーマットの中古リノベ・不動産企画係（v2.2.329）。year は Y 年5月期の Y */
+const companyQuery = z.object({
+  division: z.enum(['used', 'realty']),
+  year: z.coerce.number().int().min(2020).max(2100).optional(),
+});
+
+const glossaryQuery = z.object({
+  division: z.enum(['order', 'kaeru', 'used', 'realty']).optional(),
 });
 
 const unsyncedQuery = z.object({
@@ -578,6 +622,141 @@ export const analysis = defineFeature({
         });
 
         return { meta: adspendMeta(options, result), rows: result.rows };
+      },
+    }),
+
+    'GET /used': route({
+      summary:
+        '中古リノベ（中古住宅専門店・中専・リノベ）の反響・接触・対面・契約・粗利・広告費。' +
+        '⚠️ ダッシュボードの「店舗別反響推移（中古リノベ）」と同じ数え方（実績日起算）',
+      auth: 'analysisKey',
+      query: usedQuery,
+      handler: async ({ query: q, ctx }) => {
+        const startedAt = Date.now();
+        const result = await runUsed(q);
+        recordAnalysisQuery(ctx.req, {
+          endpoint: 'used',
+          basis: 'actual',
+          from: q.from,
+          to: q.to,
+          filters: {
+            ...(q.medium === undefined ? {} : { medium: q.medium }),
+            ...(q.shop === undefined ? {} : { shop: q.shop }),
+          },
+          rowCount: result.rows.length + (result.staffRows?.length ?? 0),
+          durationMs: Date.now() - startedAt,
+          status: 'ok',
+        });
+        return {
+          meta: {
+            generatedAt: new Date().toISOString(),
+            事業部: '中古リノベ（中古住宅専門店）',
+            同じ数字が出る画面: '店舗別反響推移（中古リノベ）',
+            期間: `${result.months[0]}〜${result.months[result.months.length - 1]}（${result.months.length}か月）`,
+            区分ごとの工程の名前: USED_LABELS,
+            読み方: [
+              '各区分の steps は 総反響 → 接触 → 対面 → 契約 の並び。ratePct は rateOf（○○ ÷ ○○）の割合（%・切り捨て）。',
+              '⚠️ 工程ごとにその工程の日付の月で数えるため、率が100%を超えることがある（画面も同じ）。1人ずつ追った割合ではない。',
+              'profitMan は契約に数えた人の粗利の合計（万円）。買い:中古リノベは売買契約とリフォーム契約を分けて出す。',
+              'adSpend は withAdSpend=true のときだけ。perLeadYen＝広告費÷総反響、perVisitYen＝広告費÷対面、perContractYen＝広告費÷契約（円・切り上げ）。件数0は null。',
+              'staffRows は shop（区分）を指定したときだけ。その区分の顧客を担当者ごとに数える（件数が全部0の担当者は省く）。',
+              '指標の意味の詳しい説明は explain_division_metrics（division=used）。',
+            ],
+          },
+          ...result,
+        };
+      },
+    }),
+
+    'GET /realty': route({
+      summary:
+        '不動産企画係（企画係・仲介チーム）の売上・契約・媒介・年間予算進捗・歩留まり・売りKPI／買いKPI。' +
+        '⚠️ ダッシュボードの「チームサマリー」と同じ数え方',
+      auth: 'analysisKey',
+      query: realtyQuery,
+      handler: async ({ query: q, ctx }) => {
+        const startedAt = Date.now();
+        const data = await loadRealty();
+        const summary = realtySummary(data, q.period);
+        // ⚠️ 今期に無い月は通期になる（realtySummary）。媒体別KPIの対象月もそれに合わせる（画面と同じ：通期は今月）
+        const targetMonth = summary.期間 === q.period ? q.period : undefined;
+        const media = q.media ? realtyMedia(data, q.media, q.axis, q.mediaPeriod, targetMonth) : undefined;
+        recordAnalysisQuery(ctx.req, {
+          endpoint: 'realty',
+          from: q.period,
+          filters: { ...(q.media ? { media: q.media, axis: q.axis, mediaPeriod: q.mediaPeriod } : {}) },
+          rowCount: summary.担当者別.length + (media?.rows.length ?? 0),
+          durationMs: Date.now() - startedAt,
+          status: 'ok',
+        });
+        return {
+          meta: {
+            generatedAt: new Date().toISOString(),
+            事業部: '不動産企画係（仲介チーム）',
+            同じ数字が出る画面: 'チームサマリー（売りKPI・買いKPI を含む）',
+            単位: '「_円」は円。達成率・ポイントは%。率は%（小数1桁）。',
+            読み方: [
+              '売上計上額＝仲介手数料＋リフォーム粗利（商談案件の契約日の月。失注は除く。共同担当は割合で按分）。',
+              '歩留まり・売りKPI・買いKPI は、反響を受けた月で数える（その月の反響が今どこまで進んだか）。',
+              '目標_円 は、通期のときは年間予算、月のときは月の目標。',
+              ...(media ? [`媒体別KPI：${media.行の軸}ごと。期間 ${q.mediaPeriod}（cum は期首〜対象月の累計）。`] : []),
+              '指標の意味の詳しい説明は explain_division_metrics（division=realty）。',
+            ],
+          },
+          ...summary,
+          ...(media ? { 媒体別KPI: media } : {}),
+        };
+      },
+    }),
+
+    'GET /company': route({
+      summary:
+        '全社報告用フォーマットの中古リノベ（粗利）・不動産企画係（売上）の実績と予算（万円）。月別・期合計・昨年',
+      auth: 'analysisKey',
+      query: companyQuery,
+      handler: async ({ query: q, ctx }) => {
+        const startedAt = Date.now();
+        const result = await runCompanyReport({ division: q.division, year: q.year });
+        recordAnalysisQuery(ctx.req, {
+          endpoint: 'company',
+          from: String(q.year ?? currentFiscalYear()),
+          filters: { division: q.division },
+          rowCount: '店舗別' in result ? result.店舗別.length : result.担当別.length,
+          durationMs: Date.now() - startedAt,
+          status: 'ok',
+        });
+        return {
+          meta: {
+            generatedAt: new Date().toISOString(),
+            同じ数字が出る画面: '全社報告用フォーマット',
+            単位: '万円',
+            読み方: q.division === 'used'
+              ? [
+                '粗利実績＝ステータスが「契約済み」で、リフォーム契約・売買契約・媒介のどれかの日付がその月にある顧客の粗利の合計。',
+                '予算は中古リノベの店舗の予算の合計（不動産企画係は除く）。店舗別はその店舗の担当者（その期の担当者一覧）の顧客。',
+              ]
+              : [
+                '売上実績＝商談案件の売上計上額（仲介手数料＋リフォーム粗利。契約日の月・失注は除く・共同担当は按分）を万円（小数1桁）にしたもの。',
+                '予算は全社報告の「不動産企画係」の予算。担当者の一覧に居ない人の売上は「その他」。',
+              ],
+          },
+          ...result,
+        };
+      },
+    }),
+
+    'GET /glossary': route({
+      summary: '事業部ごとの指標の意味・計算・日付の基準・同じ数字が出る画面と、事業部の呼び方（中専・企画係など）',
+      auth: 'analysisKey',
+      query: glossaryQuery,
+      handler: async ({ query: q, ctx }) => {
+        recordAnalysisQuery(ctx.req, {
+          endpoint: 'glossary',
+          filters: q.division ? { division: q.division } : {},
+          durationMs: 0,
+          status: 'ok',
+        });
+        return glossaryOf(q.division);
       },
     }),
 
