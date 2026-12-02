@@ -137,6 +137,9 @@ import { runLostList } from '../features/lostList';
 import { runCompetitor } from '../features/competitor';
 import { runCompetitorCardsPage, runCompetitorSummaryPage } from '../features/competitorSummary';
 import {
+  runTeamSummaryCampaign, runTeamSummaryMedium, runTeamSummaryMonthly, runTeamSummaryOptions, runTeamSummaryPersona, runTeamSummaryStaff,
+} from '../features/teamSummary';
+import {
   runInquiryUpdateBeforeSurvey,
   runInquiryUpdateDuplicate,
   runInquiryUpdateNewCustomer,
@@ -3439,6 +3442,28 @@ register({
   auth: 'staff',
   handler: async (ctx) => runCompetitorSummaryPage(ctx.body),
 });
+// ⚠️ v2.2.332 チームサマリー（注文・建売。GET・② だけ・部品ごと。features/teamSummary/。予備は無い＝新しい画面）
+const TEAM_SUMMARY: [string, string, (body: Record<string, unknown>) => Promise<{ httpStatus: number; body: Record<string, unknown> }>][] = [
+  ['team_summary_options', 'チームサマリー：課・店舗・今の期', runTeamSummaryOptions],
+  ['team_summary_medium', 'チームサマリー：販促媒体ごとの歩留まり（実績日起算）と単価（反響日起算）', runTeamSummaryMedium],
+  ['team_summary_campaign', 'チームサマリー：キャンペーンごとの歩留まり（実績日起算）', runTeamSummaryCampaign],
+  ['team_summary_monthly', 'チームサマリー：月ごとの実績と契約目標・達成率', runTeamSummaryMonthly],
+  ['team_summary_staff', 'チームサマリー：担当者ごと・月ごとの来場・次アポ・契約（商談記録）', runTeamSummaryStaff],
+  ['team_summary_persona', 'チームサマリー：ペルソナ（年代・総予算・年収・重視項目）ごとの歩留まり', runTeamSummaryPersona],
+];
+for (const [request, summary, run] of TEAM_SUMMARY) {
+  register({
+    request,
+    summary,
+    phpSource: '（新規。PHP版なし）',
+    auth: 'staff',
+    handler: async (ctx) => {
+      const result = await run(ctx.body as Record<string, unknown>);
+      if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+      return result.body;
+    },
+  });
+}
 register({
   request: 'competitor_cards',
   summary: '競合サマリーの契約・失注のカードを20件ずつ（お客様名・担当は返さない）',
