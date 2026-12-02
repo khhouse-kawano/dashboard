@@ -82,6 +82,8 @@ export const MASTER_DATA_COLUMNS: readonly string[] = [
   // ⚠️ フォームを埋め込んだページの URL パラメータ。⚠️ url_params は master_data だけ、landing_params は master_data と v2.2.205〜 master_data_kaeru にある
   //   （送られた列だけ使うので、中古には影響しない）
   'url_params', 'landing_params',
+  // ⚠️ v2.2.325 認知媒体（カンマ区切り）。allowed_columns.php にも同じ位置で足した。3テーブルとも列あり
+  'awareness_media',
   'memo_developer_application_company', 'memo_fire_insurance', 'memo_ground_survey',
   'memo_lawyer', 'memo_marketing', 'memo_other_related_person', 'memo_site_survey', 'monthly_repayment_amount',
   // ⚠️ v2.2.175 追加（次回アクション日。⚠️ 3テーブルとも 2026-10-08_master_next_action_date.sql で追加）

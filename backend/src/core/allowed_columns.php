@@ -152,6 +152,8 @@ return [
 // フォームを埋め込んだページの URL パラメータ。master_data にだけ列がある（送られた列だけ使うので、かえる・中古には影響しない）
 'url_params',
 'landing_params',
+// 認知媒体（v2.2.325。カンマ区切りの複数選択）。master_data・master_data_kaeru・master_data_resale に列がある
+'awareness_media',
 'memo_developer_application_company',
 'memo_fire_insurance',
 'memo_ground_survey',

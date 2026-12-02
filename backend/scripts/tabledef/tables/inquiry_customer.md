@@ -25,7 +25,8 @@ inquiry_id は媒体ごとの接頭辞＋元の ID（例 `suumo…`・`homes…`
 - mhl_mail [推論]: マイホームロボへ送ったメールの記録（推定。反響一覧が読むだけで、書く処理は見当たらない）
 - inquiry_date: 反響日（YYYY/MM/DD）
 - medium: 媒体（例 ホームページ反響・タウンライフ・HOME'S・ALLGRIT・SUUMO・カゴスマ・持ち家計画）。販促媒体別の集計に使う
-- response_medium: 反響元の詳細（フォームの「ご予約のきっかけ」など。ポータルは媒体と同じ）
+- response_medium: 反響元の詳細。ポータルは媒体と同じ。HP 反響は、v2.2.325 からの新しいフォーム・見学クラウドの「ご予約のきっかけ(複数選択可)」ではラストクリック媒体（Google広告・Yahoo!広告・Meta広告・自然検索・直接 など。② inquiryMedia/lastClick.ts）。それより前・古いフォームは「ご予約のきっかけ」で選んだもの
+- awareness_media: 認知媒体（当社を知ったきっかけ。カンマ区切りの複数選択。v2.2.325）。新しいフォーム・見学クラウドが入れる。反響一覧の取込で顧客台帳の awareness_media へ
 - first_name: 姓。⚠️ 名前の列名と逆（first_name に姓、last_name に名）。過去の行がすべてこの形なので入れ替えない
 - last_name: 名（ポータルの一部は空で、first_name に氏名まとめて入る）
 - first_name_kana: 姓（カナ）

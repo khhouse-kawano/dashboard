@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/../../core/last_click.php';
+
 // 1. 未定義エラー（Notice）を防ぐため、最初に変数で受け取る
 $id = $data['id'] ?? '';
 
@@ -103,7 +105,9 @@ $result = [
         "interview" => $response_interview,
         "maker" => $response_maker,
         "introductory" => $response_introductory,
-        "pdf" => $response_pdf
+        "pdf" => $response_pdf,
+        // v2.2.325 反響媒体の選択肢（last_click_medium）。⚠️ 表が無い・読めないときは空（画面は medium で作る）。② と同じ
+        "last_click_medium" => informationLastClickMedium($pdo, 'order_flag'),
 ];
 
 if ($deleted) {

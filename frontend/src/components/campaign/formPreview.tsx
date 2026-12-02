@@ -1,5 +1,6 @@
 import React from 'react';
 import type { FormState } from './NewCampaign';
+import FormMultiSelect from './FormMultiSelect';
 import './formPreview.css';
 
 /**
@@ -59,13 +60,22 @@ const Select = ({ options }: { options: string[] }) => (
     </select>
 );
 
+/**
+ * 認知媒体（v2.2.325。複数選択）。⚠️ 公開フォームと同じ部品（FormMultiSelect.tsx）。
+ * ⚠️ プレビューでも欄を押すとモーダルが開き、選んだ札が欄の下に並ぶ（見た目を確かめるため。保存はしない）。
+ */
+const PreviewMultiSelect = ({ options }: { options: string[] }) => {
+    const [picked, setPicked] = React.useState<string[]>([]);
+    return <FormMultiSelect id="preview-awareness" options={options} value={picked} onChange={setPicked} />;
+};
+
 type Props = { form: FormState; brand: string };
 
 const FormPreview = ({ form, brand }: Props) => {
     const visitShown = form.shop.bool || form.date.bool;
     const personShown = form.name.bool || form.kana.bool || form.age.bool;
     const contactShown = form.phone.bool || form.mail.bool || form.line_id.bool;
-    const otherShown = form.medium.bool || form.question.bool;
+    const otherShown = form.medium.bool || form.awareness.bool || form.question.bool;
     const logo = LOGO[brand.trim()] ?? '';
     const style: AccentStyle = { '--pf-accent': previewAccent(brand), padding: '20px 14px 28px' };
 
@@ -137,6 +147,8 @@ const FormPreview = ({ form, brand }: Props) => {
                 <section className="pf-card">
                     <h2 className="pf-card-title">その他</h2>
                     {!form.medium.bool || <PreviewField label={form.medium.text} required={form.medium.required}><Select options={form.medium.mediumName} /></PreviewField>}
+                    {!form.awareness.bool ||
+                        <PreviewField label={form.awareness.text} required={form.awareness.required}><PreviewMultiSelect options={form.awareness.awarenessName} /></PreviewField>}
                     {!form.question.bool || <PreviewField label={form.question.text} required={form.question.required}><textarea className="pf-textarea" readOnly tabIndex={-1} rows={3} /></PreviewField>}
                 </section>}
 

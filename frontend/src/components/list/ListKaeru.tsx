@@ -22,6 +22,7 @@ import { extractNumbers } from '../../utils/extraNumbers';
 import { useIsSp } from '../../utils/isSp';
 import { descending } from '../../utils/descending';
 import { mediumLabel } from '../../shared/format/mediumLabel';
+import { awarenessAtSync } from '../../shared/awarenessMedia';
 
 type Shop = { brand: string, shop: string, section: string, area: string };
 
@@ -369,6 +370,12 @@ const ListKaeru = ({ onReload }: Props) => {
                 full_address: `${filteredCustomer.pref || ''} ${filteredCustomer.city || ''} ${filteredCustomer.town || ''} ${filteredCustomer.street || ''} ${filteredCustomer.building || ''}`,
                 // ⚠️ v2.2.295 媒体が空なら「Web検索」。検索の言い方はこの事業の媒体の表の名前にそろえる（listUtils.ts の syncMediumOf）
                 sales_promotion_name: syncMediumOf(filteredCustomer.response_medium, 'spec'),
+                // ⚠️ v2.2.325 認知媒体（ポータルはポータル名、HP は反響の認知媒体。無ければ「知ったきっかけ」の response_medium。shared/awarenessMedia.ts）
+                awareness_media: awarenessAtSync({
+                    medium: String(filteredCustomer.medium ?? ''),
+                    response_medium: String(filteredCustomer.response_medium ?? ''),
+                    awareness_media: String(filteredCustomer.awareness_media ?? ''),
+                }),
                 remarks: filteredCustomer.note || '',
                 reserved_interview: filteredCustomer.reserved_date || '',
                 hp_campaign: filteredCustomer.hp_campaign || '',

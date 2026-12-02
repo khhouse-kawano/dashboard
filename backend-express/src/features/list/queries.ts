@@ -149,7 +149,7 @@ const INQUIRY_SQL: Record<ListCategory, string> = {
     SELECT id, inquiry_id, pg_id, mhl_id, mhl_url, mhl_mail, inquiry_date, medium, response_medium,
            first_name, last_name, first_name_kana, last_name_kana, mobile, landline, mail, line_id,
            zip, pref, city, town, street, building, brand, shop, sync, staff, area,
-           reserved_date, hp_campaign, duplicate, hotlead_url, url_params, landing_params,
+           reserved_date, hp_campaign, duplicate, hotlead_url, url_params, landing_params, awareness_media,
            duplicate_flag, gift_flag, support_flag, black_flag, remarks,
            ${dupCount('order', 'inquiry_customer')}
       FROM inquiry_customer
@@ -161,7 +161,7 @@ const INQUIRY_SQL: Record<ListCategory, string> = {
     SELECT id, inquiry_id, pg_id, inquiry_date, medium, response_medium,
            first_name, last_name, first_name_kana, last_name_kana, mobile, landline, mail, line_id,
            zip, pref, city, town, street, building, brand, shop, sync, staff, area,
-           reserved_date, hp_campaign, duplicate, property, note, landing_params,
+           reserved_date, hp_campaign, duplicate, property, note, landing_params, awareness_media,
            duplicate_flag, gift_flag, support_flag, black_flag,
            ${dupCount('spec', 'inquiry_customer_kaeru')}
       FROM inquiry_customer_kaeru

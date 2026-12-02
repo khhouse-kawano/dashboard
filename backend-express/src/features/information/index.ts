@@ -1,5 +1,6 @@
 import type { RowDataPacket } from 'mysql2/promise';
 import { query } from '../../db/pool';
+import { logger } from '../../utils/logger';
 
 /**
  * 顧客詳細モーダル（InformationEdit / InformationEditKaeru / InformationEditResale）
@@ -86,6 +87,22 @@ const MEDIUM_SQL_ORDER =
   'SELECT medium, list_medium FROM medium_list WHERE response_medium = 0';
 
 const MEDIUM_SQL_SPEC = 'SELECT * FROM medium_kaeru';
+
+/**
+ * 反響媒体（sales_promotion_name）の選択肢（v2.2.325。last_click_medium）。顧客情報の「反響媒体」の欄が使う。
+ * ⚠️ ホームページ反響の反響媒体が v2.2.325 からラストクリック媒体（Google広告・自然検索 など）になったため、媒体マスタとは別の表にした。
+ *   中身はラストクリック媒体＋今までの反響媒体の名前（ポータルなど）。事業ごとに order_flag / spec_flag。
+ * ⚠️ 表が無い（SQL を流す前）・読めないときは空で返す（画面は今までどおり媒体マスタで選択肢を作る）。⚠️ 応答の最後に足す（今のキーの順は変えない）
+ */
+const lastClickMediumOf = async (flag: 'order_flag' | 'spec_flag'): Promise<string[]> => {
+  try {
+    const rows = await query<DynamicRow>(`SELECT medium FROM last_click_medium WHERE ${flag} = 1 ORDER BY sort_key, no`);
+    return rows.map((r) => String(r.medium));
+  } catch (error) {
+    logger.warn(`information: last_click_medium を読めません（媒体マスタで選択肢を作ります）: ${(error as Error).message}`);
+    return [];
+  }
+};
 
 const MEDIUM_SQL_USED = 'SELECT * FROM medium_resale';
 
@@ -209,18 +226,21 @@ export interface InformationOrderResponse {
   maker: Record<string, unknown>[];
   introductory: Record<string, unknown>[];
   pdf: Record<string, unknown>[];
+  /** v2.2.325: 反響媒体の選択肢（last_click_medium）。⚠️ 空なら画面は medium で作る */
+  last_click_medium: string[];
   /** v2.2.229: 個人情報削除で削除済みの顧客のときだけ true（顧客・架電・面談・PDF は空） */
   deleted?: true;
 }
 
 const runInformationOrder = async (id: string): Promise<InformationOrderResponse> => {
-  const [staff, shop, medium, maker, introductory, individual] = await Promise.all([
+  const [staff, shop, medium, maker, introductory, individual, lastClick] = await Promise.all([
     query<DynamicRow>(STAFF_SQL),
     query<DynamicRow>(SHOP_SQL_ORDER),
     query<DynamicRow>(MEDIUM_SQL_ORDER),
     query<DynamicRow>(MAKER_SQL),
     query<DynamicRow>(INTRODUCTORY_SQL),
     fetchIndividual(CUSTOMER_TABLES.order, id),
+    lastClickMediumOf('order_flag'),
   ]);
 
   // ⚠️ キーの順序も PHP の $result と同じにする。
@@ -235,6 +255,7 @@ const runInformationOrder = async (id: string): Promise<InformationOrderResponse
     maker,
     introductory,
     pdf: individual.pdf,
+    last_click_medium: lastClick,
   }, individual.deleted);
 };
 
@@ -253,12 +274,14 @@ export interface InformationSpecResponse {
   maker: Record<string, unknown>[];
   introductory: Record<string, unknown>[];
   pdf: Record<string, unknown>[];
+  /** v2.2.325: 反響媒体の選択肢（last_click_medium）。⚠️ 空なら画面は medium で作る */
+  last_click_medium: string[];
   /** v2.2.229: 個人情報削除で削除済みの顧客のときだけ true（顧客・架電・面談・PDF は空） */
   deleted?: true;
 }
 
 const runInformationSpec = async (id: string): Promise<InformationSpecResponse> => {
-  const [staff, shop, medium, property, maker, introductory, individual] = await Promise.all([
+  const [staff, shop, medium, property, maker, introductory, individual, lastClick] = await Promise.all([
     query<DynamicRow>(STAFF_SQL),
     query<DynamicRow>(SHOP_SQL_SPEC),
     query<DynamicRow>(MEDIUM_SQL_SPEC),
@@ -266,6 +289,7 @@ const runInformationSpec = async (id: string): Promise<InformationSpecResponse> 
     query<DynamicRow>(MAKER_SQL),
     query<DynamicRow>(INTRODUCTORY_SQL),
     fetchIndividual(CUSTOMER_TABLES.spec, id),
+    lastClickMediumOf('spec_flag'),
   ]);
 
   // ⚠️ order と違い property が shop の次に入る。PHP の順序どおり
@@ -280,6 +304,7 @@ const runInformationSpec = async (id: string): Promise<InformationSpecResponse> 
     maker,
     introductory,
     pdf: individual.pdf,
+    last_click_medium: lastClick,
   }, individual.deleted);
 };
 
