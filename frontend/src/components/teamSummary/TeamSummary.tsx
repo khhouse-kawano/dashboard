@@ -1,0 +1,190 @@
+import React, { useContext, useMemo, useState } from 'react';
+import AuthContext from '../../context/AuthContext';
+import DataLoading from '../../shared/ui/DataLoading';
+import { RankingStyle } from '../rankingUi';
+import { DBK_CSS } from '../database/databaseListStyle';
+import { SAAS_CONTROL_CSS } from '../saasControlStyle';
+import { useListUrlSync } from '../database/listUrl';
+import KpiTable, { KPI_COLUMNS } from './KpiTable';
+import type { Column } from './KpiTable';
+import MonthlyChart from './MonthlyChart';
+import type { MonthlyRow } from './MonthlyChart';
+import StaffTable from './StaffTable';
+import type { StaffData } from './StaffTable';
+import PersonaSection, { PERSONA_FILTER_KEYS } from './PersonaSection';
+import type { PersonaFilters } from './PersonaSection';
+import { useTeamSummaryPart } from './teamSummaryApi';
+import type { Params } from './teamSummaryApi';
+import type { KpiRow } from './teamSummaryRules';
+import { currentTerm, monthLabel, monthOptions } from './teamSummaryRules';
+import { TS_CSS } from './teamSummaryStyle';
+
+/**
+ * チームサマリー（v2.2.332。注文・建売。メニュー「チームサマリー」・/teamSummary）。
+ *
+ * ─────────────────────────────────────────────
+ * 上：課（全体＋課）・店舗・期間（開始月・終了月。既定は今の期 6月〜翌5月）。変えると部品ごとに ② の GET を送り直す。条件は URL にも出す。
+ * ② 販促媒体ごと … 総反響・来場・次アポ・契約と率は実績日起算（分母は総反響）、単価は反響日起算（顧客分析と同じ）
+ * ③ キャンペーンごと … 実績日起算
+ * ④ 月ごと … 総反響・来場・次アポ（実績日起算）・契約と達成率（全社報告用フォーマットと同じ）
+ * ⑤ 担当者ごと … 課か店舗を選んだときに出す（全体はボタンで読む。人数が多く転送量が大きいため）
+ * ⑥〜⑩ 顧客ペルソナ … PersonaSection.tsx
+ * ⚠️ 部品ごとに読み込み、読み終わるまでその場所に DataLoading を出す（画面全体を真っ白で待たせない）。
+ * ⚠️ 数え方は ② の features/teamSummary/。画面では数えない。
+ * ─────────────────────────────────────────────
+ */
+
+type Options = { sections: string[]; shops: { shop: string; section: string }[]; term: { from: string; to: string } };
+type MediumRow = KpiRow & { medium: string; adSpend: number; leadUnit: number | null; interviewUnit: number | null; appointmentUnit: number | null; contractUnit: number | null };
+type CampaignRow = KpiRow & { campaign: string };
+
+const MEDIUM_COLUMNS: Column[] = [
+    ...KPI_COLUMNS,
+    { key: 'adSpend', label: '広告費', kind: 'yen', group: true },
+    { key: 'leadUnit', label: '反響単価', kind: 'yen', title: '広告費 ÷ 総反響（反響日起算）' },
+    { key: 'interviewUnit', label: '来場単価', kind: 'yen', title: '広告費 ÷ 来場（反響日起算）' },
+    { key: 'appointmentUnit', label: '次アポ単価', kind: 'yen', title: '広告費 ÷ 次アポ（反響日起算）' },
+    { key: 'contractUnit', label: '契約単価', kind: 'yen', title: '広告費 ÷ 契約（反響日起算）' },
+];
+
+const TeamSummary: React.FC = () => {
+    const { category } = useContext(AuthContext);
+    const division = category === 'spec' ? 'spec' : 'order';
+    const term = useMemo(() => currentTerm(), []);
+    const months = useMemo(() => monthOptions(), []);
+
+    // ⚠️ 開いたときの URL の条件（state の初期値にだけ使う）
+    const [init] = useState(() => new URLSearchParams(window.location.search));
+    const url = (k: string) => init.get(k) ?? '';
+    const [section, setSection] = useState(url('section'));
+    const [shop, setShop] = useState(url('shop'));
+    const [from, setFrom] = useState(months.includes(url('from')) ? url('from') : term.from);
+    const [to, setTo] = useState(months.includes(url('to')) ? url('to') : term.to);
+    const [persona, setPersona] = useState<PersonaFilters>(() =>
+        Object.fromEntries(PERSONA_FILTER_KEYS.map((k) => [k, url(k)])) as PersonaFilters);
+    const [staffAll, setStaffAll] = useState(false);
+
+    const options = useTeamSummaryPart<Options>('team_summary_options', useMemo(() => ({ division }), [division]));
+    const sections = options.data?.sections ?? [];
+    const shops = (options.data?.shops ?? []).filter((s) => !section || s.section === section);
+
+    // ② に送る条件（⚠️ 開始月が終了月より後なら入れ替える）
+    const base: Params = useMemo(() => {
+        const [f, t] = from <= to ? [from, to] : [to, from];
+        const p: Params = { division, from: f, to: t };
+        if (section) p.section = section;
+        if (shop) p.shop = shop;
+        return p;
+    }, [division, from, to, section, shop]);
+
+    // URL（⚠️ 既定値と空の条件は出さない）
+    const listParams = useMemo(() => {
+        const p: Record<string, string> = {};
+        if (section) p.section = section;
+        if (shop) p.shop = shop;
+        if (from !== term.from) p.from = from;
+        if (to !== term.to) p.to = to;
+        PERSONA_FILTER_KEYS.forEach((k) => { if (persona[k]) p[k] = persona[k]; });
+        return p;
+    }, [section, shop, from, to, persona, term]);
+    useListUrlSync(listParams, 1, 20, []);
+
+    const medium = useTeamSummaryPart<{ rows: MediumRow[] }>('team_summary_medium', base);
+    const campaign = useTeamSummaryPart<{ rows: CampaignRow[] }>('team_summary_campaign', base);
+    const monthly = useTeamSummaryPart<{ rows: MonthlyRow[] }>('team_summary_monthly', base);
+    const showStaff = !!section || !!shop || staffAll;
+    const staff = useTeamSummaryPart<StaffData>('team_summary_staff', base, showStaff);
+
+    const scope = shop || section || '全体';
+    const periodText = `${monthLabel(base.from)}〜${monthLabel(base.to)}`;
+
+    return (
+        <>
+            <RankingStyle />
+            <style>{DBK_CSS}</style>
+            <style>{SAAS_CONTROL_CSS}</style>
+            <style>{TS_CSS}</style>
+            <div className="content bg-white rk_wrap dbk_wrap">
+                <div className="rk_head">
+                    <span className="rk_title">チームサマリー（{division === 'spec' ? '建売分譲事業' : '注文事業'}）</span>
+                    {options.loading && <DataLoading variant="inline" />}
+                </div>
+                <div className="rk_bar dbk_bar">
+                    <div className="m-1">
+                        <select className="target" value={section} aria-label="課"
+                            onChange={(e) => { setSection(e.target.value); setShop(''); }}>
+                            <option value="">全体</option>
+                            {sections.map((s) => <option key={s} value={s}>{s}</option>)}
+                        </select>
+                    </div>
+                    <div className="m-1">
+                        <select className="target" value={shop} aria-label="店舗" onChange={(e) => setShop(e.target.value)}>
+                            <option value="">店舗を選択</option>
+                            {shops.map((s) => <option key={s.shop} value={s.shop}>{s.shop}</option>)}
+                        </select>
+                    </div>
+                    <div className="m-1">
+                        <select className="target" value={from} aria-label="開始月" onChange={(e) => setFrom(e.target.value)}>
+                            {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
+                        </select>
+                    </div>
+                    <span className="sc_tilde">〜</span>
+                    <div className="m-1">
+                        <select className="target" value={to} aria-label="終了月" onChange={(e) => setTo(e.target.value)}>
+                            {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
+                        </select>
+                    </div>
+                    {(from !== term.from || to !== term.to) && (
+                        <button type="button" className="rk_btn rk_btn_ghost m-1" onClick={() => { setFrom(term.from); setTo(term.to); }}>今の期に戻す</button>
+                    )}
+                    <span className="sc_note">{scope}・{periodText}</span>
+                </div>
+
+                <div className="ts_grid mt-2">
+                    <div className="ts_card">
+                        <div className="ts_card_head">
+                            <span className="ts_card_title">販促媒体ごと</span>
+                            <span className="ts_note">件数と率は実績日起算（率の分母は総反響）。広告費と単価は反響日起算（「顧客分析」と同じ）{division === 'spec' ? '。建売の次アポ単価は「顧客分析」に次アポが無いため出しません' : ''}</span>
+                        </div>
+                        <KpiTable nameKey="medium" nameLabel="販促媒体" columns={MEDIUM_COLUMNS} rows={medium.data?.rows ?? null} loading={medium.loading} error={medium.error} pinFirst />
+                    </div>
+
+                    <div className="ts_card">
+                        <div className="ts_card_head">
+                            <span className="ts_card_title">月ごとの実績と達成率</span>
+                            <span className="ts_note">総反響・来場・次アポは実績日起算。契約と契約目標は全社報告用フォーマットと同じ{division === 'spec' ? '（仲介契約を含む）' : ''}。達成率 ＝ 契約 ÷ 契約目標</span>
+                        </div>
+                        <MonthlyChart rows={monthly.data?.rows ?? null} loading={monthly.loading} error={monthly.error} />
+                    </div>
+
+                    <div className="ts_card">
+                        <div className="ts_card_head">
+                            <span className="ts_card_title">キャンペーンごと</span>
+                            <span className="ts_note">実績日起算（率の分母は総反響）。キャンペーンの入っていないお客様は「（キャンペーンなし）」</span>
+                        </div>
+                        <KpiTable nameKey="campaign" nameLabel="キャンペーン" columns={KPI_COLUMNS} rows={campaign.data?.rows ?? null} loading={campaign.loading} error={campaign.error} />
+                    </div>
+
+                    <div className="ts_card">
+                        <div className="ts_card_head">
+                            <span className="ts_card_title">担当者ごと（月別）</span>
+                            <span className="ts_note">商談記録の日付で数えます（初回面談＝来場、2回目以降面談＝次アポ、{division === 'spec' ? '自社契約・仲介契約' : '契約'}＝契約）。記録に担当者が無いときは、そのお客様の担当営業</span>
+                        </div>
+                        {showStaff
+                            ? <StaffTable data={staff.data} loading={staff.loading} error={staff.error} />
+                            : (
+                                <div className="ts_placeholder">
+                                    課か店舗を選ぶと出ます。
+                                    <button type="button" className="rk_btn rk_btn_ghost" onClick={() => setStaffAll(true)}>全体で表示する</button>
+                                </div>
+                            )}
+                    </div>
+
+                    <PersonaSection base={base} filters={persona} onChange={setPersona} division={division} />
+                </div>
+            </div>
+        </>
+    );
+};
+
+export default TeamSummary;
