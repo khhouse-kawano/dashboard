@@ -27,7 +27,7 @@ sync の runSuumoOrder.ts が SUUMO の管理画面から CSV を落とし、①
 - mail_suumo: メールアドレス
 - phone_suumo: 電話番号
 - period_suumo: 建築予定時期
-- budget_suumo: 予算（土地予算を除く）
+- budget_suumo: 予算（土地予算を除く）。⚠️ v2.2.334 取込のときに反響（inquiry_customer.budget）へ回答のまま入れる（住所などが入った行は入れない）
 - shop_suumo: 取り込んだアカウントのブランド（KH / DJH / Nagomi）。店舗名ではない
 - place_suumo: 建設予定地（名称）。店舗判定の第1優先。反響一覧の area に入る
 - duplicate_suumo: 重複の印（運用側で更新。取り込みでは触らない）

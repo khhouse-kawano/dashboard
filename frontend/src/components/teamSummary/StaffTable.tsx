@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import DataLoading from '../../shared/ui/DataLoading';
+import { staffSorter } from '../../shared/sort/staffSorter';
 import { useSortable } from './teamSummaryRules';
 import { ariaSort, SortHeader } from './KpiTable';
 
@@ -7,13 +8,18 @@ import { ariaSort, SortHeader } from './KpiTable';
  * チームサマリー ⑤ 担当者ごとの月ごとの来場・次アポ・契約（商談記録 interview_sheet の日付）。
  * ⚠️ ② は月ごとの値を [来場, 次アポ, 契約] の配列で返す（転送量を抑えるため）。
  * ⚠️ 担当者は記録に担当者が無いときはそのお客様の担当営業（② が決める）。
+ * ⚠️ v2.2.334 出す人は staff_list の名簿（その年度・report = 1・対象の店舗。0件の人も出す）。
+ *   はじめの並びは役職順 → 社員番号順（shared/sort/staffSorter.ts）。見出しを押すとその列で並べ替える。
  */
-export type StaffData = { months: string[]; rows: { staff: string; months: number[][]; total: number[] }[] };
+type StaffRow = { staff: string; position: string; khg_id: string; months: number[][]; total: number[] };
+export type StaffData = { months: string[]; rows: StaffRow[] };
 const LABELS = ['来場', '次アポ', '契約'];
 
 const StaffTable: React.FC<{ data: StaffData | null; loading: boolean; error: string }> = ({ data, loading, error }) => {
-    const flat = (data?.rows ?? []).map((r) => ({ staff: r.staff, interview: r.total[0], appointment: r.total[1], contract: r.total[2], r }));
-    const { sorted, toggle, mark } = useSortable(flat, { key: 'contract', dir: 'desc' });
+    const flat = useMemo(() => [...(data?.rows ?? [])]
+        .sort(staffSorter())
+        .map((r) => ({ staff: r.staff, interview: r.total[0], appointment: r.total[1], contract: r.total[2], r })), [data]);
+    const { sorted, toggle, mark } = useSortable(flat);
     if (error) return <div className="ts_error">{error}</div>;
     if (loading && !data) return <DataLoading variant="block" />;
     const months = data?.months ?? [];

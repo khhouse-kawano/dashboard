@@ -4,6 +4,7 @@ import { sanitizeHeader, sendMail } from '../../utils/mailer';
 import { BRANDS, QUESTIONS } from './questions';
 import type { SurveyBrand } from './questions';
 import { guardBeforeSurvey, rememberSent } from './guard';
+import { linkSurveyBudget } from './budgetLink';
 
 /**
  * 事前アンケートの受付（v2.2.207。`before_survey_entry`。⚠️ 公開・認証なし）。
@@ -138,6 +139,8 @@ export const runBeforeSurveyEntry = async (body: Record<string, unknown>): Promi
   }
   logger.info(`before_survey_entry: 受け付けました id=${id} brand=${brand.code}`);
   rememberSent(answers.emailAddress);
+  // ⚠️ v2.2.334 総予算・年収を、同じメールの反響と顧客DB の空いている欄に入れる（失敗しても受付は止めない）
+  await linkSurveyBudget(answers);
 
   const sent = await sendMail({
     to: brand.notify,

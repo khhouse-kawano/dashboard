@@ -21,12 +21,13 @@ import { KPI_COLORS } from './teamSummaryStyle';
 export type PersonaKey = 'age' | 'budget' | 'income' | 'priority';
 export const PERSONA_FILTER_KEYS = ['age', 'budget', 'income', 'priority', 'medium'] as const;
 export type PersonaFilters = Record<(typeof PERSONA_FILTER_KEYS)[number], string>;
-const FILTER_LABEL: Record<(typeof PERSONA_FILTER_KEYS)[number], string> = { age: '年代', budget: '総予算', income: '年収', priority: '重視項目', medium: '販促媒体' };
+// ⚠️ v2.2.334 「顧客の◯◯」と書く（担当者の値と取り違えないように）。② の PERSONA_LABEL（表の見出し）も同じ
+const FILTER_LABEL: Record<(typeof PERSONA_FILTER_KEYS)[number], string> = { age: '顧客の年代', budget: '顧客の総予算', income: '顧客の年収', priority: '顧客の重視項目', medium: '販促媒体' };
 const CARDS: { key: PersonaKey; title: string }[] = [
-    { key: 'age', title: '年代（反響時の年齢）' },
-    { key: 'budget', title: '総予算' },
-    { key: 'income', title: '年収' },
-    { key: 'priority', title: '重視項目' },
+    { key: 'age', title: '顧客の年代（反響時の年齢）' },
+    { key: 'budget', title: '顧客の総予算' },
+    { key: 'income', title: '顧客の年収' },
+    { key: 'priority', title: '顧客の重視項目' },
 ];
 
 type PersonaData = { key: PersonaKey; label: string; rows: (KpiRow & { band: string })[]; total: KpiRow; choices: Record<string, string[]> };
@@ -117,7 +118,7 @@ const PersonaSection: React.FC<Props> = ({ base, filters, onChange, division }) 
         <div className="ts_card">
             <div className="ts_card_head">
                 <span className="ts_card_title">顧客ペルソナ</span>
-                <span className="ts_note">実績日起算（その期間にその工程に進んだ人）。率の分母は総反響。期間より前に反響した人が期間中に来場すると、率が100%を超えることがあります</span>
+                <span className="ts_note">実績日起算（その期間にその工程に進んだ人）。率の分母は総反響。期間より前に反響した人が期間中に来場すると、率が100%を超えることがあります。総予算・年収が「2500～3000万円」のように幅のある回答は中央値（2750万円）で数えます</span>
             </div>
             <div className="ts_filter">
                 {PERSONA_FILTER_KEYS.map((k) => (

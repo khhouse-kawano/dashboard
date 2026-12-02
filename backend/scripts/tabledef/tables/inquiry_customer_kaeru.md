@@ -29,6 +29,8 @@ source: 改修
 - mobile: 電話番号（携帯。電話の項目が1つのフォームはここに入れる）
 - landline: 電話番号（固定）
 - mail: メールアドレス
+- budget: 予算（万円。v2.2.334）。注文の inquiry_customer.budget と同じ形。⚠️ 今は書き込む処理が無い（列だけ）
+- annual_income: 年収（万円。v2.2.334）。注文の inquiry_customer.annual_income と同じ形。⚠️ 今は書き込む処理が無い（列だけ）
 - line_id: LINE ID
 - zip: 郵便番号
 - pref: 都道府県

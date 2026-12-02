@@ -28,7 +28,7 @@ sync の runTownlifeOrder.ts が管理画面の CSV を落とし（「取消処�
 - adult_townlife: 予定人数（大人）
 - child_townlife: 予定人数（子ども）
 - ldk_townlife: 間取り（LDK）
-- budget_townlife: 建物予算
+- budget_townlife: 建物予算。⚠️ v2.2.334 取込のときに反響（inquiry_customer.budget）へ回答のまま入れる（「未定」は入れない）
 - large_townlife: 土地の大きさ
 - budget_estate_townlife: 土地予算
 - demand_estate_townlife: 土地に関するご希望

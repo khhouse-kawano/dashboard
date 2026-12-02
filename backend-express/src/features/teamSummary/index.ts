@@ -18,7 +18,7 @@ import { fixedBands, PERSONA_KEYS, PERSONA_LABEL, personaOf, UNKNOWN } from './p
  *   team_summary_medium   … 販促媒体ごと：総反響・来場・次アポ・契約と率（実績日起算・分母は総反響）＋単価（反響日起算。顧客分析と同じ）
  *   team_summary_campaign … キャンペーン（hp_campaign）ごと：総反響・来場・次アポ・契約と率（実績日起算）
  *   team_summary_monthly  … 月ごと：総反響・来場・次アポ（実績日起算）・契約と契約目標と達成率（全社報告用フォーマットと同じ）
- *   team_summary_staff    … 担当者ごと・月ごと：来場・次アポ・契約（interview_sheet の日付）
+ *   team_summary_staff    … 担当者ごと・月ごと：来場・次アポ・契約（interview_sheet の日付）。⚠️ v2.2.334 出す人は staff_list の名簿（loadRoster）
  *   team_summary_persona  … 年代・総予算・年収・重視項目ごと：総反響・来場・次アポ・契約と率（実績日起算）。掛け合わせの条件つき
  * 引数：division（order / spec）・section・shop・from・to（'YYYY-MM'）。persona は key と age・budget・income・priority・medium（区切りの名前）
  *   ⚠️ 本文の category はゲートウェイの鍵に入るので使わない（division で受ける）
@@ -258,9 +258,41 @@ const STAFF_ACTIONS: Record<Division, Record<string, 'interview' | 'appointment'
   spec: { 初回面談: 'interview', '2回目以降面談': 'appointment', 自社契約: 'contract', 仲介契約: 'contract' },
 };
 
+/** 名前の突き合わせ（⚠️ staff_list.name は「姓 名」と「姓名」が混在する。空白を除いて比べる） */
+const nameKey = (v: unknown): string => text(v).replace(/[\s　]/g, '');
+
+/** 'YYYY/MM' の年度（staff_list.period。6月始まり：6月以降は翌年） */
+const periodOf = (month: string): string => {
+  const [y, m] = month.split('/').map(Number);
+  return String(m >= 6 ? y + 1 : y);
+};
+
+/**
+ * 担当者の表に出す人（v2.2.334）。staff_list の、期間の終わりの月の年度（period）・report = 1・対象の店舗に所属する人。
+ * ⚠️ 並びは画面（shared/sort/staffSorter.ts。役職順 → 社員番号順）が決めるので、役職と社員番号も返す。
+ */
+const loadRoster = async (c: Ctx): Promise<{ name: string; position: string; khg_id: string }[]> => {
+  const shops = c.shops ?? c.allShops.map((s) => s.shop);
+  if (shops.length === 0) return [];
+  const rows = await query<DynamicRow>(
+    `SELECT name, position, khg_id FROM staff_list
+      WHERE report = 1 AND period = ? AND shop IN (${shops.map(() => '?').join(', ')})
+      ORDER BY id`,
+    [periodOf(c.months[c.months.length - 1]), ...shops]
+  );
+  // ⚠️ 同じ人が2店舗に登録されていることがあるので、名前で1人にまとめる（先の行を使う）
+  const byName = new Map<string, { name: string; position: string; khg_id: string }>();
+  for (const r of rows) {
+    const key = nameKey(r.name);
+    if (key !== '' && !byName.has(key)) byName.set(key, { name: text(r.name), position: text(r.position), khg_id: text(r.khg_id) });
+  }
+  return [...byName.values()];
+};
+
 export const runTeamSummaryStaff = async (body: Body): Promise<Result> => {
   const c = await contextOf(body);
   if ('httpStatus' in c) return c;
+  const roster = await loadRoster(c);
   const shopCond = c.shops === null ? '' : c.shops.length === 0 ? ' AND 1 = 0' : ` AND m.in_charge_store IN (${c.shops.map(() => '?').join(', ')})`;
   const rows = await query<DynamicRow>(
     `SELECT s.interview_log, COALESCE(m.in_charge_user, '') AS staff
@@ -278,8 +310,9 @@ export const runTeamSummaryStaff = async (body: Body): Promise<Result> => {
       const kpi = actions[text(e.action).split(',')[0]];
       const m = monthOf(text(e.day));
       if (!kpi || !c.inPeriod(m)) continue;
-      // ⚠️ 記録に担当者が無いときは、そのお客様の担当営業
-      const staff = text(e.staff) || text(r.staff) || '（担当なし）';
+      // ⚠️ 記録に担当者が無いときは、そのお客様の担当営業。⚠️ v2.2.334 名前は空白を除いて名簿（roster）と突き合わせる
+      const staff = nameKey(text(e.staff) || text(r.staff));
+      if (staff === '') continue;
       const byMonth = table.get(staff) ?? new Map();
       const cell = byMonth.get(m) ?? { interview: 0, appointment: 0, contract: 0 };
       cell[kpi]++;
@@ -288,14 +321,16 @@ export const runTeamSummaryStaff = async (body: Body): Promise<Result> => {
     }
   }
   // ⚠️ 転送量を抑えるため、月ごとの値は [来場, 次アポ, 契約] の配列で返す（全体だと100人を超える）
-  const out = [...table.entries()].map(([staff, byMonth]) => {
+  // ⚠️ v2.2.334 出すのは名簿の人だけ（0件の人も出す）。名簿にいない名前（退職・管理用・「◯◯店 管理」など）は出さない
+  const out = roster.map((s) => {
+    const byMonth = table.get(nameKey(s.name));
     const months = c.months.map((m) => {
-      const v = byMonth.get(m);
+      const v = byMonth?.get(m);
       return v ? [v.interview, v.appointment, v.contract] : [0, 0, 0];
     });
     const total = months.reduce((a, x) => [a[0] + x[0], a[1] + x[1], a[2] + x[2]], [0, 0, 0]);
-    return { staff, months, total };
-  }).sort((a, b) => b.total[2] - a.total[2] || b.total[0] - a.total[0]);
+    return { staff: s.name, position: s.position, khg_id: s.khg_id, months, total };
+  });
   return ok({ months: c.months, rows: out });
 };
 

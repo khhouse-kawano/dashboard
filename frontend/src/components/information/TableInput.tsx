@@ -1,5 +1,5 @@
 import { inputStyle, safeFormate, toHalfWidth, dateFormate } from "../../utils/informationUtils";
-import { MONEY_SCALE, manYenToStored, storedToManYen } from "../../utils/moneyUtils";
+import { MONEY_SCALE, MONEY_TEXT_OK, manYenToStored, storedToManYen } from "../../utils/moneyUtils";
 import React, { memo, useState, useEffect } from 'react';
 
 type InputProps = {
@@ -29,9 +29,11 @@ const TableInput = ({ itemKey, defaultValue, widthValue, numeric, information, s
 
     // ⚠️ MONEY_SCALE に無い項目は変換しない。誤って付けても既存の挙動のまま
     const moneyScale = moneyManYen ? MONEY_SCALE[itemKey] : undefined;
+    // ⚠️ v2.2.334 予算・年収は「2500～3000万円」のような文字も入れられる（moneyUtils の MONEY_TEXT_OK）
+    const allowText = MONEY_TEXT_OK.has(itemKey);
 
     const toDisplay = (): string => {
-        if (moneyScale !== undefined) return storedToManYen(information[itemKey], moneyScale);
+        if (moneyScale !== undefined) return storedToManYen(information[itemKey], moneyScale, allowText);
         if (formattedValue !== undefined) return formattedValue;
         return type === 'date' ? dateFormate(information[itemKey]) : safeFormate(information[itemKey]);
     };
@@ -65,7 +67,7 @@ const TableInput = ({ itemKey, defaultValue, widthValue, numeric, information, s
                 //   表示と保存を対称にするのが目的。ここを外すと
                 //   「開いて保存するだけで円が万円に変わる」不具合が復活する。
                 if (moneyScale !== undefined) {
-                    const stored = manYenToStored(finalValue);
+                    const stored = manYenToStored(finalValue, allowText);
                     // 入力欄も正規化後の値に揃える（全角・カンマ・単位を落とした形）
                     setLocalValue(stored);
                     setInformation((prev: any) => ({
