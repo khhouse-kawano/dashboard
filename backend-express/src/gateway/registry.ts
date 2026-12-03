@@ -54,7 +54,7 @@ import { runInquiryDup } from '../features/inquiryDup';
 import { runShopTrend } from '../features/shopTrend';
 import { runCustomerTrend } from '../features/customerTrend';
 import { runShop, runShopPeriod } from '../features/shop';
-import { runInside } from '../features/inside';
+import { runInside, runInsideWeek } from '../features/inside';
 import { runBudgetSimulator } from '../features/budgetSimulator';
 import { runDatabase } from '../features/database';
 import { runDatabaseList, type DatabaseListParams } from '../features/database/list';
@@ -2367,6 +2367,19 @@ register({
   auth: 'staff',
   handler: async (ctx) => {
     const result = await runBudgetSimulator();
+    if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+    return result.body;
+  },
+});
+
+// ⚠️ v2.2.336 ISカレンダーの1週間分（GET。② だけ。予備は画面が上の inside:list に切り替える）
+register({
+  request: 'inside_week',
+  summary: 'ISカレンダー：その週（月〜日）の架電と担当者',
+  phpSource: '（新規。PHP版なし。予備は POST の inside:list）',
+  auth: 'staff',
+  handler: async (ctx) => {
+    const result = await runInsideWeek(ctx.body as Record<string, unknown>);
     if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
     return result.body;
   },

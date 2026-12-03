@@ -85,6 +85,83 @@ const STAFF_SQL = `
    ORDER BY MIN(sort), MIN(id)
 `;
 
+// ---------------------------------------------------------------------------
+// v2.2.336 ISカレンダーの1週間分（GET `inside_week`）
+// ---------------------------------------------------------------------------
+
+/** 画面に出す架電1件（⚠️ 画面の FlatLog と同じ形。予備の POST の経路も同じ形に直して比べる） */
+export type InsideLog = { logId: string; name: string; shop: string; day: string; time: string; action: string; note: string; staff: string };
+
+const pad2 = (n: number): string => String(n).padStart(2, '0');
+const ymd = (d: Date): string => `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+const str = (v: unknown): string => (v === null || v === undefined ? '' : String(v));
+
+/** 'YYYY-MM-DD' を含む週の月曜〜日曜（⚠️ 月曜始まり。画面の getWeekDays と同じ）。読めなければ null */
+export const weekDaysOf = (value: unknown): string[] | null => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str(value));
+  if (!m) return null;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  if (Number.isNaN(d.getTime()) || ymd(d) !== str(value)) return null;
+  const dow = d.getUTCDay();
+  d.setUTCDate(d.getUTCDate() - (dow === 0 ? 6 : dow - 1));
+  return Array.from({ length: 7 }, (_, i) => {
+    const x = new Date(d);
+    x.setUTCDate(d.getUTCDate() + i);
+    return ymd(x);
+  });
+};
+
+/**
+ * 架電シートの行 → その週の架電だけ（画面の flatLogs と同じ並び：時刻の昇順）。
+ * ⚠️ 記録（call_log）は JSON の配列。読めない行は飛ばす（画面と同じ）。
+ * ⚠️ logId は行の no と記録の順番（開閉の目印。週の中で重ならなければよい）。
+ */
+export const weekLogsOf = (rows: Record<string, unknown>[], days: string[]): InsideLog[] => {
+  const inWeek = new Set(days);
+  const logs: InsideLog[] = [];
+  for (const row of rows) {
+    let parsed: unknown;
+    try { parsed = JSON.parse(str(row.call_log)); } catch { continue; }
+    if (!Array.isArray(parsed)) continue;
+    parsed.forEach((log: Record<string, unknown>, i) => {
+      const day = str(log?.day);
+      if (!inWeek.has(day)) return;
+      logs.push({
+        logId: `${str(row.no)}-${i}`, name: str(row.name), shop: str(row.shop),
+        day, time: str(log.time), action: str(log.action), note: str(log.note), staff: str(log.staff),
+      });
+    });
+  }
+  return logs.sort((a, b) => a.time.localeCompare(b.time));
+};
+
+/**
+ * ISカレンダーの1週間分（v2.2.336）。引数 week＝その週のどの日でもよい（'YYYY-MM-DD'）。
+ *
+ * ─────────────────────────────────────────────
+ * ⚠️ 以前は POST の inside:list で対象店舗の架電シートを全部（約3,800人・4MB）送り、画面で週に絞っていた。
+ *   ここでは、その週の日付が記録に含まれる行だけを DB で選び（LIKE）、その週の架電だけを返す。
+ * ⚠️ LIKE は「日付の文字が含まれる」だけ（メモの中の日付にも当たる）。⚠️ 週に入るかは weekLogsOf で day を見て決める。
+ * ⚠️ 対象店舗・担当者は inside:list と同じ（TARGET_SHOPS・STAFF_SQL）。⚠️ 予備は画面が POST の inside:list に切り替える。
+ * ─────────────────────────────────────────────
+ */
+export const runInsideWeek = async (body: Record<string, unknown>): Promise<InsideResult> => {
+  const days = weekDaysOf(body.week);
+  if (days === null) return { httpStatus: 400, body: { status: 'error', message: '週の指定が正しくありません' } };
+  const like = days.map(() => 'call_log LIKE ?').join(' OR ');
+  const [rows, staff] = await Promise.all([
+    query<DynamicRow>(
+      `SELECT no, name, shop, call_log FROM call_sheet WHERE shop IN (${TARGET_SHOPS.map(() => '?').join(', ')}) AND (${like})`,
+      [...TARGET_SHOPS, ...days.map((d) => `%${d}%`)]
+    ),
+    query<DynamicRow>(STAFF_SQL),
+  ]);
+  return {
+    httpStatus: 200,
+    body: { status: 'ok', week: days[0], days, logs: weekLogsOf(rows, days), staff: staff.map((s) => str(s.name)) },
+  };
+};
+
 export const runInside = async (rawRoll: unknown): Promise<InsideResult> => {
   /**
    * ⚠️ PHP は `$data['roll'] ?? 'list'`。**キーが無いときだけ 'list'**。
