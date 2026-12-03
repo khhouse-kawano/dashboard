@@ -32,6 +32,8 @@ import { useJsApiLoader } from "@react-google-maps/api";
 import MenuD from "./components/menu/Menu";
 import MenuShell from "./components/menu/MenuShell";
 import { UserStateProvider } from "./shared/userState/UserStateProvider";
+import { BookmarkProvider } from "./components/menu/BookmarkProvider";
+import MenuPageLabel from "./components/menu/MenuPageLabel";
 import Dev from "./components/Dev";
 import Header from "./components/header/Header";
 import HeaderPage from "./components/header/HeaderPage";
@@ -91,7 +93,10 @@ export default function App() {
           <AuthProvider>
             {/* ⚠️ v2.2.339 ユーザーごとの画面の状態（メニューの開閉・幅など。shared/userState/）。⚠️ ログインの情報（AuthContext）を使うので AuthProvider の中 */}
             <UserStateProvider>
-              <AppInner />
+              {/* ⚠️ v2.2.342 ブックマーク（画面の上のラベルの☆と左のメニューの「ブックマーク」。components/menu/BookmarkProvider.tsx） */}
+              <BookmarkProvider>
+                <AppInner />
+              </BookmarkProvider>
             </UserStateProvider>
           </AuthProvider>
         </Router>
@@ -197,6 +202,10 @@ function AppInner() {
             </div>
 
           </>}
+          {/* ⚠️ v2.2.342 画面の上のラベル「見出し　メニュー名」と☆（components/menu/MenuPageLabel.tsx。メニューに無い画面では出さない）。
+              ⚠️ ラベルとページを縦に並べる枠（.pl_main）。⚠️ 各画面の .content の幅は、この枠の中では 100%（index.css） */}
+          <div className="pl_main">
+          {currentPath !== '/home' && currentPath !== '/login' && <MenuPageLabel />}
           <Routes>
             <Route path="/" element={<Category />} />
             <Route path="/home" element={<Category />} />
@@ -281,6 +290,7 @@ function AppInner() {
             <Route path="*" element={<Category />} />
 
           </Routes>
+          </div>
         </div>
       </div>
       {/* // <AuthProvider>

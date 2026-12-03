@@ -26,3 +26,4 @@ Dashboard にログインする人のアカウント。1行が1人。ログイ�
 - check_daily_action: 注文営業の「要確認」モーダルで「確認しました」を押した日。今日なら出さない。NULL は一度も押していない（daily_action）
 - last_login_at: 最後にログインした日時（v2.2.242）
 - last_logout_at: 最後にログアウトした日時（v2.2.242）
+- bookmarks: ブックマーク（v2.2.342）。事業ごとに、画面の上のラベルの☆で登録した画面の path を登録した順に並べた JSON（例 {"order":["/company","/rank"]}）。左のメニューのいちばん上の「ブックマーク」に出す。NULL は0件。② bookmarks.ts だけが読み書きする（1事業50件まで）

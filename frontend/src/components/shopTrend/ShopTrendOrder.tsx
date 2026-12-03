@@ -380,7 +380,6 @@ const ShopTrendOrder = () => {
             <style>{SAAS_CONTROL_CSS}</style>
             <div className='content bg-white p-2'>
                 <div className="rk_head ps-1 pt-1">
-                    <span className="rk_title">店舗別 反響推移（注文事業）</span>
                     <span className="rk_note">※来場数・契約数は"実績日"起算となります。</span>
                 </div>
                 {/* ⚠️ v2.2.326 操作カード（顧客DB と同じ rk_bar・dbk_bar）。上の段は絞り込み、下の段は表示するもの */}

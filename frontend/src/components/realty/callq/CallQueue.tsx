@@ -352,7 +352,6 @@ const CallQueue: React.FC = () => {
         <div className="rlt-page">
             <style>{REALTY_CSS + STYLE}</style>
             <div className="rlt-head">
-                <h1><i className="fa-solid fa-phone me-2" style={{ color: '#0d6efd' }}></i>今日の架電キュー</h1>
                 <p className="rlt-sub">上から順に、考えずに1件ずつ潰すための画面です。{fmtD(t)}</p>
             </div>
 

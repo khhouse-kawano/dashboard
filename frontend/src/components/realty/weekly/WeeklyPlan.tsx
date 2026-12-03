@@ -150,7 +150,6 @@ const WeeklyPlan: React.FC = () => {
         <div className="rlt-page">
             <style>{REALTY_CSS + STYLE}</style>
             <div className="rlt-head">
-                <h1><i className="fa-solid fa-calendar-week me-2" style={{ color: '#0d6efd' }}></i>週次行動計画・実績</h1>
                 <select className="rlt-input" value={month} onChange={e => setMonth(e.target.value)} disabled={busy}>
                     {descending(months).map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}
                 </select>

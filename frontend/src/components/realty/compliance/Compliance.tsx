@@ -77,7 +77,6 @@ const Compliance: React.FC = () => {
         <div className="rlt-page">
             <style>{REALTY_CSS}</style>
             <div className="rlt-head">
-                <h1><i className="fa-solid fa-list-check me-2" style={{ color: '#0d6efd' }}></i>コンプライアンス・法令チェックリスト</h1>
                 <p className="rlt-sub">
                     完了率（対象外を除く）：<b>{done}/{target.length}件　{target.length ? `${((done / target.length) * 100).toFixed(1)}%` : '0%'}</b>
                 </p>

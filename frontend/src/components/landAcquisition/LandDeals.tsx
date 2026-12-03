@@ -143,7 +143,6 @@ const LandDeals = () => {
             <div className="ld_inner">
                 {/* ⚠️ ボタンは左に並べる（右下の Active users の表示に隠れるため） */}
                 <div className="ld_head">
-                    <span className="ld_title"><i className="fa-solid fa-map-location-dot me-2 text-primary" aria-hidden="true" />仕入案件一覧</span>
                     <button className="ld_btn is_primary" onClick={() => setModal({ id: null })}><i className="fa-solid fa-plus me-1" aria-hidden="true" />案件を登録</button>
                     <button className="ld_btn" disabled={exporting} onClick={() => void exportCsv()}><i className="fa-solid fa-file-csv me-1" aria-hidden="true" />{exporting ? '書き出し中…' : 'CSV で書き出す'}</button>
                     <div className="ld_tabs">

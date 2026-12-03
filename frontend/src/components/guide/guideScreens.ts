@@ -303,13 +303,15 @@ export const openDashboardWithScreen = (name: string, articleDivision: string | 
  * ダッシュボードの窓で開いている画面の名前（⚠️ 確認の文に使う）。⚠️ 何も開いていなければ null。
  * ⚠️ react-bootstrap のモーダルは `.modal.show` で出ている。
  * ⚠️⚠️ **要確認（DailyAction.tsx の `.da_head`）は数えない**（⚠️ 画面を移るたびに出るもので、閉じても困らない）。
- * ⚠️ v2.2.241: ヘッダーの画面はページになったので、モーダルが無ければページの見出し（HeaderPage.tsx の `.hp_title`）を読む。
+ * ⚠️ v2.2.241: ヘッダーの画面はページになったので、モーダルが無ければページの名前（HeaderPage.tsx の `.hp_page` の data-title）を読む。
  *   ⚠️ 入力の途中でほかのページへ移ると、保存していない内容が消えるため。
+ *   ⚠️ v2.2.342 見出し（.hp_title）は画面の上のラベル（shared/ui/PageLabel.tsx）に替えたので、data-title を読む。
+ *     ⚠️ ラベル（.pl_label）は全部の画面に出るので読まない（読むと、どの画面でも確認が出る）。
  */
 export const openScreenLabel = (): string | null => {
     const shown = Array.from(document.querySelectorAll('.modal.show')).filter((m) => m.querySelector('.da_head') === null);
     if (shown.length === 0) {
-        const page = (document.querySelector('.hp_title')?.textContent ?? '').trim();
+        const page = (document.querySelector('.hp_page')?.getAttribute('data-title') ?? '').trim();
         return page === '' ? null : page.slice(0, 30);
     }
     const top = shown[shown.length - 1];

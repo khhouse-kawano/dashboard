@@ -118,7 +118,6 @@ const CSS = `
 .ef_wrap { font-size: 13px; color: #1f2937; padding: 16px 20px 24px; height: 100%; overflow: auto; box-sizing: border-box; background: #fff; }
 .ef_inner { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
 .ef_head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.ef_title { font-weight: 700; font-size: 15px; letter-spacing: .02em; }
 .ef_note { font-size: 11px; color: #6b7280; }
 .ef_btn { border-radius: 8px; padding: 7px 14px; font-size: 12px; font-weight: 700; cursor: pointer; border: 1px solid transparent;
           white-space: nowrap; background: #2563eb; color: #fff; }
@@ -272,7 +271,6 @@ const EventFormBuilder = () => {
             <style>{CSS}</style>
             <div className="ef_inner">
                 <div className="ef_head">
-                    <span className="ef_title">イベントの予約フォーム作成</span>
                     <span className="ef_note">作ったフォームの申し込みは「反響一覧」に入り、通知先にメールが届きます</span>
                     <button className="ef_btn ef_btn_ghost" onClick={load} disabled={loading}>
                         <i className="fa-solid fa-rotate-right me-1" />{loading ? '読み込み中…' : '読み直す'}

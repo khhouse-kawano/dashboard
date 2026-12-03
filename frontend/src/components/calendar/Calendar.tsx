@@ -527,7 +527,6 @@ const Company = () => {
             <style>{CALENDAR_CSS}</style>
             <div className='content bg-white rk_wrap cal_page'>
                 <div className="rk_head">
-                    <span className="rk_title">イベントカレンダー（注文事業）</span>
                     <span className="rk_note">店舗は注文事業の報告対象の店舗です。日付を押すと、その日のイベントの登録・実績の入力ができます。</span>
                 </div>
                 <CalendarHeader

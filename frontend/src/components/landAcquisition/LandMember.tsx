@@ -76,7 +76,6 @@ const LandMember = () => {
         <div className="ld_wrap">
             <style>{LAND_CSS}</style>
             <div className="ld_inner">
-                <div className="ld_head"><span className="ld_title"><i className="fa-solid fa-user me-2 text-primary" aria-hidden="true" />個人別実績</span></div>
                 <div className="ld_bar">
                     <div><div className="ld_label">担当者</div><MemberSelect master={master} value={memberId} onChange={setMemberId} includeStopped /></div>
                     <div><div className="ld_label">集計期間</div>

@@ -98,7 +98,6 @@ const LandVendors = () => {
             <style>{LAND_CSS}</style>
             <div className="ld_inner">
                 <div className="ld_head">
-                    <span className="ld_title"><i className="fa-solid fa-building me-2 text-primary" aria-hidden="true" />業者マスタ</span>
                     <button className="ld_btn is_primary" onClick={() => setModal({ id: null })}><i className="fa-solid fa-plus me-1" aria-hidden="true" />業者を追加</button>
                     <button className="ld_btn" disabled={exporting} onClick={() => void exportCsv()}><i className="fa-solid fa-file-csv me-1" aria-hidden="true" />{exporting ? '書き出し中…' : 'CSV で書き出す'}</button>
                 </div>

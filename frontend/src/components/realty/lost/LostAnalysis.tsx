@@ -208,7 +208,6 @@ const LostAnalysis: React.FC = () => {
         <div className="rlt-page rlt-lost">
             <style>{REALTY_CSS + STYLE}</style>
             <div className="rlt-head">
-                <h1><i className="fa-solid fa-puzzle-piece me-2" style={{ color: '#0d6efd' }}></i>失注・他決の分析</h1>
                 <span className="rlt-sub">対象期間：</span>
                 <select className="rlt-input" value={period} onChange={e => setPeriod(e.target.value)}>
                     {options.map(g => (

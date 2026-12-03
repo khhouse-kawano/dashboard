@@ -144,7 +144,6 @@ const TeamSummary: React.FC = () => {
             <style>{TS_CSS}</style>
             <div className="content bg-white rk_wrap dbk_wrap ts_page">
                 <div className="rk_head">
-                    <span className="rk_title">チームサマリー（{division === 'spec' ? '建売分譲事業' : '注文事業'}）</span>
                     {options.loading && <DataLoading variant="inline" />}
                 </div>
                 <div className="rk_bar dbk_bar">

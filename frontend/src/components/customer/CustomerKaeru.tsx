@@ -581,7 +581,6 @@ const CustomerKaeru = () => {
 
             <div className="rk_wrap">
                 <div className="rk_head">
-                    <span className="rk_title">販促媒体別 反響・歩留まり（建売分譲事業）</span>
                     {/* ⚠️ v2.2.326 期間を変えると読み直す。そのあいだの表示 */}
                     {periodLoading && <span className="rk_note">読み込み中…</span>}
                     {periodError && <span className="rk_note" style={{ color: '#dc2626' }}>{periodError}</span>}

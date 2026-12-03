@@ -501,7 +501,6 @@ const TrackingSettings: React.FC = () => {
             <style>{CSS}</style>
             <div className="tk_inner">
                 <div className="tk_head">
-                    <span className="tk_title"><i className="fa-solid fa-route me-2 text-primary" aria-hidden="true" />アクセス解析</span>
                     {/* ⚠️ 右端に置かないこと（⚠️ 右上はアクティブユーザーの枠＝ActiveUser.tsx が重なって押せない） */}
                     <button type="button" className="tk_btn is_primary" onClick={() => startEdit(null)}>サイトを登録</button>
                     <button type="button" className="tk_btn" onClick={reload} disabled={loading}>
@@ -686,7 +685,6 @@ const CSS = `
 .tk_wrap { font-size: 13px; color: #1f2937; height: 100%; display: flex; flex-direction: column; padding: 16px 40px 20px; box-sizing: border-box; }
 .tk_inner { width: 100%; max-width: 1500px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; min-height: 0; flex: 1; }
 .tk_head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.tk_title { font-weight: 700; font-size: 15px; letter-spacing: .02em; }
 .tk_note { font-size: 11px; color: #6b7280; }
 .tk_kpi { display: flex; gap: 10px; flex-wrap: wrap; }
 .tk_period { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 8px 12px; }

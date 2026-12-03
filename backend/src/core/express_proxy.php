@@ -469,6 +469,9 @@ function expressProxyRequests(): array
         'menu_items',
         'user_state',
         'user_state_save',
+        // ⚠️ v2.2.342: ブックマーク（GET・登録は POST。② だけ。staff.bookmarks）。⚠️ GET の bookmarks は db.php の GET_ALLOWED_REQUESTS にも入れてある
+        'bookmarks',
+        'bookmark_save',
         // ⚠️ v2.2.259: sync の実行結果（② だけ。Master）。⚠️ 書き込み（sync_log:write）は sync が ② へ直接送るので入れない
         'sync_log_list',
         // ⚠️ v2.2.266: 画面のアクセス記録（features/accessLog.ts）。access_log は書き込み（② だけ）、access_log_list は Master
@@ -1085,6 +1088,9 @@ function expressProxyExclusive(): array
         'menu_items',
         'user_state',
         'user_state_save',
+        // ⚠️ v2.2.342: ブックマーク（② だけ）
+        'bookmarks',
+        'bookmark_save',
         // ⚠️ v2.2.259: sync の実行結果（② だけ。Master）。⚠️ 書き込み（sync_log:write）は sync が ② へ直接送るので入れない
         'sync_log_list',
         // ⚠️ v2.2.266: 画面のアクセス記録（② だけ）。⚠️ heartbeat は ① に PHP があるので入れない

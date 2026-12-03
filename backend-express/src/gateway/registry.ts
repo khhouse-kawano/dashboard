@@ -58,6 +58,7 @@ import { runInside, runInsideWeek } from '../features/inside';
 import { runQuarterSummary } from '../features/quarterSummary';
 import { runMenuItems } from '../features/menuItems';
 import { runUserState, runUserStateSave } from '../features/userState';
+import { runBookmarks, runBookmarkSave } from '../features/bookmarks';
 import { runBudgetSimulator } from '../features/budgetSimulator';
 import { runDatabase } from '../features/database';
 import { runDatabaseList, type DatabaseListParams } from '../features/database/list';
@@ -2405,6 +2406,30 @@ register({
   auth: 'staff',
   handler: async (ctx) => {
     const result = await runUserStateSave(ctx.staff?.id, ctx.body as Record<string, unknown>);
+    if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+    return result.body;
+  },
+});
+
+// ⚠️ v2.2.342 ブックマーク（GET・POST。staff.bookmarks。features/bookmarks.ts）。② だけ
+register({
+  request: 'bookmarks',
+  summary: 'ログインしている人のブックマーク（division の事業の画面の path。staff.bookmarks）',
+  phpSource: '（新規。PHP版なし）',
+  auth: 'staff',
+  handler: async (ctx) => {
+    const result = await runBookmarks(ctx.staff?.id, ctx.body as Record<string, unknown>);
+    if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+    return result.body;
+  },
+});
+register({
+  request: 'bookmark_save',
+  summary: '【書き込み】ブックマークを1つ登録・解除（division・path・on=1/0）',
+  phpSource: '（新規。PHP版なし）',
+  auth: 'staff',
+  handler: async (ctx) => {
+    const result = await runBookmarkSave(ctx.staff?.id, ctx.body as Record<string, unknown>);
     if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
     return result.body;
   },

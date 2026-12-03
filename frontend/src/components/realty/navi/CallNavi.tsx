@@ -90,7 +90,6 @@ const CallNavi: React.FC = () => {
         <div className="rlt-page">
             <style>{REALTY_CSS + STYLE}</style>
             <div className="rlt-head">
-                <h1><i className="fa-solid fa-compass me-2" style={{ color: '#0d6efd' }}></i>架電ナビ</h1>
                 <p className="rlt-sub">一括査定反響への初回架電を、トークマニュアルの①〜⑨に沿って伴走します。売り反響を選んで開始してください。</p>
             </div>
 

@@ -14,14 +14,15 @@ import { SAAS_CONTROL_CSS } from '../../components/saasControlStyle';
  * ⚠️ 使っている画面：ISカレンダー・4半期サマリー
  *
  * @example
- *   <ControlCard title="架電履歴カレンダー" icon="fa-headset" extra={<DataLoading variant="inline" />}>
+ *   <ControlCard extra={<DataLoading variant="inline" />}>   // ⚠️ v2.2.342 メニューにある画面は title を渡さない
  *     <div className="m-1"><select className="target">…</select></div>
  *     <span className="sc_note">2026-11-30 〜 2026-12-06</span>
  *   </ControlCard>
  * ─────────────────────────────────────────────
  */
 type Props = {
-    title: React.ReactNode;
+    /** ⚠️ v2.2.342 画面の名前は画面の上のラベル（App.tsx の MenuPageLabel）に出るので、メニューにある画面では渡さない。メニューに無い画面（4半期サマリー）だけ */
+    title?: React.ReactNode;
     /** Font Awesome のアイコン名（例 fa-headset）。⚠️ 無ければ出さない */
     icon?: string;
     /** タイトルの右に出すもの（読み込み中の印など） */
@@ -41,10 +42,12 @@ export const ControlCardStyle: React.FC = () => (
 const ControlCard: React.FC<Props> = ({ title, icon, extra, children }) => (
     <>
         <ControlCardStyle />
-        <div className="rk_head">
-            <span className="rk_title">{icon && <i className={`fa-solid ${icon} me-2`} aria-hidden="true"></i>}{title}</span>
-            {extra}
-        </div>
+        {(title !== undefined || extra !== undefined) && (
+            <div className="rk_head">
+                {title !== undefined && <span className="rk_title">{icon && <i className={`fa-solid ${icon} me-2`} aria-hidden="true"></i>}{title}</span>}
+                {extra}
+            </div>
+        )}
         <div className="rk_bar dbk_bar">{children}</div>
     </>
 );

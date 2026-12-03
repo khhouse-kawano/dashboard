@@ -88,7 +88,6 @@ const OwnersHouseAdmin: React.FC = () => {
                 .ohs_wrap { font-size: 13px; color: #1f2937; height: 100%; display: flex; flex-direction: column; padding: 16px 40px 20px; box-sizing: border-box; }
                 .ohs_inner { width: 100%; max-width: 1500px; margin: 0 auto; display: flex; flex-direction: column; min-height: 0; flex: 1; gap: 10px; }
                 .ohs_head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-                .ohs_title { font-weight: 700; font-size: 15px; letter-spacing: .02em; }
                 .ohs_note { font-size: 11px; color: #6b7280; }
                 .ohs_bar { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; }
                 .ohs_label { font-size: 11px; font-weight: 700; color: #6b7280; margin-bottom: 2px; }
@@ -115,7 +114,6 @@ const OwnersHouseAdmin: React.FC = () => {
             `}</style>
             <div className="ohs_inner">
                 <div className="ohs_head">
-                    <span className="ohs_title"><i className="fa-solid fa-house-chimney me-2 text-primary" aria-hidden="true" />オーナーズハウス</span>
                     <span className="ohs_note">※ 公開の物件だけが kh-house.jp/owners_house/ に出ます。行を押すと内容と地図のピンを直せます</span>
                     <button type="button" className="btn btn-sm btn-primary ms-auto" onClick={() => setEditing(emptyHouse(''))} disabled={!ready}>
                         <i className="fa-solid fa-plus me-1" aria-hidden="true" />物件を追加

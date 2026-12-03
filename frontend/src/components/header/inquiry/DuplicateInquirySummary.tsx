@@ -358,7 +358,6 @@ const DuplicateInquirySummary = () => {
                            padding: 16px 40px 28px; box-sizing: border-box; }
                 .ds_inner { width: 100%; max-width: 1600px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
                 .ds_head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-                .ds_title { font-weight: 700; font-size: 15px; letter-spacing: .02em; }
                 .ds_note { font-size: 11px; color: #6b7280; }
                 .ds_bar { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap;
                           background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; }
@@ -430,10 +429,6 @@ const DuplicateInquirySummary = () => {
 
             <div className="ds_inner">
                 <div className="ds_head">
-                    <span className="ds_title">
-                        <i className="fa-solid fa-people-arrows me-2" style={{ color: '#0f766e' }} aria-hidden="true" />
-                        重複反響サマリー
-                    </span>
                     <span className="ds_note">連絡先（電話・携帯・メール・住所の補足）が他ブランドの顧客と一致する反響</span>
                 </div>
 
