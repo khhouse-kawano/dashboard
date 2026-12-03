@@ -22,8 +22,8 @@ sync の runHomesOrder.ts が「問合せメール一覧」と「来場予約一
 - period_homes: 建設予定時期。来場予約には無い
 - estate_homes: 土地所有の有無
 - status_homes: 現在の検討状況
-- budget_detail_homes: 建築予算
-- income_homes: 世帯年収。⚠️ 来場予約の行では「来場先」
+- budget_detail_homes: 建築予算。⚠️ v2.2.334 取込のときに反響（inquiry_customer.budget）へ回答のまま入れる
+- income_homes: 世帯年収。⚠️ 来場予約の行では「来場先」。⚠️ v2.2.334 取込のときに反響（inquiry_customer.annual_income）へ回答のまま入れる（「来場先」は数字が無いので入れない）
 - age_homes: 年齢。⚠️ 来場予約の行では「問合せ種別」
 - place_homes: 建築予定地（市区町村）。店舗判定の第1優先。反響一覧の area に入る
 - shop_homes: 取り込んだアカウントのブランド（KH / DJH / JH / PG HOUSE）。店舗名ではない

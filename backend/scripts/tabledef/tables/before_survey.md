@@ -25,9 +25,9 @@ source: 改修
 - desiredLayout: ご希望の間取りを教えてください。
 - priorityItem: 重視している項目を教えてください。
 - expectedResidents: ご入居予定の人数を教えてください。
-- totalBudget: おうちづくりの総予算を教えてください。
+- totalBudget: おうちづくりの総予算を教えてください。⚠️ v2.2.334 受付のときに、同じメールの反響（inquiry_customer.budget）と顧客DB（master_data.budget）の空いている欄に入れる（② beforeSurvey/budgetLink.ts）
 - monthlyRepayment: ご希望の月々の返済額を教えてください。
-- annualIncome: 前年度の年収を教えてください。
+- annualIncome: 前年度の年収を教えてください。⚠️ v2.2.334 受付のときに、同じメールの反響（inquiry_customer.annual_income）と顧客DB（master_data.customer_contacts_annual_income）の空いている欄に入れる
 - yearsOfService: 勤続年数を教えてください。
 - otherIncomePerson: その他、ご年収がある方がいらっしゃるか教えてください。(複数選択可)
 - otherAnnualIncome: ご年収がある方のご年収を教えてください。

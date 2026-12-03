@@ -1,4 +1,5 @@
 import type { Row } from './kpi';
+import { manYenOf } from './manYen';
 
 /**
  * チームサマリーの顧客ペルソナ（v2.2.332）。年代・総予算・年収・重視項目の区切り方。
@@ -10,6 +11,7 @@ import type { Row } from './kpi';
  * 年収   … customer_contacts_annual_income（万円）。〜299万・300〜399万…（100万ずつ）・1,000万〜
  * 重視項目 … customized_input_01JSE7DKY5RYY3T8T8NVR1AJMN の値そのまま（価格・性能・デザイン・アフターサービスなど）
  * ⚠️ 金額は「3,000万円」「4000」「4000万円」が混ざっている。数字だけを読み、10万を超える値は円とみなして万円に直す。
+ * ⚠️ v2.2.334 ポータル・事前アンケートの「2500～3000万円」のような幅のある値は中央値で読む（manYen.ts の manYenOf）。
  * ⚠️ 区切りの名前（key）は画面の絞り込みにもそのまま使う（URL・② の引数）。
  * ─────────────────────────────────────────────
  */
@@ -48,18 +50,6 @@ export const ageAtInquiry = (b: Row): number | null => {
   return age >= 0 && age < 130 ? age : null;
 };
 
-/** 金額（万円）。読めない・0 は null */
-export const manOf = (value: string | undefined): number | null => {
-  const text = String(value ?? '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/[,，\s]/g, '');
-  const m = text.match(/(\d+(?:\.\d+)?)/);
-  if (!m) return null;
-  let n = Number(m[1]);
-  if (!Number.isFinite(n) || n <= 0) return null;
-  if (text.includes('億')) n *= 10000;
-  else if (n >= 100000) n /= 10000; // 円で入っている
-  return n;
-};
-
 const band = (n: number | null, start: number, step: number, last: number, unit: string): string => {
   if (n === null) return UNKNOWN;
   if (n < start) return `〜${(start - 1).toLocaleString()}${unit}`;
@@ -80,13 +70,14 @@ const AGE = { start: 20, step: 5, last: 65, unit: '歳' };
 const BUDGET = { start: 1500, step: 500, last: 6000, unit: '万円' };
 const INCOME = { start: 300, step: 100, last: 1000, unit: '万円' };
 
-export const PERSONA_LABEL: Record<PersonaKey, string> = { age: '年代（反響時）', budget: '総予算', income: '年収', priority: '重視項目' };
+// ⚠️ v2.2.334 「顧客の◯◯」（画面の PersonaSection.tsx のカードの見出しと同じ）
+export const PERSONA_LABEL: Record<PersonaKey, string> = { age: '顧客の年代（反響時）', budget: '顧客の総予算', income: '顧客の年収', priority: '顧客の重視項目' };
 
 /** その顧客の区切り */
 export const personaOf = (key: PersonaKey, b: Row): string => {
   if (key === 'age') return band(ageAtInquiry(b), AGE.start, AGE.step, AGE.last, AGE.unit);
-  if (key === 'budget') return band(manOf(b.budget), BUDGET.start, BUDGET.step, BUDGET.last, BUDGET.unit);
-  if (key === 'income') return band(manOf(b.income), INCOME.start, INCOME.step, INCOME.last, INCOME.unit);
+  if (key === 'budget') return band(manYenOf(b.budget), BUDGET.start, BUDGET.step, BUDGET.last, BUDGET.unit);
+  if (key === 'income') return band(manYenOf(b.income), INCOME.start, INCOME.step, INCOME.last, INCOME.unit);
   const v = String(b.priority ?? '').trim();
   return v === '' ? UNKNOWN : v;
 };

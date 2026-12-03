@@ -1,3 +1,5 @@
+import { isManYenRange, manYenOf } from '../teamSummary/manYen';
+
 /**
  * master_data ⇄ funding_plan の項目対応と単位換算。
  *
@@ -85,6 +87,8 @@ export const manYenFrom = (raw: unknown, scale: MoneyScale): number | null => {
   const s = String(raw ?? '');
   // ⚠️ [0-9] ではなく [1-9]。0 だけの値を未入力として弾くため
   if (!/[1-9]/.test(s)) return null;
+  // ⚠️ v2.2.334 予算・年収はポータル・事前アンケートの「2500～3000万円」がそのまま入る。数字をつなげると 25003000 になるので中央値で読む
+  if (isManYenRange(s)) return manYenOf(s);
 
   const cleaned = s.replace(/,/g, '').replace(/万円/g, '').replace(/円/g, '');
   const n = Number.parseFloat(cleaned.replace(/[^\d.-]/g, ''));
