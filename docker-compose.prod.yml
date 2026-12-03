@@ -49,6 +49,8 @@ services:
     # ⚠️ v2.2.285: オーナーズハウスの画像の置き場（features/ownersHouse/images.ts）。⚠️ ボリュームを消すと画像が全部消える
     volumes:
       - owners-house-img:/data/owners_house
+      # ⚠️ v2.2.338: 流入の地域の表（DB-IP の日本の行だけ。② が月に1回作る。消えても次の起動で作り直す）
+      - geoip-data:/data/geoip
     environment:
       - NODE_ENV=production
       - PORT=3001
@@ -229,6 +231,8 @@ services:
 volumes:
   # ⚠️ v2.2.285: オーナーズハウスの画像。⚠️ docker compose down -v で消える
   owners-house-img:
+  # ⚠️ v2.2.338: 流入の地域の表（features/tracking/geoip.ts）
+  geoip-data:
   caddy-data:
   caddy-config:
   caddy-logs:
