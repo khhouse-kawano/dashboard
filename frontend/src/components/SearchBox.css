@@ -926,7 +926,8 @@ th {
     flex-direction: column;
     height: 100vh;
     overflow-y: hidden;
-    width: calc(80% + (20% - 200px));
+    /* ⚠️ v2.2.339 左のメニューの幅（--menu-w。components/menu/MenuShell.tsx）を引いた残り。⚠️ それまでは calc(80% + (20% - 200px))＝メニュー 200px 決め打ち */
+    width: calc(100% - var(--menu-w, 200px));
 }
 
 .content.database {

@@ -56,6 +56,8 @@ import { runCustomerTrend } from '../features/customerTrend';
 import { runShop, runShopPeriod } from '../features/shop';
 import { runInside, runInsideWeek } from '../features/inside';
 import { runQuarterSummary } from '../features/quarterSummary';
+import { runMenuItems } from '../features/menuItems';
+import { runUserState, runUserStateSave } from '../features/userState';
 import { runBudgetSimulator } from '../features/budgetSimulator';
 import { runDatabase } from '../features/database';
 import { runDatabaseList, type DatabaseListParams } from '../features/database/list';
@@ -2368,6 +2370,41 @@ register({
   auth: 'staff',
   handler: async (ctx) => {
     const result = await runBudgetSimulator();
+    if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+    return result.body;
+  },
+});
+
+// ⚠️ v2.2.339 左のメニュー（GET）とユーザーごとの画面の状態（GET・POST）。② だけ。予備は無い（画面の中のメニュー・ブラウザの写しで動く）
+register({
+  request: 'menu_items',
+  summary: '左のメニューの項目（事業ごと・見出しつき。menu_item）',
+  phpSource: '（新規。PHP版なし。予備は画面の menuDefaults.ts）',
+  auth: 'staff',
+  handler: async (ctx) => {
+    const result = await runMenuItems(ctx.body as Record<string, unknown>);
+    if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+    return result.body;
+  },
+});
+register({
+  request: 'user_state',
+  summary: 'ログインしている人の画面の状態（メニューの開閉・幅など。user_state）',
+  phpSource: '（新規。PHP版なし）',
+  auth: 'staff',
+  handler: async (ctx) => {
+    const result = await runUserState(ctx.staff?.id);
+    if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+    return result.body;
+  },
+});
+register({
+  request: 'user_state_save',
+  summary: '【書き込み】ログインしている人の画面の状態を1つ保存（key・value は JSON の文字列）',
+  phpSource: '（新規。PHP版なし）',
+  auth: 'staff',
+  handler: async (ctx) => {
+    const result = await runUserStateSave(ctx.staff?.id, ctx.body as Record<string, unknown>);
     if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
     return result.body;
   },

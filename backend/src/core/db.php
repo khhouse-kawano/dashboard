@@ -55,6 +55,8 @@ const GET_ALLOWED_REQUESTS = [
     'inside_week',
     // ⚠️ v2.2.337 4半期サマリー（② 専用。予備は POST の company・customerTrend）
     'quarter_summary',
+    // ⚠️ v2.2.339 左のメニュー・ユーザーごとの画面の状態（② 専用。保存の user_state_save は POST なのでここには入れない）
+    'menu_items', 'user_state',
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
