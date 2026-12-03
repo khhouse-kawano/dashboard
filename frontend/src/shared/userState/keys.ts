@@ -5,7 +5,10 @@
  * ⚠️ 足すときは：ここに名前と形を足す → ② の USER_STATE_KEYS に足す → テーブル定義書（user_state の原稿）に書く。
  */
 export type UserStateMap = {
-    /** 左のメニューの閉じた見出し（{ 事業: { 見出し: false } }）。⚠️ 書いていない見出しは開いている（はじめは全部開いている） */
+    /**
+     * 左のメニューの見出しの開閉（{ 事業: { 見出し: 開いているか } }）。⚠️ 書いていない見出しははじめの形
+     *   （v2.2.340 から「他社動向」「システム管理」ははじめ閉じている。ほかは開いている。components/menu/Menu.tsx の DEFAULT_CLOSED）
+     */
     'menu.headings': Record<string, Record<string, boolean>>;
     /** 左のメニューをアイコンだけの細い表示にしているか */
     'menu.collapsed': boolean;

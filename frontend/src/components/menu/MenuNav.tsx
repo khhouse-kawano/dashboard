@@ -1,5 +1,6 @@
 import React from 'react';
-import { headingsOf } from './menuDefaults';
+import { headingsOf, isClaudeSpark } from './menuDefaults';
+import ClaudeSpark from '../header/claude/ClaudeSpark';
 import type { MenuDef } from './menuDefaults';
 
 /**
@@ -51,7 +52,10 @@ const MenuNav: React.FC<Props> = ({ items, collapsed, isOpen, onToggle, isActive
                                         onClick={() => onNavigate(item.path)}
                                         onKeyDown={(e) => { if (e.key === 'Enter') onNavigate(item.path); }}
                                     >
-                                        <i className={`fa-solid ${item.icon} mn_icon`} aria-hidden="true"></i>
+                                        {/* ⚠️ v2.2.340 Claude の画面は白い spark（header/claude/ClaudeSpark.tsx）。ほかは Font Awesome */}
+                                        {isClaudeSpark(item.icon)
+                                            ? <span className="mn_icon"><ClaudeSpark size={13} /></span>
+                                            : <i className={`fa-solid ${item.icon} mn_icon`} aria-hidden="true"></i>}
                                         <span className="mn_label">{item.label}</span>
                                         {/* ⚠️ v2.2.305 「管理者専用」は鍵のアイコン（ヘッダーのメニューの見られる人を限った項目と同じ印） */}
                                         {item.admin && <i className="fa-solid fa-lock mn_lock" title="管理者専用" aria-label="管理者専用"></i>}
