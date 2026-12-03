@@ -13,7 +13,10 @@ import { useMenuBadges } from './useMenuBadges';
 import { useMenuItems } from './useMenuItems';
 import { useMenuLayout } from './menuLayout';
 import { MN_CSS } from './menuStyle';
+import { COMPETITOR_HEADING, SYSTEM_HEADING } from './menuDefaults';
+import { CATEGORY_MARK } from './categoryMark';
 import type { MenuDef } from './menuDefaults';
+import { HEADER_SCREENS, canOpenScreen } from '../header/headerScreens';
 
 /**
  * 左のメニュー（v2.2.339 で components/Menu.tsx を分けて作り直した）。
@@ -27,8 +30,10 @@ import type { MenuDef } from './menuDefaults';
  *   menuLayout.ts    … 幅・アイコンだけの表示（ユーザーごと）。MenuShell.tsx が幅のつまみと --menu-w を受け持つ
  *   menuStyle.ts     … 見た目（紺の背景・白い文字）
  * ⚠️ App.tsx で PC 用（MenuShell の中）とスマホ用（.modal_menu_sp）の2か所に置く。スマホ用は sp（アイコンだけにしない）。
- * ⚠️ 見出しの開閉はユーザーごと（user_state の menu.headings。{ 事業: { 見出し: false } }。はじめは全部開いている）。
+ * ⚠️ 見出しの開閉はユーザーごと（user_state の menu.headings。{ 事業: { 見出し: 開いているか } }）。
+ *   ⚠️ はじめは DEFAULT_CLOSED（他社動向・システム管理）以外が開いている。はじめの形と違う見出しだけを残す。
  * ⚠️ 権限（authority）とスマホで出すか（sp）は、ここで項目ごとに見る。
+ * ⚠️ v2.2.340 ヘッダーのメニューから移した画面は、headerScreens.tsx の allow でも絞る（ヘッダーと同じ人だけに出す）。
  * ⚠️ v2.2.275 反響一覧の期間（startMonth / endMonth）を除いた URL で「選ばれた表示」を決める（menuPath）。
  * ─────────────────────────────────────────────
  */
@@ -39,15 +44,14 @@ type Props = {
     sp?: boolean;
 };
 
-const CATEGORY_MARK: Record<string, { label: string; className: string }> = {
-    order: { label: '注文営業', className: 'text-white bg-primary rounded px-2 py-0 ms-1' },
-    spec: { label: '建売営業', className: 'text-white bg-success rounded px-2 py-0 ms-1' },
-    used: { label: '中古リノベ', className: 'text-white bg-warning rounded px-2 py-0 ms-1' },
-    realty: { label: '不動産企画係', className: 'text-white bg-info rounded px-2 py-0 ms-1' },
-};
+/** はじめは閉じている見出し（v2.2.340。ヘッダーのメニューから移した見出し。2026-12-03 の指示） */
+const DEFAULT_CLOSED = [COMPETITOR_HEADING, SYSTEM_HEADING];
+
+/** ヘッダーのメニューから移した画面（URL で引く）。⚠️ 見られる人を headerScreens.tsx の allow で確かめるため */
+const HEADER_SCREEN_BY_PATH = new Map(HEADER_SCREENS.filter((s) => s.path).map((s) => [s.path as string, s]));
 
 const Menu: React.FC<Props> = ({ reloadKey = 0, sp = false }) => {
-    const { authority, category, version } = useContext(AuthContext);
+    const { authority, category, version, staffId } = useContext(AuthContext);
     const location = useLocation();
     const navigate = useNavigate();
     const isSp = useIsSp();
@@ -61,19 +65,26 @@ const Menu: React.FC<Props> = ({ reloadKey = 0, sp = false }) => {
     }, [location.pathname, location.search]);
 
     const allItems = useMenuItems(category);
-    const items = useMemo(() => allItems.filter((i) =>
-        (!i.authority || i.authority.length === 0 || i.authority.includes(authority)) && (!isSp || i.sp !== false)), [allItems, authority, isSp]);
+    const items = useMemo(() => allItems.filter((i) => {
+        if (i.authority && i.authority.length > 0 && !i.authority.includes(authority)) return false;
+        if (isSp && i.sp === false) return false;
+        // ⚠️ v2.2.340 ヘッダーから移した画面は、ヘッダーと同じ条件（headerScreens.tsx の allow。staff id・事業の条件もある）
+        const screen = HEADER_SCREEN_BY_PATH.get(i.path);
+        return screen === undefined || canOpenScreen(screen, { authority, category, staffId });
+    }), [allItems, authority, category, staffId, isSp]);
     const badgeCounts = useMenuBadges(reloadKey);
     const { collapsed: savedCollapsed } = useMenuLayout();
     const collapsed = !sp && savedCollapsed;
-    const [closed, setClosed] = useUserState('menu.headings', {});
+    const [saved, setSaved] = useUserState('menu.headings', {});
 
-    const isOpen = useCallback((heading: string) => closed[category]?.[heading] !== false, [closed, category]);
+    // ⚠️ 開閉を変えた見出しだけ残す（はじめの形と同じに戻したら消す）。はじめは DEFAULT_CLOSED 以外が開いている
+    const isOpen = useCallback((heading: string) => saved[category]?.[heading] ?? !DEFAULT_CLOSED.includes(heading), [saved, category]);
     const onToggle = useCallback((heading: string) => {
-        const mine = { ...(closed[category] ?? {}) };
-        if (mine[heading] === false) delete mine[heading]; else mine[heading] = false;
-        setClosed({ ...closed, [category]: mine });
-    }, [closed, category, setClosed]);
+        const mine = { ...(saved[category] ?? {}) };
+        const next = !isOpen(heading);
+        if (next === !DEFAULT_CLOSED.includes(heading)) delete mine[heading]; else mine[heading] = next;
+        setSaved({ ...saved, [category]: mine });
+    }, [saved, category, isOpen, setSaved]);
 
     const isActive = useCallback((item: MenuDef) => {
         if (item.match && item.match.length > 0) return item.match.some((p) => menuPath.includes(p));
@@ -101,10 +112,8 @@ const Menu: React.FC<Props> = ({ reloadKey = 0, sp = false }) => {
         <>
             <style>{MN_CSS}</style>
             <nav className={`mn_root${collapsed ? ' is_collapsed' : ''}`} aria-label="メニュー">
-                {collapsed ? (
-                    <div className="mn_logo_mini" role="link" tabIndex={0} title="事業を選ぶ（トップ）" onClick={() => onNavigate('/home')}
-                        onKeyDown={(e) => { if (e.key === 'Enter') onNavigate('/home'); }}>D</div>
-                ) : (
+                {/* ⚠️ v2.2.340 PC はロゴをヘッダー（≡ の右。header/Header.tsx）へ移した。ここに出すのはスマホのメニューだけ */}
+                {sp && (
                     <div className="mn_logo menuLogo" role="link" tabIndex={0} onClick={() => onNavigate('/home')}
                         onKeyDown={(e) => { if (e.key === 'Enter') onNavigate('/home'); }}>
                         <img src={Logo} alt="PG-CLOUDダッシュボード" />

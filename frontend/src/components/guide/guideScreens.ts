@@ -185,7 +185,7 @@ const divisionsOf = (screen: GuideScreen): GuideDivision[] => {
     return [];
 };
 
-/** PC だけの画面か。⚠️ ヘッダーの画面はスマホに出していない（Header.tsx は PC だけ描く） */
+/** PC だけの画面か。⚠️ ヘッダーの画面はスマホに出していない（v2.2.340 から左のメニューに移したが、menuDefaults.ts で sp: false） */
 const isPcOnly = (screen: GuideScreen): boolean => screen.pcOnly === true || screen.header !== undefined;
 
 /**

@@ -14,8 +14,6 @@ export const MN_CSS = `
 .mn_logo img { width: 100%; display: block; }
 .mn_ver { position: absolute; right: 6px; bottom: 2px; font-size: 10px; color: #1f2937; white-space: nowrap; }
 .mn_ver span { font-size: 8px; }
-.mn_logo_mini { display: flex; align-items: center; justify-content: center; height: 34px; margin: 2px 2px 10px; border-radius: 8px;
-                background: #fff; color: #1e3a5f; font-weight: 800; cursor: pointer; flex-shrink: 0; }
 
 .mn_group { display: flex; flex-direction: column; gap: 2px; }
 .mn_head { appearance: none; border: none; background: transparent; width: 100%; display: flex; align-items: center; gap: 6px;
@@ -34,6 +32,7 @@ export const MN_CSS = `
 .mn_root .mn_item.category_menu:focus-visible { outline: 2px solid #93c5fd; outline-offset: -2px; }
 .mn_root .mn_item.category_menu.selected { background: #3b82f6; color: #fff; font-weight: 700; font-size: 12px; }
 .mn_icon { width: 16px; text-align: center; flex-shrink: 0; color: #fff; font-size: 12px; }
+span.mn_icon { display: inline-flex; align-items: center; justify-content: center; }
 .mn_label { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 auto; }
 .mn_lock { font-size: 9px; opacity: .7; flex-shrink: 0; }
 .mn_pending { font-size: 8px; padding: 1px 4px; border-radius: 3px; background: rgba(255,255,255,.2); flex-shrink: 0; }

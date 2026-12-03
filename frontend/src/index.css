@@ -174,8 +174,10 @@ textarea::placeholder {
   /* v2.2.227: メニューは画面に固定し、右側のスクロールと一緒に動かさない。はみ出た分はメニューの中でスクロール（components/Menu.tsx）
      ⚠️ fixed にすると右側が幅のぶんずれるため sticky。上はヘッダーの高さ（Header.tsx が --header-h に入れる。App.tsx の paddingTop と同じ） */
   position: sticky;
-  top: calc(var(--header-h, 30px) + 6px);
-  height: calc(100vh - var(--header-h, 30px) - 6px);
+  /* ⚠️ v2.2.340 ヘッダーとのすきまを無くす：App.tsx の余白（ヘッダーの高さ + 6px）のうち 6px を詰めて、ヘッダーのすぐ下から始める（右側の本文の余白はそのまま） */
+  margin-top: -6px;
+  top: var(--header-h, 30px);
+  height: calc(100vh - var(--header-h, 30px));
   align-self: flex-start;
   flex-shrink: 0;
 }

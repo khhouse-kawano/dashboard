@@ -46,7 +46,8 @@ import { openDailyAction } from '../DailyAction';
  * ─────────────────────────────────────────────
  * ⚠️ v2.2.240 まではヘッダーのモーダルで開いていた。v2.2.241 から App.tsx のルートで開くページにした。
  * ⚠️ ここが1か所の元。次の3つがこの一覧を読む（⚠️ 片方だけに足さない）:
- *   ・Header.tsx … メニューの項目（allow が false の項目は出さない）
+ *   ・menu/Menu.tsx … 左のメニュー（v2.2.340 からヘッダーのメニューはここへ移した。URL で引き、allow が false の項目は出さない）
+ *     ⚠️ 画面を足したら menu/menuDefaults.ts にも項目を足す（allow があれば admin: true）
  *   ・App.tsx    … ルート（HeaderPage が allow を確かめ、false なら「権限がありません」を出す）
  *   ・guide/guideScreens.ts … 業務ガイドの「画面を開く」（⚠️ authority・divisions を allow と同じ条件にそろえる）
  *
@@ -55,10 +56,11 @@ import { openDailyAction } from '../DailyAction';
  * ─────────────────────────────────────────────
  */
 
+/**
+ * 以前のヘッダーのメニューの名前。⚠️ v2.2.340 から画面には出さない（左のメニューの見出しは menu/menuDefaults.ts）。
+ *   ⚠️ 業務ガイド（guideScreens.ts の header）が `メニュー/項目` で画面を引く鍵として残している。⚠️ 変えないこと。
+ */
 export type MenuKey = 'システム管理' | '反響管理' | '他社動向' | '架電状況' | '活動サマリー' | '公式アンバサダー' | '紹介キャンペーン' | '集客イベント' | 'Google口コミ';
-
-/** ヘッダーに並べる順 */
-export const MENU_KEYS: MenuKey[] = ['システム管理', '反響管理', '他社動向', '活動サマリー', '架電状況', '公式アンバサダー', '紹介キャンペーン', '集客イベント', 'Google口コミ'];
 
 /**
  * 他社動向メニューの最後に出す項目。
@@ -226,7 +228,3 @@ export const canOpenScreen = (screen: HeaderScreen, access: ScreenAccess): boole
 /** `メニュー/項目`（⚠️ メニューの無い画面は項目名だけ）で引く。⚠️ 業務ガイド（guideScreens.ts の header）が使う */
 export const headerScreenOf = (key: string): HeaderScreen | undefined =>
     HEADER_SCREENS.find((s) => (s.menu ? `${s.menu}/${s.item}` : s.item) === key);
-
-/** メニューの項目（⚠️ 見られない項目は除く） */
-export const menuItemsOf = (menu: MenuKey, access: ScreenAccess): HeaderScreen[] =>
-    HEADER_SCREENS.filter((s) => s.menu === menu && canOpenScreen(s, access));
