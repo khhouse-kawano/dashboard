@@ -11,7 +11,7 @@ import { SAAS_CONTROL_CSS } from '../../components/saasControlStyle';
  *   ⚠️ 色や大きさをここで写さない（顧客DB を直せば全部の画面がそろう）。
  * ⚠️ 中の部品は顧客DB と同じ書き方にする：選択は <div className="m-1"><select className="target">、ボタンは rk_btn（rk_btn_ghost）＋ m-1、
  *   右の説明は <span className="sc_note">、「〜」は <span className="sc_tilde">。
- * ⚠️ 使っている画面：ISカレンダー
+ * ⚠️ 使っている画面：ISカレンダー・4半期サマリー
  *
  * @example
  *   <ControlCard title="架電履歴カレンダー" icon="fa-headset" extra={<DataLoading variant="inline" />}>

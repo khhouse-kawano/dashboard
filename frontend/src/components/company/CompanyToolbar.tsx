@@ -72,9 +72,10 @@ const CompanyToolbar = ({ category, targetYear, divisionArray, sectionList, shop
                             <option key={index} value={shop.shop}>{shop.brand === 'KHF' && `${shop.division}_`}{shop.shop}</option>)}
                     </select>
                 </div>
-                {/* ⚠️ v2.2.312 ランキング・4半期サマリーは全部の事業の数字を使うので、読み終えるまで押せない */}
+                {/* ⚠️ v2.2.312 ランキングは全部の事業の数字を使うので、読み終えるまで押せない */}
                 {hasSummary && <button type="button" className={btnClass} onClick={onRanking} disabled={loading} title={loading ? '全部の事業を読み終えると押せます' : undefined}>契約棟数ランキング</button>}
-                {hasSummary && <button type="button" className={btnClass} onClick={onQuarter} disabled={loading} title={loading ? '全部の事業を読み終えると押せます' : undefined}>4半期サマリー</button>}
+                {/* ⚠️ v2.2.337 4半期サマリーはページ（自分で ② から読む）。読み込み中でも押せる */}
+                {hasSummary && <button type="button" className={btnClass} onClick={onQuarter}>4半期サマリー</button>}
                 <label className="sc_check"><input type="checkbox" checked={showLastYear} onChange={onLastYear} />昨年実績を表示</label>
                 <label className="sc_check"><input type="checkbox" checked={showCancel} onChange={onCancel} />キャンセル数を表示</label>
                 {canMerge && <label className="sc_check"><input type="checkbox" checked={showMulti} onChange={onMulti} />併売店をまとめる</label>}
