@@ -337,6 +337,48 @@ export const LOST_FIELDS: LostField[] = [
     { key: LOSE_REASON_KEY, blocksSave: true },
 ];
 
+/**
+ * 失注（競合負け）で、保存のときだけ必須にする項目（v2.2.335）。
+ *
+ * ⚠️⚠️ **「要回答」（`missingLostFields`・失注一覧・メニューのバッジ）には入れない。**
+ *   ⚠️ 入れると、今ある競合負けのお客様が全員「今後の対策 未入力」で要回答に積み上がる
+ *     （2026-09-18 に一覧から外したのと同じ理由）。② の menu.ts・① の menu.php も直す必要が出る。
+ *   ⚠️ そのため `LOST_FIELDS` には足さず、`statusRequiredError` だけが見る。
+ * ⚠️ 今後の対策は「IS架電時に聞き取り」のチェックでも埋まる（`IS_HEARD_TEXT`。TableStatus.tsx）。
+ */
+export const LOST_SAVE_ONLY_FIELDS: LostField[] = [
+    { key: COUNTERMEASURE_KEY, blocksSave: true },
+];
+
+/**
+ * 「IS架電時に聞き取り」（v2.2.335）。インサイドセールスの架電で競合負けが分かり、商談をしていないとき。
+ * ⚠️ チェックを入れると今後の対策（competitor_countermeasure）にこの文が入る。⚠️ 新しい列は作らない。
+ *   チェックが付いているかは「今後の対策にこの文が入っているか」で決める（`hasIsHeard`）。
+ */
+export const IS_HEARD_TEXT = 'IS架電時に聞き取り';
+
+/** 今後の対策に「IS架電時に聞き取り」が入っているか */
+export const hasIsHeard = (countermeasure: unknown): boolean => String(countermeasure ?? '').includes(IS_HEARD_TEXT);
+
+/**
+ * チェックを付けた・外したときの今後の対策。
+ * ⚠️ 付ける：空ならこの文だけ、書いてあれば次の行に足す。⚠️ 外す：この文の行（またはこの文）を消し、残りはそのまま。
+ * ⚠️ 文字列の 'null' は空として扱う（isBlank）。
+ */
+export const toggleIsHeard = (countermeasure: unknown, checked: boolean): string => {
+    const text = isBlank(countermeasure) ? '' : String(countermeasure);
+    if (checked) {
+        if (hasIsHeard(text)) return text;
+        return text.trim() === '' ? IS_HEARD_TEXT : `${text.replace(/\s+$/, '')}\n${IS_HEARD_TEXT}`;
+    }
+    return text
+        .split('\n')
+        .filter((line) => line.trim() !== IS_HEARD_TEXT)
+        .map((line) => line.split(IS_HEARD_TEXT).join(''))
+        .join('\n')
+        .trim();
+};
+
 /** ⚠️ 契約済みで埋めてほしい項目。⚠️ 勝因だけが必須（2026-09-17 の指示） */
 export const WIN_FIELDS: LostField[] = [
     { key: WIN_REASON_KEY, blocksSave: true },
@@ -420,7 +462,8 @@ export const statusRequiredError = (
     if (status === '契約済み') return firstMissing(WIN_FIELDS);
 
     if (status === '失注' && information[LOST_REASON_KEY] === LOST_TO_COMPETITOR) {
-        return firstMissing(LOST_FIELDS);
+        // ⚠️ v2.2.335 今後の対策も保存のときは必須（要回答には入れない。LOST_SAVE_ONLY_FIELDS のコメント）
+        return firstMissing([...LOST_FIELDS, ...LOST_SAVE_ONLY_FIELDS]);
     }
 
     return null;

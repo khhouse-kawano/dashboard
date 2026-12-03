@@ -684,6 +684,8 @@ const DatabaseOrder = ({ onReload }: Props) => {
                             <select className="target" value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)}>
                                 <option value="">ステータスを選択</option>
                                 <option value="見込み">見込み</option>
+                                {/* ⚠️ v2.2.335 注文の顧客情報のステータスに足した（TableStatus.tsx） */}
+                                <option value="中長期管理">中長期管理</option>
                                 <option value="契約済み">契約済み</option>
                                 <option value="失注">失注</option>
                                 <option value="会社管理">会社管理</option>

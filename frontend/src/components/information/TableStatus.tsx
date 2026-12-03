@@ -4,9 +4,9 @@ import { inputStyle } from '../../utils/informationUtils';
 import { dateFormate } from '../../utils/informationUtils';
 import { UNKNOWN_COMPETITOR, requiredStyle } from '../../utils/informationUtils';
 import {
-    COUNTERMEASURE_KEY, LOSE_REASON_KEY, LOST_DETAIL_KEY, LOST_REASON_KEY, LOST_REASON_OPTIONS,
+    COUNTERMEASURE_KEY, IS_HEARD_TEXT, LOSE_REASON_KEY, LOST_DETAIL_KEY, LOST_REASON_KEY, LOST_REASON_OPTIONS,
     LOST_TO_COMPETITOR, PRICE_GAP_KEY, PRICE_GAP_UNIT, RIVAL_CAMPAIGN_KEY,
-    SALES_PERSON_KEY, WIN_REASON_KEY, isBlank, lostFieldLabel,
+    SALES_PERSON_KEY, WIN_REASON_KEY, hasIsHeard, isBlank, lostFieldLabel, toggleIsHeard,
 } from '../../utils/informationUtils';
 import AuthContext from '../../context/AuthContext';
 import TableInput from './TableInput';
@@ -187,7 +187,9 @@ const TableStatus = ({ information, setInformation, idMapping, setShowLostReason
         type: 'text' | 'number' | 'textarea',
         placeholder = '',
         /** 欄の右に出す単位。⚠️ **空なら出さない**（textarea では使わない） */
-        unit = ''
+        unit = '',
+        /** textarea の右に置く部品（v2.2.335。今後の対策の「IS架電時に聞き取り」） */
+        side: React.ReactNode = null
     ) => {
         /**
          * ⚠️⚠️ **見出しは `LOST_FIELDS` / `WIN_FIELDS` の label を引く。**
@@ -211,12 +213,15 @@ const TableStatus = ({ information, setInformation, idMapping, setShowLostReason
                     {required && empty && <i className="fa-solid fa-triangle-exclamation text-danger ms-2"></i>}
                 </div>
                 {type === 'textarea' ? (
-                    <textarea
-                        placeholder={placeholder}
-                        style={{ fontSize: '12px', borderRadius: '5px', border: '1px solid #cfcfcf', width: '100%', height: '60px', padding: '8px', resize: 'none' }}
-                        value={value}
-                        onChange={(e) => change(e.target.value)}
-                    ></textarea>
+                    <div className="d-flex align-items-start gap-3">
+                        <textarea
+                            placeholder={placeholder}
+                            style={{ fontSize: '12px', borderRadius: '5px', border: '1px solid #cfcfcf', width: '100%', height: '60px', padding: '8px', resize: 'none' }}
+                            value={value}
+                            onChange={(e) => change(e.target.value)}
+                        ></textarea>
+                        {side}
+                    </div>
                 ) : (
                     <div className="d-flex align-items-center gap-2">
                         <input
@@ -242,6 +247,23 @@ const TableStatus = ({ information, setInformation, idMapping, setShowLostReason
             </div>
         );
     };
+
+    /**
+     * 「IS架電時に聞き取り」（v2.2.335。今後の対策の右）。
+     * ⚠️ インサイドセールスの架電で競合負けが分かり、商談をしていないとき用。チェックを入れると今後の対策にこの文が入り、必須も満たす。
+     * ⚠️ チェックの状態は今後の対策の文から決める（列は増やさない。informationUtils の hasIsHeard / toggleIsHeard）。
+     */
+    const isHeard = hasIsHeard(information[COUNTERMEASURE_KEY]);
+    const isHeardCheck = (
+        <div className="form-check text-nowrap mt-1">
+            <input className="form-check-input" type="checkbox" id="is-heard" checked={isHeard} style={{ cursor: 'pointer' }}
+                onChange={(e) => {
+                    const checked = e.target.checked;
+                    setInformation(prev => ({ ...prev, [COUNTERMEASURE_KEY]: toggleIsHeard(prev[COUNTERMEASURE_KEY], checked) }));
+                }} />
+            <label className="form-check-label text-dark" htmlFor="is-heard" style={{ fontSize: '12px', cursor: 'pointer' }}>{IS_HEARD_TEXT}</label>
+        </div>
+    );
 
     return (
         <>
@@ -270,6 +292,8 @@ const TableStatus = ({ information, setInformation, idMapping, setShowLostReason
                             <option value="解約">解約</option>
                         </> : <>
                             <option value='見込み'>見込み</option>
+                            {/* ⚠️ v2.2.335 注文だけ。⚠️ 中古もこの選択肢を使うので category で分ける */}
+                            {isOrder && <option value='中長期管理'>中長期管理</option>}
                             <option value='会社管理'>会社管理</option>
                             <option value='失注'>失注</option>
                             <option value='重複'>重複</option>
@@ -404,15 +428,15 @@ const TableStatus = ({ information, setInformation, idMapping, setShowLostReason
                                     {freeField(SALES_PERSON_KEY, false, 'text', '競合の営業担当者名')}
                                     {/**
                                       * ⚠️⚠️ **2026-09-18 に価格差・今後の対策の必須をやめた**（指示）。
-                                      *   ⚠️ 必須は ⚠️ **他決理由と敗因の2つだけ**である。
-                                      *   ⚠️ ⚠️ **判定は informationUtils の `LOST_FIELDS.blocksSave`。**
+                                      *   ⚠️ v2.2.335 で今後の対策だけ**保存のときの必須**に戻した（要回答には入れない）。
+                                      *   ⚠️ ⚠️ **判定は informationUtils の `LOST_FIELDS` / `LOST_SAVE_ONLY_FIELDS` の blocksSave。**
                                       *     ⚠️ ここの `required` は**見た目の印だけ**なので、
                                       *       ⚠️ **向こうと必ず揃えること。** 食い違うと
                                       *       「必須と出ているのに保存できる」「任意なのに止まる」になる。
                                       */}
                                     {/* ⚠️ 単位は契約済み側と必ず同じにする（同じ列に入るため） */}
                                     {freeField(PRICE_GAP_KEY, false, 'number', '他社との差額', PRICE_GAP_UNIT)}
-                                    {freeField(COUNTERMEASURE_KEY, false, 'textarea', '次に同じ競合と当たったときの対策')}
+                                    {freeField(COUNTERMEASURE_KEY, true, 'textarea', '次に同じ競合と当たったときの対策', '', isHeardCheck)}
                                     {freeField(RIVAL_CAMPAIGN_KEY, false, 'textarea', '他社が実施していた特典・値引きなど')}
                                 </>
                             )}
