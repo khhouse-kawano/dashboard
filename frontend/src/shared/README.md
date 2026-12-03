@@ -29,6 +29,15 @@
 |---|---|---|
 | `sort/staffSorter.ts` | 担当営業を役職の順 → 社員番号の順に並べる（`[...staff].sort(staffSorter())`）。⚠️ `utils/staffSorter.ts` はここを渡し直しているだけ | 全社報告用フォーマット・案件一覧（注文・建売・中古）・架電状況・顧客DB・公式アンバサダー・チームサマリーの担当者ごと |
 
+## userState
+
+ログインしている人ごとに画面の状態を覚える（v2.2.339〜）。② の表 `user_state`（GET `user_state`・POST `user_state_save`）。
+
+| ファイル | 何をするか | 使っている画面 |
+|---|---|---|
+| `userState/UserStateProvider.tsx` | `useUserState('名前', 既定値)` で状態を1つ読み書きする。ログインした人の状態をはじめに1回読み、変えたら少し待ってから保存する。ブラウザにも写しを残し、② に届かないときは写しで動く。⚠️ App.tsx で1回だけ置く（AuthProvider の中） | 左のメニュー（見出しの開閉・幅・アイコンだけの表示） |
+| `userState/keys.ts` | 使える名前と中身の型（`UserStateMap`）。⚠️ 新しい状態を足すときは、ここと ② の `features/userState.ts` の `USER_STATE_KEYS` の両方に足す | ― |
+
 ## ui
 
 | ファイル | 何をするか | 使っている画面 |

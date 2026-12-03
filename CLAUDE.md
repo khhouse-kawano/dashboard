@@ -1,5 +1,6 @@
 # ワークフローと改修ルール
-- 作業開始時に `ReadMeClaude.md` を読み、そこに書かれた内容を今回の依頼として扱うこと。
+- 指示書は `DRAFT.md`（リポジトリ直下）。「**要件読んで**」と言われたら `DRAFT.md` を読み、そこに書かれた内容を今回の依頼として扱うこと。
+  - ⚠️ 2026-12-03 から。以前の指示書 `ReadMeClaude.md` は使わない（「指示書読んで」と言われたときも `DRAFT.md` を読む）。
   - このファイルは毎回上書きされる。**過去の依頼は残っていない前提で読む**こと。書かれていないものは対象外。
   - 依頼が完了しても、このファイルを書き換えたり消したりしないこと（次の依頼を書くのは利用者側）。
 - 複雑なタスクや既存コードの改修を行う際は、必ず事前に変更計画を提示し、ユーザーの承認（許可）を得てから実装に着手すること。（`/away`（離席モード）で起動されたときも同じ。）
@@ -60,8 +61,9 @@ MSYS_NO_PATHCONV=1 docker exec dashboard-mariadb-db-1 sh -c 'mariadb --default-c
   - 記事どうしのリンクは `[[タイトル]]`。
   - 画面を開くボタンは `[[画面:名前]]`（v2.2.196〜）。名前は `frontend/src/components/guide/guideScreens.ts` の `GUIDE_SCREENS` のキー。画面を説明する記事には最初の段落の下に置く。
     - 本文に画面の名前（`「顧客DB」`・`[[顧客DB]]`・かぎかっこ無しの初出）が出ると、表示のときに小さい「開く」ボタンが自動で付く（GuideMarkdown.tsx の expandMentions）。
-- ⚠️ **画面（ページ・ヘッダーのメニューの項目）を追加・改名したら、`GUIDE_SCREENS` にも登録・修正する**（ページは Menu.tsx の `MENU_CONFIG`、メニューは Header.tsx の `menuMapping` と同じ条件にそろえる）。⚠️ キーの行は `    '名前': {` の形を崩さない（記事のスクリプトがこの形で名前を読む）。
+- ⚠️ **画面（ページ・ヘッダーのメニューの項目）を追加・改名したら、`GUIDE_SCREENS` にも登録・修正する**（ページは menu/menuDefaults.ts の `MENU_DEFAULTS`（v2.2.339〜。以前は Menu.tsx の `MENU_CONFIG`）、メニューは Header.tsx の `menuMapping` と同じ条件にそろえる）。⚠️ キーの行は `    '名前': {` の形を崩さない（記事のスクリプトがこの形で名前を読む）。
   - `> 注意：` は黄色、`> 要確認：` は赤（社内ルールなど現場で確かめること）、それ以外の `>` は緑の枠になる。
+- ⚠️ **左のメニューに項目を足す・直すとき（v2.2.339〜）**は、`frontend/src/components/menu/menuDefaults.ts` を直し、`node backend-express/node_modules/tsx/dist/cli.mjs backend/scripts/menu/build-menu-sql.ts` の出力を**その版の update_log の SQL の末尾に入れて**ローカルにも流す（表 `menu_item`。原稿に無い項目は消える）。`GUIDE_SCREENS` と業務ガイドの記事「左のメニュー」もそろえる。
 
 ## 画面を GET 化するとき（v2.2.291〜）
 顧客の件数が膨大になってきたため、一覧の画面は順に GET 化する（全件をブラウザに送って画面で絞るのをやめ、② で絞り込み・ページ分けして1ページ分だけ返す）。手本は `frontend/src/components/database/DatabaseKaeru.tsx`・`DatabaseOrder.tsx` と ② の `backend-express/src/features/database/list.ts`。

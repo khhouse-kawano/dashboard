@@ -29,7 +29,9 @@ import KengakuCloud from "./components/KengakuCloud";
 import ActiveUser from "./components/ActiveUser";
 import { GoogleMapContext } from "./context/GoogleMapContext";
 import { useJsApiLoader } from "@react-google-maps/api";
-import MenuD from "./components/Menu";
+import MenuD from "./components/menu/Menu";
+import MenuShell from "./components/menu/MenuShell";
+import { UserStateProvider } from "./shared/userState/UserStateProvider";
 import Dev from "./components/Dev";
 import Header from "./components/header/Header";
 import HeaderPage from "./components/header/HeaderPage";
@@ -87,7 +89,10 @@ export default function App() {
       <GoogleOAuthProvider clientId={clientId || ""}>
         <Router basename="/dashboard">
           <AuthProvider>
-            <AppInner />
+            {/* ⚠️ v2.2.339 ユーザーごとの画面の状態（メニューの開閉・幅など。shared/userState/）。⚠️ ログインの情報（AuthContext）を使うので AuthProvider の中 */}
+            <UserStateProvider>
+              <AppInner />
+            </UserStateProvider>
           </AuthProvider>
         </Router>
       </GoogleOAuthProvider>
@@ -162,10 +167,10 @@ function AppInner() {
           */}
         <div className="d-flex" style={{ paddingTop: 'calc(var(--header-h, 30px) + 6px)' }}>
           {currentPath !== '/home' && currentPath !== '/login' && <>
-            {/* PC用メニュー */}
-            <div className="modal_menu">
-              <MenuD key={menuKey} onReload={reload} />
-            </div>
+            {/* PC用メニュー（⚠️ v2.2.339 幅のつまみ・アイコンだけの表示は MenuShell。⚠️ 件数の札は reloadKey で読み直す） */}
+            <MenuShell>
+              <MenuD key={menuKey} reloadKey={menuKey} />
+            </MenuShell>
 
             {/* スマホ用ヘッダー */}
             <div className="header_sp">
@@ -182,11 +187,13 @@ function AppInner() {
 
             {/* スマホ用メニュー */}
             <div className={`modal_menu_sp ${open ? "open" : ""}`}>
+              {/* ⚠️ v2.2.339 メニューが紺になったので、閉じる × は白 */}
               <i
                 className="fa-solid fa-xmark hamburger position-absolute"
+                style={{ color: '#fff' }}
                 onClick={() => setOpen(false)}
               />
-              <MenuD key={menuKey} onReload={reload} />
+              <MenuD key={menuKey} reloadKey={menuKey} sp />
             </div>
 
           </>}
