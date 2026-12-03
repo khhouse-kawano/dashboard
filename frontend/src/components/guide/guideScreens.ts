@@ -47,7 +47,7 @@ const ADMIN = ['Master', 'BrandAdmin'];
 /* ⚠️ build-guide-sql.cjs はこの印から下の `    '名前': {` を読む（GUIDE_SCREENS_BEGIN 〜 END） */
 // GUIDE_SCREENS_BEGIN
 export const GUIDE_SCREENS: Record<string, GuideScreen> = {
-    // ── 左のメニュー（Menu.tsx の MENU_CONFIG と同じ条件）
+    // ── 左のメニュー（menu/menuDefaults.ts の MENU_DEFAULTS と同じ条件。v2.2.339 までは Menu.tsx の MENU_CONFIG）
     '全社報告用フォーマット': { route: '/company', divisions: ['order', 'spec', 'used'] },
     // ⚠️ v2.2.337 ページになった（全社報告用フォーマットの「4半期サマリー」ボタンから）。注文・建売
     '4半期サマリー': { route: '/quarterSummary', divisions: ['order', 'spec'] },

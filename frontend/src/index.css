@@ -169,8 +169,8 @@ textarea::placeholder {
 }
 
 .modal_menu {
-  width: 20%;
-  max-width: 200px;
+  /* ⚠️ v2.2.339 幅はユーザーごとに変えられる（ドラッグ・アイコンだけの表示）。components/menu/MenuShell.tsx が --menu-w と style の width を決める */
+  width: var(--menu-w, 200px);
   /* v2.2.227: メニューは画面に固定し、右側のスクロールと一緒に動かさない。はみ出た分はメニューの中でスクロール（components/Menu.tsx）
      ⚠️ fixed にすると右側が幅のぶんずれるため sticky。上はヘッダーの高さ（Header.tsx が --header-h に入れる。App.tsx の paddingTop と同じ） */
   position: sticky;

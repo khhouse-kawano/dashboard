@@ -6,7 +6,8 @@ import apiClient from '../../utils/apiClient';
 import ClaudeIcon from './claude/ClaudeIcon';
 import { isGuideCategory, openGuide } from '../guide/openGuide';
 import { useGuideScreenReceiver } from '../guide/useGuideScreenReceiver';
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useMenuLayout } from '../menu/menuLayout';
 import { AI_ANALYSIS_AUTHORITY, MENU_KEYS, menuItemsOf } from './headerScreens';
 import type { HeaderScreen } from './headerScreens';
 
@@ -30,6 +31,11 @@ const Header = ({ }) => {
     const canUseClaude = AI_ANALYSIS_AUTHORITY.includes(authority);
 
     const isSp = useIsSp();
+
+    // ⚠️ v2.2.339 左のメニューの ≡（App.tsx が左のメニューを出さない /home・/login では出さない）
+    const { pathname } = useLocation();
+    const { collapsed: menuCollapsed, setCollapsed: setMenuCollapsed } = useMenuLayout();
+    const showMenuToggle = pathname !== '/home' && pathname !== '/login';
 
     /**
      * ヘッダーの実際の高さを下のレイアウトへ伝える。
@@ -112,6 +118,21 @@ const Header = ({ }) => {
                     userSelect: 'none',
                 }}
             >
+                {/* ⚠️ v2.2.339 左のメニューをアイコンだけにする／戻す（menu/menuLayout.ts。ユーザーごとに保存）。⚠️ 左のメニューが無いトップでは出さない */}
+                {showMenuToggle && (
+                    <button
+                        type="button"
+                        onClick={() => setMenuCollapsed(!menuCollapsed)}
+                        className="border-0 bg-transparent px-2 py-1 me-1"
+                        style={{ fontSize: '15px', color: '#1e3a5f', lineHeight: 1 }}
+                        aria-label={menuCollapsed ? 'メニューを開く' : 'メニューをアイコンだけにする'}
+                        aria-pressed={menuCollapsed}
+                        title={menuCollapsed ? 'メニューを開く' : 'メニューをアイコンだけにする'}
+                    >
+                        <i className="fa-solid fa-bars" />
+                    </button>
+                )}
+
                 {/* Claudeによる分析：メニューとは別の独立したボタン（⚠️ v2.2.217 から3つの権限だけ） */}
                 {canUseClaude && (
                     <button

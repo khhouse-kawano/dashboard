@@ -465,6 +465,10 @@ function expressProxyRequests(): array
         'inside_week',
         // ⚠️ v2.2.337: 4半期サマリー（GET。② だけ。features/quarterSummary/）。⚠️ db.php の GET_ALLOWED_REQUESTS にも入れてある
         'quarter_summary',
+        // ⚠️ v2.2.339: 左のメニュー（GET）・ユーザーごとの画面の状態（GET・保存は POST）。② だけ。⚠️ GET の2つは db.php の GET_ALLOWED_REQUESTS にも入れてある
+        'menu_items',
+        'user_state',
+        'user_state_save',
         // ⚠️ v2.2.259: sync の実行結果（② だけ。Master）。⚠️ 書き込み（sync_log:write）は sync が ② へ直接送るので入れない
         'sync_log_list',
         // ⚠️ v2.2.266: 画面のアクセス記録（features/accessLog.ts）。access_log は書き込み（② だけ）、access_log_list は Master
@@ -1077,6 +1081,10 @@ function expressProxyExclusive(): array
         'inside_week',
         // ⚠️ v2.2.337: 4半期サマリー（GET。② だけ）
         'quarter_summary',
+        // ⚠️ v2.2.339: 左のメニュー・ユーザーごとの画面の状態（② だけ）
+        'menu_items',
+        'user_state',
+        'user_state_save',
         // ⚠️ v2.2.259: sync の実行結果（② だけ。Master）。⚠️ 書き込み（sync_log:write）は sync が ② へ直接送るので入れない
         'sync_log_list',
         // ⚠️ v2.2.266: 画面のアクセス記録（② だけ）。⚠️ heartbeat は ① に PHP があるので入れない
