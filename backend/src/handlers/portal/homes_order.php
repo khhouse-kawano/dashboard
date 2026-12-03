@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/portal_money.php';
+
 /** 来場予約の id_homes に付く接頭辞（sync 側 runHomesOrder.ts と対応） */
 const PORTAL_HOMES_RESERVATION_PREFIX = 'reserve_';
 
@@ -72,5 +74,8 @@ function portalHomesToInquiry(array $row): ?array
         'area'             => (string)($row['place_homes'] ?? ''),
         'current_age'      => $ageDate === null ? null : $age,
         'current_age_date' => $ageDate,
+        // ⚠️ v2.2.334 予算・年収（回答のまま）。⚠️ 来場予約の行は sync が別の値を入れていることがあるので portalManYenText で弾く
+        'budget'           => portalManYenText($row['budget_detail_homes'] ?? ''),
+        'annual_income'    => portalManYenText($row['income_homes'] ?? ''),
     ];
 }

@@ -36,6 +36,8 @@ inquiry_id は媒体ごとの接頭辞＋元の ID（例 `suumo…`・`homes…`
 - mail: メールアドレス
 - current_age: 年齢（歳）。反響したときの年齢（v2.2.331）。フォーム（campaign_form:entry）の年齢、HOME'S の age_homes（portal/homes_order.php）、通知メールの「年齢：」（一時的な age_backfill_import）が入る。数として読めない入力（「30代」など）は NULL。顧客DB に取り込むと master_data.current_age に移る
 - current_age_date: current_age がその年齢だった日（反響日。v2.2.331）。画面がこの日からの経過年数を足して今の年齢を出す
+- budget: 予算（万円。v2.2.334）。回答のまま（例「2500～3000万円」「4000万円以上」）。タウンライフ・SUUMO・HOME'S の取込（portal/*_order.php）と事前アンケート（② beforeSurvey/budgetLink.ts。同じメールの空いている反響）が入れる。1〜9 の数字と「万」「円」「億」を含む値だけ。顧客DB に取り込むと master_data.budget に移る。数として読むときは幅のある値を中央値にする（② teamSummary/manYen.ts）
+- annual_income: 年収（万円。v2.2.334）。回答のまま（例「500万円～700万円未満」）。HOME'S の取込と事前アンケートが入れる。顧客DB に取り込むと master_data.customer_contacts_annual_income に移る
 - line_id: LINE ID
 - zip: 郵便番号
 - pref: 都道府県

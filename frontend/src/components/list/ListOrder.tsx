@@ -44,6 +44,8 @@ type InquiryCustomer = {
     awareness_media?: string | null,
     // ⚠️ v2.2.331 年齢（フォームで入力された反響したときの年齢）と、その日（反響日）
     current_age?: number | string | null, current_age_date?: string | null,
+    // ⚠️ v2.2.334 予算・年収（ポータル・事前アンケートの回答のまま。例「2500～3000万円」）
+    budget?: string | null, annual_income?: string | null,
     // 顧客タグ。判定は listTags.ts に集約している
     duplicate_flag: number, gift_flag: number, support_flag: number, black_flag: number,
     // ⚠️ v2.2.276: 事業をまたいだ重複の件数（サーバーが数える。DuplicateBadge.tsx）
@@ -426,6 +428,10 @@ const ListOrder = ({ onReload }: Props) => {
                 // ⚠️ v2.2.331 年齢とその日（反響に入っているときだけ送る。② の masterDataColumns・① の allowed_columns にある）
                 ...filledField('current_age', filteredCustomer.current_age),
                 ...filledField('current_age_date', filteredCustomer.current_age_date),
+                // ⚠️ v2.2.334 予算・年収（入っているときだけ送る。顧客の編集画面は文字のままでも表示できる（moneyUtils の MONEY_TEXT_OK））
+                //   反響に無ければ事前アンケートの答え（アンケートが反響より先に届くと、反響の欄には入らないため）
+                ...filledField('budget', filteredCustomer.budget || targetData?.totalBudget),
+                ...filledField('customer_contacts_annual_income', filteredCustomer.annual_income || targetData?.annualIncome),
                 remarks: targetData ? `反響経路:${filteredCustomer.hp_campaign}／検討時期:${targetData?.considerationStart}\n入居希望時期:${targetData?.desiredMoveIn}／新築検討理由:${targetData?.reasonForConsidering} ${targetData?.reasonOther}\n今後の予定:${targetData?.futurePlan} ${targetData?.futureOther}／希望の広さ:${targetData?.desiredSize}／希望の間取り:${targetData?.desiredLayout}\n重視項目:${targetData?.priorityItem}／入居予定人数:${targetData?.expectedResidents}\n総予算:${targetData?.totalBudget}／返済額:${targetData?.monthlyRepayment}\n前年度の年収:${targetData?.annualIncome}／勤続年数:${targetData?.yearsOfService}\n年収がある方：${targetData?.otherIncomePerson}／年収がある方の年収:${targetData?.otherAnnualIncome}\n自己資金:${targetData?.ownFunds}／その他ローン:${targetData?.otherLoans}\n当日したいこと:${targetData?.thingsToDo} ${targetData?.thingsToDoOther}／新居の希望:${targetData?.housingType} ${targetData?.housingTypeOther}\n希望の土地エリア:${targetData?.landArea}／紹介者:${targetData?.referrerName}`
                     : '',
                 reserved_interview: filteredCustomer.reserved_date || '',

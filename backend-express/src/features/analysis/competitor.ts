@@ -4,6 +4,7 @@ import { asDate, PHASES } from './columns';
 import { STAFF_SQL } from './dimensions';
 import { query } from '../../db/pool';
 import type { SqlParam } from '../../db/pool';
+import { isManYenRange, manYenOf } from '../teamSummary/manYen';
 
 /**
  * 競合分析用のデータ（注文事業 / 建売分譲事業）。
@@ -363,7 +364,8 @@ const budgetBand = (value: string): string => {
   const digits = value.replace(/[^0-9]/gu, '');
   if (digits === '') return '未入力';
 
-  let amount = Number(digits);
+  // ⚠️ v2.2.334 「2500～3000万円」のような幅のある値は中央値（数字をつなげると 25003000 になる）
+  let amount = isManYenRange(value) ? (manYenOf(value) ?? 0) * 10000 : Number(digits);
   // ⚠️ 「4000」のような万円単位の入力を円に直す
   if (amount < 100000) amount *= 10000;
 

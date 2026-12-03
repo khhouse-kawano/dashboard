@@ -50,7 +50,7 @@ source: 改修
 - customer_contacts_employer_name: 勤務先名
 - customer_contacts_employer_address: 勤務先住所
 - customer_contacts_years_of_service: 勤続年数
-- customer_contacts_annual_income: 年収
+- customer_contacts_annual_income: 年収（万円）。⚠️ v2.2.334 から幅のある回答（例「500万円～700万円未満」）も文字のまま入る（顧客の編集画面・反響の取込・事前アンケート）。数字だけの入力は万円の数字で保存する（moneyUtils.ts）。数として読むときは幅のある値を中央値にする（② teamSummary/manYen.ts）
 - customer_contacts_count [推論]: （推定）PGクラウドの家族人数（「0人」「1人」…）。家族は family_info を使う
 - elementary_school_id [推論]: （推定）PGクラウドの小学校区ID
 - junior_high_school_id [推論]: （推定）PGクラウドの中学校区ID
@@ -59,7 +59,7 @@ source: 改修
 - current_contract_type: 現居契約形態（賃貸(アパート) / 持家(戸建) など）
 - current_utility_costs: 現居光熱費（資金計画書の電気代の初期値）
 - current_rent: 現居家賃
-- budget: 予算総額
+- budget: 予算総額（万円）。⚠️ v2.2.334 から幅のある回答（例「2500～3000万円」）も文字のまま入る（顧客の編集画面・反響の取込・事前アンケート）。数字だけの入力は万円の数字で保存する（moneyUtils.ts）。「0万円」は初期値（未入力）。数として読むときは幅のある値を中央値にする（② teamSummary/manYen.ts）
 - land_budget: 土地予算
 - desired_purchase_date [推論]: 購入希望時期（PGクラウド由来）
 - repayment_years: 返済年数

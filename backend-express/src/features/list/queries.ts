@@ -151,7 +151,7 @@ const INQUIRY_SQL: Record<ListCategory, string> = {
            zip, pref, city, town, street, building, brand, shop, sync, staff, area,
            reserved_date, hp_campaign, duplicate, hotlead_url, url_params, landing_params, awareness_media,
            duplicate_flag, gift_flag, support_flag, black_flag, remarks,
-           current_age, current_age_date,
+           current_age, current_age_date, budget, annual_income,
            ${dupCount('order', 'inquiry_customer')}
       FROM inquiry_customer
      WHERE first_name <> ''

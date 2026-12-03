@@ -72,6 +72,23 @@ export const MONEY_SCALE: Record<string, MoneyScale> = {
   land_budget: 'total',
 };
 
+/**
+ * 文字のままでも保存できる項目（v2.2.334）。予算と年収だけ。
+ *
+ * ⚠️ ポータル（タウンライフ・SUUMO・HOME'S）・事前アンケートの回答は「2500～3000万円」のように幅がある。
+ *   数字だけを抜き出すと 25003000 になるので、数字だけの入力でなければ入れたとおりに残す。
+ *   数として読むところ（チームサマリー・資金計画書・競合分析）は ② の teamSummary/manYen.ts で中央値にする。
+ * ⚠️ 数字だけの入力（「2750」「2,750万円」）は今までどおり万円のプレーンな数値にする。
+ */
+export const MONEY_TEXT_OK: ReadonlySet<string> = new Set(['budget', 'customer_contacts_annual_income']);
+
+/** 全角の数字・小数点・カンマを半角に */
+const toHalfDigits = (s: string): string => s.replace(/[０-９．，]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+
+/** 数字だけの金額か（カンマ・空白・「万円」「円」は除いて見る）。例 "2,750万円" は true、"2500～3000万円" は false */
+const isPlainAmount = (s: string): boolean =>
+  /^-?\d+(\.\d+)?$/.test(toHalfDigits(s).replace(/[,\s]/g, '').replace(/万円$/, '').replace(/円$/, ''));
+
 /** 小数の末尾の 0 を落とす。"6.000" → "6"、"1.50" → "1.5" */
 const trimZero = (n: number): string => {
   if (!Number.isFinite(n)) return '';
@@ -101,10 +118,15 @@ const trimZero = (n: number): string => {
  *   ⚠️ 代償として「自己資金は 0 円だと聞き取った」を記録できない。
  *     0 は既定の想定なので実害は無いと判断している。
  */
-export const storedToManYen = (raw: unknown, scale: MoneyScale): string => {
+export const storedToManYen = (raw: unknown, scale: MoneyScale, allowText = false): string => {
   const s = String(raw ?? '');
   // ⚠️ [0-9] ではなく [1-9]。0 だけの値を未入力として弾くため
-  if (!/[1-9]/.test(s)) return '';
+  if (!/[1-9]/.test(toHalfDigits(s))) {
+    // ⚠️ v2.2.334 数字の無い文字（「未定」など）は文字のまま見せる。「0万円」「万円」は今までどおり空
+    return allowText && !/\d/.test(toHalfDigits(s)) ? s.trim().replace(/^万円$/, '') : '';
+  }
+  // ⚠️ v2.2.334 文字のまま（例「2500～3000万円」）。欄の後ろに「万円」と出るので、末尾の「万円」だけ外して見せる（保存で付け直す）
+  if (allowText && !isPlainAmount(s)) return s.trim().replace(/万円$/, '');
 
   // カンマと単位を落とす。⚠️ 「万円」を先に消さないと「万」が残る
   const cleaned = s.replace(/,/g, '').replace(/万円/g, '').replace(/円/g, '');
@@ -130,9 +152,12 @@ export const storedToManYen = (raw: unknown, scale: MoneyScale): string => {
  * ⚠️ 空入力は空文字で返す。0 にしてはいけない
  *   （未入力の欄が「0万円」で埋まり、聞き取り済みと区別できなくなる）。
  */
-export const manYenToStored = (input: unknown): string => {
-  const s = String(input ?? '').trim();
+export const manYenToStored = (input: unknown, allowText = false): string => {
+  // ⚠️ v2.2.334 予算・年収は全角の数字も半角に直す（直さないと「２７５０」が空で保存される）
+  const s = (allowText ? toHalfDigits(String(input ?? '')) : String(input ?? '')).trim();
   if (s === '') return '';
+  // ⚠️ v2.2.334 数字だけでない入力は、入れたとおりに残す。数字で終わるとき（「2500～3000」）は欄の単位の「万円」を付ける
+  if (allowText && !isPlainAmount(s)) return /\d$/.test(toHalfDigits(s)) ? `${s}万円` : s;
 
   const num = Number.parseFloat(s.replace(/,/g, '').replace(/[^\d.-]/g, ''));
   if (!Number.isFinite(num)) return '';

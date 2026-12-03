@@ -215,7 +215,7 @@ const TeamSummary: React.FC = () => {
                         <div className="ts_card" id="ts_staff">
                             <div className="ts_card_head">
                                 <span className="ts_card_title">担当者ごと（月別）</span>
-                                <span className="ts_note">商談記録の日付で数えます（初回面談＝来場、2回目以降面談＝次アポ、{division === 'spec' ? '自社契約・仲介契約' : '契約'}＝契約）。記録に担当者が無いときは、そのお客様の担当営業</span>
+                                <span className="ts_note">商談記録の日付で数えます（初回面談＝来場、2回目以降面談＝次アポ、{division === 'spec' ? '自社契約・仲介契約' : '契約'}＝契約）。記録に担当者が無いときは、そのお客様の担当営業。出すのは全社報告に出す営業（その年度・対象の店舗）で、はじめは役職順</span>
                             </div>
                             {showStaff
                                 ? <StaffTable data={staff.data} loading={staff.loading} error={staff.error} />

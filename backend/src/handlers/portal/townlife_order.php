@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/portal_money.php';
+
 /**
  * タウンライフ（注文事業）の 1 レコードを inquiry_customer 用の連想配列へ変換する。
  * 移植元 api/townlife.php をベースにしつつ、住所は pref/city/street に分解せず
@@ -38,6 +40,8 @@ function portalTownlifeToInquiry(array $row): ?array
         'brand'            => (string)($row['shop_townlife'] ?? ''),
         'shop'             => (string)($row['shop'] ?? ''),
         'area'             => (string)($row['place_detail_townlife'] ?? ''),
+        // ⚠️ v2.2.334 予算（回答のまま。タウンライフは年収を聞かない）。⚠️ 列は全行で同じにする（INSERT の列は1行目から決まる）
+        'budget'           => portalManYenText($row['budget_townlife'] ?? ''),
     ];
 }
 
