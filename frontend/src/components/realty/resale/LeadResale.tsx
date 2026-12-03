@@ -695,10 +695,7 @@ const LeadResale = () => {
             {/* ヘッダー */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '12px', borderBottom: '1px solid #dee2e6', paddingBottom: '12px', marginBottom: '16px' }}>
                 <div>
-                    <h1 style={{ fontSize: '14px', fontWeight: 'bold', color: '#495057', letterSpacing: '0.5px', margin: 0 }}>
-                        <i className="bi bi-arrow-repeat me-2" style={{ color: '#0d6efd' }}></i>買取再販案件管理
-                    </h1>
-                    <p style={{ fontSize: '11px', color: '#6c757d', margin: '4px 0 0' }}>
+                    <p style={{ fontSize: '11px', color: '#6c757d', margin: 0 }}>
                         自社買取（仕入）〜リフォーム〜再販売までの収支と、宅建業者の棚卸資産特例に基づく消費税インボイス控除を一元管理します。
                     </p>
                 </div>

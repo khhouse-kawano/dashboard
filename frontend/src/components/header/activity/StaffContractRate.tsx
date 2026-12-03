@@ -303,7 +303,6 @@ const StaffContractRate = () => {
                 .sc_wrap { font-size: 13px; color: #1f2937;
                            padding: 4px clamp(16px, 3vw, 48px) 28px; }
                 .sc_head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-                .sc_title { font-weight: 700; font-size: 15px; letter-spacing: .02em; }
                 .sc_note { font-size: 11px; color: #6b7280; }
 
                 /* ⚠️ 絞り込みバー。⚠️ GoogleReview の gr_bar に合わせてある */
@@ -384,10 +383,6 @@ const StaffContractRate = () => {
             `}</style>
 
             <div className="sc_head mb-2">
-                <span className="sc_title">
-                    <i className="fa-solid fa-ranking-star me-2 text-danger" aria-hidden="true" />
-                    営業別 契約率
-                </span>
                 <span className="sc_note">
                     {DEPARTMENTS.find(d => d.value === department)?.division}
                     {period === '' ? '' : ` / ${period}年度`}（報告対象）

@@ -1,7 +1,7 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import apiClient from '../../../utils/apiClient';
 import AuthContext from '../../../context/AuthContext';
-import ClaudeIcon, { CLAUDE_ORANGE } from '../claude/ClaudeIcon';
+import { CLAUDE_ORANGE } from '../claude/ClaudeIcon';
 import { toLocalDate } from '../../../utils/toLocalDate';
 
 /**
@@ -321,7 +321,6 @@ const CompetitorAnalysisReports = ({ embedded = false }: Props) => {
                              display: flex; flex-direction: column; min-height: 0; flex: 1; gap: 12px; }
 
                 .car_head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-                .car_title { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 3px; }
                 .car_note { font-size: 11px; color: #6b7280; line-height: 1.6; }
 
                 .car_bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
@@ -400,10 +399,6 @@ const CompetitorAnalysisReports = ({ embedded = false }: Props) => {
 
             <div className="car_inner">
                 <div className="car_head">
-                    <span className="car_title">
-                        <ClaudeIcon height={16} />
-                        による競合分析
-                    </span>
                     <span className="car_note">
                         Claude Desktop で作成した分析レポートを保存して閲覧します。
                         {/* ⚠️ 課金が発生しないことを明記する。以前は画面から実行していた */}

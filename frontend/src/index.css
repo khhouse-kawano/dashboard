@@ -182,6 +182,23 @@ textarea::placeholder {
   flex-shrink: 0;
 }
 
+/* ⚠️ v2.2.342 画面の上のラベル（components/menu/MenuPageLabel.tsx）とページを縦に並べる枠（App.tsx）。メニューの右の残りの幅をとる */
+.pl_main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* ⚠️ 各画面の .content は「全体の幅 − メニューの幅」（SearchBox.css）。この枠がすでにメニューの右の幅なので 100% にする */
+.pl_main > .content {
+  width: 100%;
+}
+/* ⚠️ .content は高さ 100vh（SearchBox.css）。上のラベルの分（--pl-h。スマホは 0）を引き、ページ全体が縦にはみ出さないようにする。
+   ⚠️ .content.company などの 100vh より強くするため .content を2つ重ねている */
+.pl_main > .content.content {
+  height: calc(100vh - var(--pl-h, 0px));
+}
+
 @media screen and (min-width: 769px) {
   .modal_menu_sp {
     display: none;

@@ -573,9 +573,6 @@ const DatabaseKaeru = ({ }: Props) => {
             <style>{DBK_CSS}</style>
             <style>{RECORD_CSS}</style>
             <div className='content database bg-white rk_wrap dbk_wrap'>
-                <div className="rk_head">
-                    <span className="rk_title">顧客DB（建売分譲事業）</span>
-                </div>
                 <div className='rk_bar dbk_bar'>
                     <div className="m-1">
                         <select

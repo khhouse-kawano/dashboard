@@ -348,7 +348,6 @@ const BaikaiMonthly: React.FC = () => {
         <div className="rlt-page rlt-bm">
             <style>{REALTY_CSS + STYLE}</style>
             <div className="rlt-head">
-                <h1><i className="fa-solid fa-chart-column me-2" style={{ color: '#0d6efd' }}></i>月次媒介管理</h1>
                 <p className="rlt-sub">媒介契約日（初回獲得日）＝計上月。更新しても獲得月は動きません。媒介台帳から自動集計。</p>
             </div>
 

@@ -322,9 +322,6 @@ const LeadOpportunity = () => {
         <div className="p-3 p-md-4" style={{ backgroundColor: '#fafbfe', minHeight: '100vh', width: '100%', overflowX: 'auto' }}>
             <div className="d-flex flex-wrap justify-content-between align-items-end mb-3 pb-2 border-bottom" style={{ minWidth: '1200px' }}>
                 <div>
-                    <h4 className="fw-bold text-secondary mb-2" style={{ letterSpacing: '1px' }}>
-                        <i className="bi bi-briefcase me-2 text-primary"></i>商談案件管理
-                    </h4>
                     <div className="text-muted" style={{ fontSize: '12px' }}>
                         1行1案件。成約価格・進捗フェーズ・契約日・決済予定日・リフォーム受注額・粗利は一覧のまま直せます（自動保存）。
                         仲介手数料は成約価格から自動計算（800万円以下＝30万円／超＝価格×3％＋6万円・税抜）。税込10％を併記。

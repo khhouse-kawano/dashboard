@@ -437,7 +437,6 @@ const CompetitorMaterials = () => {
                             display: flex; flex-direction: column; min-height: 0; flex: 1; gap: 12px; }
 
                 .cm_head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-                .cm_title { font-weight: 700; font-size: 15px; letter-spacing: .02em; }
                 .cm_note { font-size: 11px; color: #6b7280; }
 
                 .cm_bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
@@ -566,9 +565,6 @@ const CompetitorMaterials = () => {
 
             <div className="cm_inner">
                 <div className="cm_head">
-                    <div className="cm_title">
-                        <i className="fa-solid fa-file-pdf me-2 text-danger" aria-hidden="true" />他社資料
-                    </div>
                     <div className="cm_note">
                         顧客詳細の「他社資料」で登録された PDF を、種別と他社ごとにまとめて表示します。
                         チラシはこの画面から登録できます。

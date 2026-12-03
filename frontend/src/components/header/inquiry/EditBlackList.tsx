@@ -273,7 +273,6 @@ const EditBlackList = () => {
                              display: flex; flex-direction: column; min-height: 0; flex: 1; gap: 12px; }
 
                 .ebl_head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-                .ebl_title { font-weight: 700; font-size: 15px; letter-spacing: .02em; }
                 .ebl_note { font-size: 11px; color: #6b7280; }
 
                 .ebl_kpi { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -345,7 +344,6 @@ const EditBlackList = () => {
 
             <div className="ebl_inner">
                 <div className="ebl_head">
-                    <div className="ebl_title">ブラックリスト設定</div>
                     <div className="ebl_note">
                         ここに登録した電話番号・メールアドレスと一致した反響は、反響一覧で赤く表示されます。
                     </div>

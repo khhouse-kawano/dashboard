@@ -326,7 +326,6 @@ const IntroductorySummary = () => {
                             padding: 16px 40px 28px; box-sizing: border-box; }
                 .ics_inner { width: 100%; max-width: 1500px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
                 .ics_head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-                .ics_title { font-weight: 700; font-size: 15px; letter-spacing: .02em; }
                 .ics_note { font-size: 11px; color: #6b7280; }
                 .ics_bar_filter { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap;
                                   background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; }
@@ -384,10 +383,6 @@ const IntroductorySummary = () => {
 
             <div className="ics_inner">
                 <div className="ics_head">
-                    <span className="ics_title">
-                        <i className="fa-solid fa-handshake me-2" style={{ color: '#0f766e' }} aria-hidden="true" />
-                        紹介キャンペーンサマリー
-                    </span>
                     <span className="ics_note">注文・建売・中古の顧客台帳で、媒体が「紹介」の顧客（重複を除く）</span>
                 </div>
 

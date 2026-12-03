@@ -80,7 +80,6 @@ const LandAnalysis = () => {
             `}</style>
             <div className="ld_inner">
                 <div className="ld_head">
-                    <span className="ld_title"><i className="fa-solid fa-magnifying-glass-chart me-2 text-primary" aria-hidden="true" />仕入分析</span>
                     <button className="ld_btn" onClick={() => window.print()}><i className="fa-solid fa-print me-1" aria-hidden="true" />印刷 / PDF</button>
                 </div>
                 <div className="ld_bar">

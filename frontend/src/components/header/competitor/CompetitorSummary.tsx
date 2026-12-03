@@ -200,7 +200,6 @@ const CompetitorSummary: React.FC = () => {
                            height: 100%; display: flex; flex-direction: column;
                            padding: 16px 32px 20px; box-sizing: border-box; }
                 .cs_head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-                .cs_title { font-weight: 700; font-size: 15px; letter-spacing: .02em; }
                 .cs_note { font-size: 11px; color: #6b7280; }
 
                 .cs_bar { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap;
@@ -278,10 +277,6 @@ const CompetitorSummary: React.FC = () => {
             `}</style>
 
             <div className="cs_head mb-2">
-                <span className="cs_title">
-                    <i className="fa-solid fa-building-columns me-2 text-primary" aria-hidden="true" />
-                    競合サマリー
-                </span>
                 {/* ⚠️ 縦に足しても総数行にならない理由を必ず出す */}
                 <span className="cs_note">
                     ※ 1件の案件に競合が複数いる場合、それぞれの行に数えられます（各行の合計は総数と一致しません）

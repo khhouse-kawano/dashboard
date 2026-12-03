@@ -250,7 +250,6 @@ const AfterInterview = ({ name, staff, shop, id }: Props) => {
             {/* 上部ヘッダー領域 */}
             <div className="d-flex align-items-center justify-content-start mb-3">
                 <div className='me-4'>
-                    <h6 className="fw-bold mb-1" style={{ color: '#333', fontSize: '15px' }}>事後アンケート結果</h6>
                     <div className="text-muted fw-bold" style={{ fontSize: '12px' }}>
                         該当データ: {totalItems} 件
                     </div>

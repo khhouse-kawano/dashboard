@@ -499,8 +499,8 @@ const Ranking = ({ showRanking, setShowRanking, customerList, monthArray, staffL
 
     if (asPage) {
         return (
-            <div className="border rounded bg-white overflow-hidden" style={{ maxWidth: '900px' }}>
-                <div className="bg-light fw-bold px-3 py-2" style={{ fontSize: '14px' }}>{title}</div>
+            // ⚠️ v2.2.342 ページ（契約数ランキング）では名前を画面の上のラベル（App.tsx）に出すので、枠の見出しは出さない（モーダルは今までどおり）
+            <div className="border rounded bg-white overflow-hidden pt-2" style={{ maxWidth: '900px' }}>
                 {body}
             </div>
         );

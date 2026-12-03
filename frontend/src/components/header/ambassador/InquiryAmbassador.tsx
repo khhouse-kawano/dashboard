@@ -414,11 +414,6 @@ export const InquiryAmbassador = () => {
             {/* ⚠️ v2.2.205 表の余白（2026-10-21 の指示「横幅いっぱいで見づらい」）。⚠️ この画面だけに効くよう接頭辞 ia_ */}
             <style>{IA_CSS}</style>
             <div className="d-flex align-items-center gap-3 flex-wrap mb-3">
-                <span className="fw-bold" style={{ fontSize: '14px' }}>
-                    <i className="fa-brands fa-instagram me-2 text-danger" aria-hidden="true" />
-                    アンバサダー反響一覧
-                </span>
-
                 {/* ⚠️ 未同期が残っていることが一目で分かるようにする。
                     取り込み漏れは追客漏れに直結する */}
                 {unsyncedCount > 0 && (

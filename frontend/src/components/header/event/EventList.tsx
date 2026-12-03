@@ -239,7 +239,6 @@ const EV_CSS = `
 .ev_wrap { font-size: 13px; color: #1f2937; background: #fff; height: 100%; overflow: auto; padding: 16px 20px 24px; box-sizing: border-box; }
 .ev_sticky { position: sticky; top: -16px; z-index: 5; background: #fff; margin: -16px 0 12px; padding: 16px 0 0; }
 .ev_head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
-.ev_title { font-weight: 700; font-size: 15px; letter-spacing: .02em; }
 .ev_note { font-size: 11px; color: #6b7280; font-variant-numeric: tabular-nums; }
 .ev_bar { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; background: #f8fafc; border: 1px solid #e5e7eb;
           border-radius: 10px; padding: 10px 12px; }
@@ -683,7 +682,6 @@ const EventList = () => {
                     */}
                     <div className="ev_sticky">
                         <div className="ev_head">
-                            <span className="ev_title">集客イベントの反響一覧</span>
                             <span className="ev_note">{loading ? '読み込み中…' : `${filteredData.length.toLocaleString()}件 ／ 全 ${data.length.toLocaleString()}件`}</span>
                         </div>
                         <div className="ev_bar">

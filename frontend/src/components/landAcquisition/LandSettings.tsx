@@ -76,7 +76,6 @@ const LandSettings = () => {
         <div className="ld_wrap">
             <style>{LAND_CSS}</style>
             <div className="ld_inner">
-                <div className="ld_head"><span className="ld_title"><i className="fa-solid fa-gear me-2 text-primary" aria-hidden="true" />仕入設定</span></div>
                 {msg && <div className={msg.ok ? 'ld_ok' : 'ld_error'}>{msg.text}</div>}
 
                 <div className="ld_card">
