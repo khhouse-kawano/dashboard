@@ -200,7 +200,6 @@ export const rateAverage = (pairs: [number, number][]): number | null => {
 
 export const REALTY_CSS = `
 .rlt-page { padding: 4px 8px 24px; }
-.rlt-head h1 { font-size: 14px; font-weight: bold; color: #495057; margin: 0; }
 .rlt-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid #dee2e6; padding-bottom: 10px; margin-bottom: 14px; }
 .rlt-sub { font-size: 11px; color: #6c757d; margin: 0; }
 .rlt-card { background: #fff; border: 1px solid #e9ecef; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,.05); margin-bottom: 16px; }

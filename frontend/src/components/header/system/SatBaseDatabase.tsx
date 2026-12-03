@@ -350,7 +350,6 @@ const SatBaseDatabase = () => {
                            padding: 16px 40px 20px; box-sizing: border-box; }
                 .sb_inner { width: 100%; max-width: 1600px; margin: 0 auto; display: flex; flex-direction: column; min-height: 0; flex: 1; }
                 .sb_head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-                .sb_title { font-weight: 700; font-size: 15px; letter-spacing: .02em; }
                 .sb_note { font-size: 11px; color: #6b7280; }
                 .sb_btn { font-size: 12px; padding: 5px 12px; border: 1px solid #d1d5db; border-radius: 999px;
                           background: #fff; color: #374151; cursor: pointer; white-space: nowrap; }
@@ -402,10 +401,6 @@ const SatBaseDatabase = () => {
             <div className="sb_inner">
                 {/* ⚠️ ボタンは左に並べる（右下の Active users の表示に隠れるため） */}
                 <div className="sb_head mb-2">
-                    <span className="sb_title">
-                        <i className="fa-solid fa-building me-2 text-primary" aria-hidden="true" />
-                        SatBaseサマリー
-                    </span>
                     <button className={`sb_btn${columnPanel ? ' is_on' : ''}`} onClick={() => setColumnPanel(v => !v)}>
                         <i className="fa-solid fa-table-columns me-1" aria-hidden="true" />表示項目（{shownColumns.length}/{COLUMNS.length}）
                     </button>

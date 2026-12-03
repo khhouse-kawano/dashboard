@@ -40,6 +40,16 @@ span.mn_icon { display: inline-flex; align-items: center; justify-content: cente
 .mn_badge { background: #dc2626; color: #fff; font-size: 9px; font-weight: 700; border-radius: 999px; padding: 0 6px; line-height: 1.5; white-space: nowrap; }
 .mn_dot { position: absolute; top: 5px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: #ef4444; }
 
+/* ⚠️ v2.2.342 ブックマーク（MenuNav.tsx）。☆はマウスを乗せた・フォーカスしたときだけ（登録済みはいつも） */
+.mn_head_icon { font-size: 9px; color: #fcd34d; }
+.mn_root .mn_star { margin-left: auto; flex-shrink: 0; opacity: 0; }
+.mn_root .mn_badges + .mn_star { margin-left: 4px; }
+.mn_root .mn_item:hover .mn_star, .mn_root .mn_star:focus-visible, .mn_root .mn_star.is_marked { opacity: 1; }
+/* ⚠️ マウスの無い端末（スマホ）は見えない☆を押してしまうので出さない（登録は画面の上のラベルの☆で） */
+@media (hover: none) { .mn_root .mn_star:not(.is_marked) { display: none; } }
+.mn_bm_empty { padding: 4px 6px 6px; }
+.mn_bm_empty .hb_bubble { font-size: 10px; padding: 5px 8px; }
+
 .mn_root.is_collapsed { padding: 8px 4px 24px; }
 .mn_root.is_collapsed .mn_item.category_menu { justify-content: center; padding: 9px 0; }
 .mn_root.is_collapsed .mn_label, .mn_root.is_collapsed .mn_lock, .mn_root.is_collapsed .mn_pending { display: none; }

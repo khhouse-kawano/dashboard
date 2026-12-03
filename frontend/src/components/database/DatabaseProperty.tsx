@@ -374,7 +374,6 @@ const DatabaseProperty = () => {
             <style>{DBK_CSS}</style>
             <div className="content database bg-white rk_wrap dbk_wrap">
                 <div className="rk_head">
-                    <span className="rk_title">{category === 'realty' ? '掲載物件一覧' : '物件DB'}</span>
                     <span className="rk_note">いえらぶの物件に、SUUMO・HOME'S・at home の閲覧数と反響を並べています</span>
                 </div>
                 <div className="rk_bar dbk_bar">

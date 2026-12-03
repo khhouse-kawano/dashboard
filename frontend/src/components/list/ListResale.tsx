@@ -542,9 +542,8 @@ const ListResale = ({ onReload }: Props) => {
             <style>{DBK_CSS}</style>
             <style>{SAAS_CONTROL_CSS}</style>
             <div className='inquiry_table spec bg-white p-2'>
-                <div className="rk_head ps-1" style={{ paddingTop: isSp ? '30px' : '4px' }}>
-                    <span className="rk_title">反響一覧（中古リノベ事業）</span>
-                </div>
+                {/* ⚠️ v2.2.342 画面の名前は画面の上のラベル（App.tsx）。スマホは上の帯に隠れないぶんだけ空ける */}
+                {isSp && <div style={{ height: '54px' }} />}
                 {/* ⚠️ v2.2.326 操作カード（顧客DB と同じ rk_bar・dbk_bar。selects は .target・ボタンは rk_btn） */}
                 <div className="rk_bar dbk_bar">
                     <div className="m-1">

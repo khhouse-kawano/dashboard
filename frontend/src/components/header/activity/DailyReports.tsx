@@ -541,8 +541,6 @@ const DailyReports = ({ onOpenCompetitorReports }: Props) => {
         );
     };
 
-    const displayTitle = targetShop ? `${targetShop} 月次日報` : targetDivision ? `${targetDivision} 月次日報` : '全社 月次日報';
-
     return (
         // 全画面モーダルの中で使う想定。100vh を直接指定すると
         // モーダルのヘッダー分だけはみ出すため、親から与えられた高さいっぱいに広がる。
@@ -591,10 +589,8 @@ const DailyReports = ({ onOpenCompetitorReports }: Props) => {
                 {onOpenCompetitorReports && <span className="dr_recent_go">開く <i className="fa-solid fa-chevron-right" aria-hidden="true" /></span>}
             </button>
 
-            <div className="d-flex flex-wrap justify-content-between align-items-end mb-3 border-bottom pb-3 gap-3 flex-shrink-0">
-                <h4 className="fw-bold text-secondary mb-0" style={{ letterSpacing: '1px' }}>
-                    <i className="fa-solid fa-calendar-days me-2 text-primary"></i>{displayTitle}
-                </h4>
+            {/* ⚠️ v2.2.342 画面の名前（「注文事業 月次日報」）は画面の上のラベル（App.tsx）へ。選んでいる事業・店舗は右の選択で分かる */}
+            <div className="d-flex flex-wrap justify-content-end align-items-end mb-3 border-bottom pb-3 gap-3 flex-shrink-0">
 
                 <div className="d-flex flex-wrap gap-2 align-items-center">
                     <select

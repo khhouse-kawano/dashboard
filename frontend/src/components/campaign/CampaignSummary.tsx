@@ -231,7 +231,6 @@ const SummaryBody = ({ active }: { active: boolean }) => {
             `}</style>
 
             <div className="rk_head">
-                <span className="rk_title">キャンペーン別反響</span>
                 <span className="rk_note">反響日が選んだ期間のお客様を、キャンペーンごと（またはブランド・店舗ごと）に数えます。数字を押すとお客様の一覧が開きます。</span>
             </div>
 

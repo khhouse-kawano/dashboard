@@ -163,6 +163,8 @@ const readAnswers = (body: Record<string, unknown>): Answers => ({
 /**
  * 反響内容（inquiry_customer.remarks。v2.2.316）。「見出し：値」を1行ずつ、空の値は書かない。
  * ⚠️ 並びと見出しは社内通知メールの「お客様情報」（mailTemplate.ts の detailBlock）と同じ。先頭にキャンペーン名。
+ *   ⚠️ v2.2.342 から、メールは「当社を知ったきっかけ」を「お問い合わせのきっかけ」にまとめた（業者の取り込みのため。mediumForMail）。
+ *     ⚠️ ここ（ダッシュボードの中の表示）は今までどおり両方の行を書く。
  * ⚠️ ① の予備（campaign_form.php の cfRemarks）と同じにすること。
  */
 const formRemarks = (a: Answers): string => remarksText([

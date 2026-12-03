@@ -489,7 +489,6 @@ const RankOrder = () => {
         return <div className='bg-white rk_wrap'>
             <RankingStyle />
             <div className="rk_head">
-                <span className="rk_title">目標達成状況（建売分譲事業）</span>
                 <span className="rk_note">※来場数・契約数は"実績日"起算となります。</span>
             </div>
             <div className="rk_bar">

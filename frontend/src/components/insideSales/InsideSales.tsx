@@ -151,7 +151,8 @@ const InsideSales = () => {
         >
             {/* ⚠️ v2.2.336 上の操作部分は顧客DB と同じカード */}
             {/* ⚠️ 週の範囲と件数はタイトルの右（⚠️ 操作カードの右端は Active users の小窓に隠れる） */}
-            <ControlCard title="架電履歴カレンダー" icon="fa-headset" extra={(
+            {/* ⚠️ v2.2.342 画面の名前は画面の上のラベル（App.tsx）。ここにはタイトルを出さない */}
+            <ControlCard extra={(
                 <>
                     <span className="text-secondary" style={{ fontSize: '12px' }}>
                         {rangeText}{weekData && `・${filteredLogs.filter(l => targetDays.some(d => formatDate(d) === l.day)).length}件`}

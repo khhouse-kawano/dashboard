@@ -151,7 +151,6 @@ const LandDaily = () => {
         <div className="ld_wrap">
             <style>{LAND_CSS}</style>
             <div className="ld_inner">
-                <div className="ld_head"><span className="ld_title"><i className="fa-solid fa-shoe-prints me-2 text-primary" aria-hidden="true" />日次・アプローチ</span></div>
                 <div className="ld_bar">
                     <div><div className="ld_label">担当者</div><MemberSelect master={master} value={memberId} onChange={setMemberId} /></div>
                     <div><div className="ld_label">日付</div><input type="date" className="ld_input" value={date} onChange={(e) => setDate(e.target.value)} /></div>

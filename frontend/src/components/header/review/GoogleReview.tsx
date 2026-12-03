@@ -217,7 +217,6 @@ const GoogleReview = () => {
                 .gr_inner { width: 100%; max-width: 1500px; margin: 0 auto;
                             display: flex; flex-direction: column; min-height: 0; flex: 1; }
                 .gr_head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-                .gr_title { font-weight: 700; font-size: 15px; letter-spacing: .02em; }
                 .gr_note { font-size: 11px; color: #6b7280; }
                 .gr_bar { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap;
                           background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 10px;
@@ -286,10 +285,6 @@ const GoogleReview = () => {
             {/* ⚠️ 中央寄せの内側ラッパ。⚠️ 全画面でも横に広がりすぎないようにする */}
             <div className="gr_inner">
             <div className="gr_head mb-2">
-                <span className="gr_title">
-                    <i className="fa-brands fa-google me-2 text-primary" aria-hidden="true" />
-                    Google 口コミ集計
-                </span>
                 {/* ⚠️⚠️ 本文が総数より少ない理由を必ず出す。書かないと
                        「クチコミが消えている」と受け取られる */}
                 <span className="gr_note">

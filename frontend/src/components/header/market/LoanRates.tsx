@@ -182,7 +182,6 @@ const LoanRates: React.FC = () => {
                 <style>{STYLE}</style>
                 <div className="lr_inner">
                     <div className="lr_head mb-2">
-                        <span className="lr_title"><i className="fa-solid fa-percent me-2" style={{ color: '#0891b2' }} aria-hidden="true" />金利データ</span>
                         <span className="lr_note">※ 商圏内の金融機関の住宅ローン金利（プラン別）。Claude デスクトップが毎月、各金融機関の公式サイトなどから集めたものです</span>
                     </div>
 
@@ -332,7 +331,6 @@ const STYLE = `
 .lr_wrap { font-size: 13px; color: #1f2937; padding: 16px 24px 24px; box-sizing: border-box; }
 .lr_inner { width: 100%; max-width: 1500px; margin: 0 auto; }
 .lr_head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.lr_title { font-weight: 700; font-size: 15px; letter-spacing: .02em; }
 .lr_note { font-size: 11px; color: #6b7280; }
 .lr_label { font-size: 11px; font-weight: 700; color: #6b7280; margin-bottom: 2px; }
 .lr_bar { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; }

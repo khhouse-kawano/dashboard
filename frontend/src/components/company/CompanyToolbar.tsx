@@ -41,9 +41,6 @@ const CompanyToolbar = ({ category, targetYear, divisionArray, sectionList, shop
     const btnClass = 'rk_btn rk_btn_ghost m-1';
     return (
         <div className="co_toolbar_wrap">
-            <div className="rk_head">
-                <span className="rk_title">全社報告用フォーマット</span>
-            </div>
             {/* ⚠️ v2.2.326 操作カード（顧客DB と同じ rk_bar・dbk_bar） */}
             <div className="rk_bar dbk_bar">
                 <div className="m-1">

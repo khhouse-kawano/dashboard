@@ -80,7 +80,6 @@ const LandTargets = () => {
         <div className="ld_wrap">
             <style>{LAND_CSS}</style>
             <div className="ld_inner">
-                <div className="ld_head"><span className="ld_title"><i className="fa-solid fa-bullseye me-2 text-primary" aria-hidden="true" />目標・月次入力</span></div>
                 <div className="ld_bar">
                     <div><div className="ld_label">対象月</div>
                         <select className="ld_select" value={month || data?.month || ''} onChange={(e) => setMonth(e.target.value)}>

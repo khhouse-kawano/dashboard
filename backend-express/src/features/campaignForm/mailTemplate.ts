@@ -65,11 +65,21 @@ export const detailBlock = (v: TemplateValues): string => {
         + line('LINE ID', v.lineId)
         + line('年齢', v.age)
         + address
-        + line('お問い合わせのきっかけ', v.medium)
-        // ⚠️ v2.2.325 認知媒体（複数）。⚠️ 未入力なら行ごと出ない
-        + line('当社を知ったきっかけ', v.awareness.split(',').filter(Boolean).join('、'))
+        + line('お問い合わせのきっかけ', mediumForMail(v))
         + line('その他ご質問・ご要望', v.question);
 };
+
+/**
+ * メールの「お問い合わせのきっかけ」の値（v2.2.342）。
+ *
+ * ⚠️⚠️ **見出しは「お問い合わせのきっかけ」の1行だけにする。「当社を知ったきっかけ」の行は作らない。**
+ *   ⚠️ 社内通知メールを業者（DJH の HP 反響）が取り込んでおり、v2.2.325 で見出しが「当社を知ったきっかけ」に変わって取り込みが失敗した（2026-12-03 業者から差し戻しの依頼）。
+ * ⚠️ 値は「ご予約のきっかけ」（medium）があればそれ、無ければ「当社を知ったきっかけ」（awareness。、区切り）。
+ *   ⚠️ 両方あるときは medium だけ（認知媒体はダッシュボードの awareness_media に入る）。⚠️ pgcloud へ書く値と同じ決め方。
+ * ⚠️ ① の campaign_form.php の cfMediumForMail と同じにすること。
+ */
+export const mediumForMail = (v: Pick<TemplateValues, 'medium' | 'awareness'>): string =>
+    v.medium.trim() !== '' ? v.medium : v.awareness.split(',').filter(Boolean).join('、');
 
 /**
  * 事前アンケートの案内（`{{事前アンケート}}` の中身）。

@@ -188,7 +188,6 @@ const RealtySettings: React.FC = () => {
         <div className="rlt-page">
             <style>{REALTY_CSS + STYLE}</style>
             <div className="rlt-head">
-                <h1><i className="fa-solid fa-gear me-2" style={{ color: '#0d6efd' }}></i>設定</h1>
                 <p className="rlt-sub">担当者・反響元・期首年月はここで管理すると全画面に反映されます。入力欄を離れると保存します。</p>
                 {savedAt && <span className="rlt-saved"><i className="fa-solid fa-check me-1"></i>{savedAt} 保存しました</span>}
             </div>

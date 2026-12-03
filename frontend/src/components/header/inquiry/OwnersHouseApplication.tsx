@@ -134,7 +134,6 @@ const OwnersHouseApplication = () => {
                 .oh_inner { width: 100%; max-width: 1500px; margin: 0 auto;
                             display: flex; flex-direction: column; min-height: 0; flex: 1; }
                 .oh_head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-                .oh_title { font-weight: 700; font-size: 15px; letter-spacing: .02em; }
                 .oh_note { font-size: 11px; color: #6b7280; }
                 .oh_bar { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap;
                           background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; }
@@ -176,10 +175,6 @@ const OwnersHouseApplication = () => {
 
             <div className="oh_inner">
                 <div className="oh_head mb-2">
-                    <span className="oh_title">
-                        <i className="fa-solid fa-house-chimney me-2 text-primary" aria-hidden="true" />
-                        オーナーズハウス募集
-                    </span>
                     <span className="oh_note">※ オーナー様が「ご自宅を見学先として登録してよい」と応募した一覧です</span>
                 </div>
 

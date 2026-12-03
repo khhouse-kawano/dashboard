@@ -233,7 +233,6 @@ const UsedCallQueue: React.FC = () => {
         <div className="ucq-page">
             <style>{STYLE}</style>
             <div className="ucq-head">
-                <h1><i className="fa-solid fa-phone me-2" style={{ color: '#0d6efd' }}></i>今日の架電キュー</h1>
                 <p className="ucq-sub">次回架電日が今日までのお客様に、上から順にかけていくための画面です。{fmtD(data.today)}</p>
             </div>
 

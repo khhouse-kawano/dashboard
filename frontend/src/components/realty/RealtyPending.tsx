@@ -17,7 +17,6 @@ const RealtyPending: React.FC = () => {
     return (
         <div className="rlt-page">
             <style>{REALTY_CSS}</style>
-            <div className="rlt-head"><h1><i className="fa-solid fa-person-digging me-2" style={{ color: '#0d6efd' }}></i>{label}</h1></div>
             <div className="rlt-card">
                 <div className="rlt-body" style={{ paddingTop: 16, fontSize: 13 }}>
                     <p>「{label}」は、いま Dashboard へ移している途中です。移し終えるまでは、以前のアプリの同じ画面をお使いください。</p>

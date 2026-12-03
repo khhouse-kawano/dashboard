@@ -11,6 +11,7 @@ type Props = {
     handleAddClick: () => void;
     isAdding: boolean;
     headerLabel: {
+        /** ⚠️ v2.2.342 から画面には出さない（画面の名前は画面の上のラベル）。呼び出し側の値はそのまま */
         title: string;
         describe: string;
     };
@@ -52,14 +53,6 @@ const customStyles = {
         alignItems: 'center',
         gap: '16px',
         marginBottom: '4px',
-    } as React.CSSProperties,
-    
-    titleText: {
-        fontSize: '14px',
-        fontWeight: 'bold',
-        color: '#495057',
-        letterSpacing: '0.5px',
-        margin: 0,
     } as React.CSSProperties,
     
     selectBox: {
@@ -116,11 +109,7 @@ const LeadHeader: React.FC<Props> = ({
         <div style={customStyles.headerWrapper}>
             <div>
                 <div style={customStyles.titleArea}>
-                    <h1 style={customStyles.titleText}>
-                        <i className="bi bi-house-door me-2" style={{ color: '#0d6efd' }}></i>
-                        {headerLabel.title}
-                    </h1>
-                    
+                    {/* ⚠️ v2.2.342 画面の名前（headerLabel.title）は画面の上のラベル（App.tsx）に出すので、ここには出さない */}
                     {/* form-selectクラスはドロップダウンの矢印UIを維持するために残しつつ、スタイルを上書き */}
                     <select
                         className="form-select shadow-sm"

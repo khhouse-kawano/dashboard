@@ -217,14 +217,28 @@ function cfDetailBlock(array $v): string
         . cfLine('LINE ID', $v['lineId'])
         . cfLine('年齢', $v['age'])
         . $address
-        . cfLine('お問い合わせのきっかけ', $v['medium'])
-        . cfLine('当社を知ったきっかけ', str_replace(',', '、', $v['awareness'] ?? ''))
+        . cfLine('お問い合わせのきっかけ', cfMediumForMail($v))
         . cfLine('その他ご質問・ご要望', $v['question']);
+}
+
+/**
+ * メールの「お問い合わせのきっかけ」の値（v2.2.342）。
+ * ⚠️⚠️ 見出しは「お問い合わせのきっかけ」の1行だけ。「当社を知ったきっかけ」の行は作らない
+ *   （社内通知メールを業者（DJH の HP 反響）が取り込んでおり、v2.2.325 で見出しが変わって取り込みが失敗した。2026-12-03 差し戻しの依頼）。
+ * ⚠️ 値は「ご予約のきっかけ」（medium）があればそれ、無ければ「当社を知ったきっかけ」（awareness。、区切り）。⚠️ pgcloud へ書く値と同じ決め方。
+ * ⚠️ ② の campaignForm/mailTemplate.ts の mediumForMail と同じにすること。
+ */
+function cfMediumForMail(array $v): string
+{
+    $medium = (string)($v['medium'] ?? '');
+    if (trim($medium) !== '') return $medium;
+    return implode('、', array_filter(explode(',', (string)($v['awareness'] ?? '')), 'strlen'));
 }
 
 /**
  * 反響内容（inquiry_customer.remarks。v2.2.316）。「見出し：値」を1行ずつ、空の値（'' と '~'）は書かない。
  * ⚠️ ② の campaignForm/entry.ts の formRemarks と同じ並び・見出しにすること（社内通知メールの「お客様情報」＋先頭にキャンペーン名）。
+ *   ⚠️ v2.2.342 からメールは「当社を知ったきっかけ」を「お問い合わせのきっかけ」にまとめた（cfMediumForMail）。ここは今までどおり両方の行を書く。
  */
 function cfRemarks(array $a): string
 {

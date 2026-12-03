@@ -151,9 +151,8 @@ const MetaAdsDashboard = () => {
 
                 <div className="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center mb-3 gap-3">
 
-                    <h5 className="fw-bold text-secondary mb-0 text-center text-lg-start">
-                        <i className="fa-solid fa-rectangle-ad me-2"></i>他社動向
-                    </h5>
+                    {/* ⚠️ v2.2.342 画面の名前は画面の上のラベル（App.tsx）。空の span は右の操作を右寄せのまま保つため */}
+                    <span />
 
                     {totalPages > 1 && (
                         <div className="d-flex justify-content-center">

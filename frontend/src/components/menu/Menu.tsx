@@ -12,6 +12,8 @@ import MenuNav from './MenuNav';
 import { useMenuBadges } from './useMenuBadges';
 import { useMenuItems } from './useMenuItems';
 import { useMenuLayout } from './menuLayout';
+import { isMenuItemActive, menuPathOf } from './menuMatch';
+import { useBookmarks } from './BookmarkProvider';
 import { MN_CSS } from './menuStyle';
 import { COMPETITOR_HEADING, SYSTEM_HEADING } from './menuDefaults';
 import { CATEGORY_MARK } from './categoryMark';
@@ -29,6 +31,9 @@ import { HEADER_SCREENS, canOpenScreen } from '../header/headerScreens';
  *   GuideSearch.tsx  … 業務ガイドを探す
  *   menuLayout.ts    … 幅・アイコンだけの表示（ユーザーごと）。MenuShell.tsx が幅のつまみと --menu-w を受け持つ
  *   menuStyle.ts     … 見た目（紺の背景・白い文字）
+ *   menuMatch.ts     … いまの URL がどの項目か（選ばれた表示・画面の上のラベル。v2.2.342）
+ *   BookmarkProvider.tsx … ブックマーク（いちばん上の見出し「ブックマーク」・画面の上のラベルの☆。v2.2.342）
+ *   MenuPageLabel.tsx    … 画面の上のラベル「見出し　メニュー名」（App.tsx。v2.2.342）
  * ⚠️ App.tsx で PC 用（MenuShell の中）とスマホ用（.modal_menu_sp）の2か所に置く。スマホ用は sp（アイコンだけにしない）。
  * ⚠️ 見出しの開閉はユーザーごと（user_state の menu.headings。{ 事業: { 見出し: 開いているか } }）。
  *   ⚠️ はじめは DEFAULT_CLOSED（他社動向・システム管理）以外が開いている。はじめの形と違う見出しだけを残す。
@@ -56,13 +61,7 @@ const Menu: React.FC<Props> = ({ reloadKey = 0, sp = false }) => {
     const navigate = useNavigate();
     const isSp = useIsSp();
     const [estateId, setEstateId] = useState('');
-    const menuPath = useMemo(() => {
-        const params = new URLSearchParams(location.search);
-        params.delete('startMonth');
-        params.delete('endMonth');
-        const rest = params.toString();
-        return `${location.pathname}${rest === '' ? '' : `?${rest}`}`;
-    }, [location.pathname, location.search]);
+    const menuPath = useMemo(() => menuPathOf(location.pathname, location.search), [location.pathname, location.search]);
 
     const allItems = useMenuItems(category);
     const items = useMemo(() => allItems.filter((i) => {
@@ -86,10 +85,14 @@ const Menu: React.FC<Props> = ({ reloadKey = 0, sp = false }) => {
         setSaved({ ...saved, [category]: mine });
     }, [saved, category, isOpen, setSaved]);
 
-    const isActive = useCallback((item: MenuDef) => {
-        if (item.match && item.match.length > 0) return item.match.some((p) => menuPath.includes(p));
-        return item.exact === false ? menuPath.includes(item.path) : menuPath === item.path;
-    }, [menuPath]);
+    const isActive = useCallback((item: MenuDef) => isMenuItemActive(item, menuPath), [menuPath]);
+
+    // ⚠️ v2.2.342 ブックマーク（BookmarkProvider.tsx）。⚠️ 見られる項目（items）の中のものだけ、登録した順に出す
+    const { paths: bookmarkPaths, isBookmarked, toggle: toggleBookmark } = useBookmarks();
+    const bookmarks = useMemo(
+        () => bookmarkPaths.map((p) => items.find((i) => i.path === p)).filter((i): i is MenuDef => i !== undefined),
+        [bookmarkPaths, items]
+    );
 
     const badgesOf = useCallback((item: MenuDef): string[] => {
         if (category !== 'order') return [];
@@ -121,7 +124,8 @@ const Menu: React.FC<Props> = ({ reloadKey = 0, sp = false }) => {
                     </div>
                 )}
                 {!collapsed && <GuideSearch isSp={isSp} closeKey={`${menuPath}|${category}`} />}
-                <MenuNav items={items} collapsed={collapsed} isOpen={isOpen} onToggle={onToggle} isActive={isActive} badgesOf={badgesOf} onNavigate={onNavigate} />
+                <MenuNav items={items} bookmarks={bookmarks} collapsed={collapsed} isOpen={isOpen} onToggle={onToggle} isActive={isActive}
+                    badgesOf={badgesOf} onNavigate={onNavigate} isBookmarked={isBookmarked} onToggleBookmark={toggleBookmark} />
             </nav>
             <Estate estateId={estateId} setEstateId={setEstateId} />
         </>

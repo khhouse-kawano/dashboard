@@ -1,6 +1,8 @@
 import React from 'react';
 import { headingsOf, isClaudeSpark } from './menuDefaults';
 import ClaudeSpark from '../header/claude/ClaudeSpark';
+import BookmarkStar from '../../shared/ui/BookmarkStar';
+import HintBubble from '../../shared/ui/HintBubble';
 import type { MenuDef } from './menuDefaults';
 
 /**
@@ -9,69 +11,105 @@ import type { MenuDef } from './menuDefaults';
  * ⚠️ 見出しを押すと開閉する（アコーディオン）。⚠️ はじめは全部開いている。閉じた見出しは isOpen が false を返す（ユーザーごとに残る）。
  * ⚠️ アイコンだけの表示（collapsed）では見出しを出さず、区切りの線だけにする。項目は全部出す（名前はマウスを乗せると出る）。
  * ⚠️ 件数の札（badges）は、アイコンだけの表示では赤い点にする。
+ * ⚠️ v2.2.342 いちばん上に見出し「ブックマーク」（BOOKMARK_HEADING）。登録した画面（bookmarks）を登録した順に出す。
+ *   ⚠️ 0件でも見出しは出し、中に「☆をクリックするとブックマーク登録されて便利」の吹き出しを出す（アイコンだけの表示では出さない）。
+ *   ⚠️ 各項目の☆はマウスを乗せたときだけ出す（登録済みはいつも黄色の★）。☆を押しても画面は移らない（stopPropagation）。
  */
 type Props = {
     items: MenuDef[];
+    /** ブックマークした項目（登録した順。⚠️ items の中のもの） */
+    bookmarks: MenuDef[];
     collapsed: boolean;
     isOpen: (heading: string) => boolean;
     onToggle: (heading: string) => void;
     isActive: (item: MenuDef) => boolean;
     badgesOf: (item: MenuDef) => string[];
     onNavigate: (path: string) => void;
+    isBookmarked: (path: string) => boolean;
+    onToggleBookmark: (item: MenuDef) => void;
 };
 
-const MenuNav: React.FC<Props> = ({ items, collapsed, isOpen, onToggle, isActive, badgesOf, onNavigate }) => (
-    <>
-        {headingsOf(items).map((heading, index) => {
-            const group = items.filter((i) => i.heading === heading);
-            const open = collapsed || isOpen(heading);
-            const groupId = `mn_group_${index}`;
-            return (
-                <div className="mn_group" key={heading}>
-                    {collapsed
-                        ? index > 0 && <div className="mn_sep" role="separator" aria-label={heading} />
-                        : (
-                            <button type="button" className="mn_head" aria-expanded={open} aria-controls={groupId} onClick={() => onToggle(heading)}>
-                                {heading}
-                                <i className="fa-solid fa-chevron-down mn_chev" aria-hidden="true"></i>
-                            </button>
-                        )}
-                    {open && (
-                        <div id={groupId} className="mn_group">
-                            {group.map((item) => {
-                                const active = isActive(item);
-                                const badges = badgesOf(item);
-                                return (
-                                    <div
-                                        key={item.key}
-                                        className={`mn_item category_menu ${active ? 'selected' : ''}`}
-                                        role="link"
-                                        tabIndex={0}
-                                        aria-current={active ? 'page' : undefined}
-                                        title={collapsed ? item.label : undefined}
-                                        onClick={() => onNavigate(item.path)}
-                                        onKeyDown={(e) => { if (e.key === 'Enter') onNavigate(item.path); }}
-                                    >
-                                        {/* ⚠️ v2.2.340 Claude の画面は白い spark（header/claude/ClaudeSpark.tsx）。ほかは Font Awesome */}
-                                        {isClaudeSpark(item.icon)
-                                            ? <span className="mn_icon"><ClaudeSpark size={13} /></span>
-                                            : <i className={`fa-solid ${item.icon} mn_icon`} aria-hidden="true"></i>}
-                                        <span className="mn_label">{item.label}</span>
-                                        {/* ⚠️ v2.2.305 「管理者専用」は鍵のアイコン（ヘッダーのメニューの見られる人を限った項目と同じ印） */}
-                                        {item.admin && <i className="fa-solid fa-lock mn_lock" title="管理者専用" aria-label="管理者専用"></i>}
-                                        {item.pending && <span className="mn_pending">移行中</span>}
-                                        {badges.length > 0 && (collapsed
-                                            ? <span className="mn_dot" aria-label={badges.join('・')}></span>
-                                            : <span className="mn_badges">{badges.map((b) => <span key={b} className="mn_badge">{b}</span>)}</span>)}
-                                    </div>
-                                );
-                            })}
-                        </div>
+/** いちばん上の見出し（v2.2.342）。⚠️ 開閉の状態（user_state の menu.headings）もこの名前で残る */
+export const BOOKMARK_HEADING = 'ブックマーク';
+
+const MenuNav: React.FC<Props> = ({ items, bookmarks, collapsed, isOpen, onToggle, isActive, badgesOf, onNavigate, isBookmarked, onToggleBookmark }) => {
+    const renderItem = (item: MenuDef) => {
+        const active = isActive(item);
+        const badges = badgesOf(item);
+        const marked = isBookmarked(item.path);
+        return (
+            <div
+                key={item.key}
+                className={`mn_item category_menu ${active ? 'selected' : ''}`}
+                role="link"
+                tabIndex={0}
+                aria-current={active ? 'page' : undefined}
+                title={collapsed ? item.label : undefined}
+                onClick={() => onNavigate(item.path)}
+                onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onNavigate(item.path); }}
+            >
+                {/* ⚠️ v2.2.340 Claude の画面は白い spark（header/claude/ClaudeSpark.tsx）。ほかは Font Awesome */}
+                {isClaudeSpark(item.icon)
+                    ? <span className="mn_icon"><ClaudeSpark size={13} /></span>
+                    : <i className={`fa-solid ${item.icon} mn_icon`} aria-hidden="true"></i>}
+                <span className="mn_label">{item.label}</span>
+                {/* ⚠️ v2.2.305 「管理者専用」は鍵のアイコン（ヘッダーのメニューの見られる人を限った項目と同じ印） */}
+                {item.admin && <i className="fa-solid fa-lock mn_lock" title="管理者専用" aria-label="管理者専用"></i>}
+                {item.pending && <span className="mn_pending">移行中</span>}
+                {badges.length > 0 && (collapsed
+                    ? <span className="mn_dot" aria-label={badges.join('・')}></span>
+                    : <span className="mn_badges">{badges.map((b) => <span key={b} className="mn_badge">{b}</span>)}</span>)}
+                {/* ⚠️ v2.2.342 ブックマークの☆（押しても画面は移らない） */}
+                {!collapsed && (
+                    <BookmarkStar
+                        on={marked}
+                        tone="dark"
+                        label={item.label}
+                        className={`mn_star${marked ? ' is_marked' : ''}`}
+                        onClick={(e) => { e.stopPropagation(); onToggleBookmark(item); }}
+                    />
+                )}
+            </div>
+        );
+    };
+
+    const renderGroup = (heading: string, group: MenuDef[], index: number, empty?: React.ReactNode) => {
+        const open = collapsed || isOpen(heading);
+        const groupId = `mn_group_${index}`;
+        if (collapsed && group.length === 0) return null;
+        return (
+            <div className={`mn_group${heading === BOOKMARK_HEADING ? ' mn_bookmarks' : ''}`} key={heading}>
+                {collapsed
+                    ? index > (bookmarks.length === 0 ? 1 : 0) && <div className="mn_sep" role="separator" aria-label={heading} />
+                    : (
+                        <button type="button" className="mn_head" aria-expanded={open} aria-controls={groupId} onClick={() => onToggle(heading)}>
+                            {heading === BOOKMARK_HEADING && <i className="fa-solid fa-star mn_head_icon" aria-hidden="true"></i>}
+                            {heading}
+                            <i className="fa-solid fa-chevron-down mn_chev" aria-hidden="true"></i>
+                        </button>
                     )}
-                </div>
-            );
-        })}
-    </>
-);
+                {open && (
+                    <div id={groupId} className="mn_group">
+                        {group.length === 0 ? empty : group.map(renderItem)}
+                    </div>
+                )}
+            </div>
+        );
+    };
+
+    const bookmarkEmpty = (
+        <div className="mn_bm_empty">
+            <HintBubble text={<><i className="fa-regular fa-star" aria-label="☆"></i> をクリックするとブックマーク登録されて便利</>} />
+        </div>
+    );
+
+    return (
+        <>
+            {/* ⚠️ v2.2.342 ブックマークはいちばん上（数値管理より上）。⚠️ アイコンだけの表示で0件なら出さない */}
+            {renderGroup(BOOKMARK_HEADING, bookmarks, 0, bookmarkEmpty)}
+            {headingsOf(items).map((heading, index) => renderGroup(heading, items.filter((i) => i.heading === heading), index + 1))}
+        </>
+    );
+};
 
 export default MenuNav;

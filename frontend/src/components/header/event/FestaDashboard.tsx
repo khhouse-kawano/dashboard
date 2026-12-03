@@ -917,9 +917,9 @@ const FestaDashboard = () => {
                     {/* 集計表（⚠️ EventList.tsx と同じ配置） */}
                     {data.length > 0 && (
                         <div className="bg-white rounded shadow-sm border mb-2 p-2">
+                            {/* ⚠️ v2.2.342 イベントの名前は画面の上のラベル（App.tsx）に出るので、ここは数え方の説明だけ */}
                             <div style={{ fontSize: '12px', fontWeight: 700, color: '#32325d', marginBottom: '4px' }}>
-                                {FESTA_TITLE}
-                                <small style={{ fontSize: '10px', fontWeight: 400, color: '#8898aa', marginLeft: '8px' }}>
+                                <small style={{ fontSize: '10px', fontWeight: 400, color: '#8898aa' }}>
                                     予約 {summaryTable.sum.total.toLocaleString()}件 ／ <span className="fe_arrived" style={{ marginLeft: 0 }}><i className="fa-solid fa-check" aria-hidden="true"></i>来場済み</span> の数字は check_in_time が入っている人数 ／ 相談内容・検討内容は複数選択のため予約数と一致しません
                                 </small>
                             </div>

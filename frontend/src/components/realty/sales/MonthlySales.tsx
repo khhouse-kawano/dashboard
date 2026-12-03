@@ -113,7 +113,6 @@ const MonthlySales: React.FC = () => {
         <div className="rlt-page">
             <style>{REALTY_CSS + STYLE}</style>
             <div className="rlt-head">
-                <h1><i className="fa-solid fa-chart-line me-2" style={{ color: '#0d6efd' }}></i>月次売上管理</h1>
                 <p className="rlt-sub">契約日＝計上月・単位:円。商談案件管理から自動集計（緑）。失注は除外。<b>リフォームは受注額ではなく粗利を売上に計上</b>し、仲介手数料と合算しています。内訳は③で確認できます。</p>
             </div>
 
