@@ -21,10 +21,12 @@ const Header = () => {
     const navigate = useNavigate();
     const mark = CATEGORY_MARK[category];
 
-    // ⚠️ v2.2.339 左のメニューの ≡（App.tsx が左のメニューを出さない /home・/login では出さない）
     const { pathname } = useLocation();
     const { collapsed: menuCollapsed, setCollapsed: setMenuCollapsed } = useMenuLayout();
-    const showMenuToggle = pathname !== '/home' && pathname !== '/login';
+    // ⚠️ v2.2.341 トップ（/home。事業を選ぶ画面）ではヘッダーを描かない（2026-12-03 の指示）。⚠️ /login では App.tsx が置かない
+    //   ⚠️ 部品は置いたまま（業務ガイドの「画面を開く」を受ける useGuideScreenReceiver をトップでも動かすため）
+    //   ⚠️ ヘッダーが出るのは左のメニューが出る画面だけなので、≡ はいつも出す
+    const hidden = isSp || pathname === '/home';
 
     /**
      * ヘッダーの実際の高さを下のレイアウトへ伝える。
@@ -37,8 +39,8 @@ const Header = () => {
 
     useEffect(() => {
         const el = headerRef.current;
-        // ⚠️ スマホではこのヘッダーを描かない。余白も要らないので 0 に戻す
-        if (!el) {
+        // ⚠️ スマホ・トップではこのヘッダーを描かない。余白も要らないので 0 に戻す
+        if (hidden || !el) {
             document.documentElement.style.setProperty('--header-h', '0px');
             return;
         }
@@ -51,12 +53,12 @@ const Header = () => {
         const observer = new ResizeObserver(apply);
         observer.observe(el);
         return () => observer.disconnect();
-    }, [isSp]);
+    }, [hidden]);
 
     // ⚠️ v2.2.196: 業務ガイドの「画面を開く」を受ける（guide/useGuideScreenReceiver.ts）。⚠️ ここで1回だけ
     useGuideScreenReceiver();
 
-    if (isSp) return null;
+    if (hidden) return null;
     return (
         <div
             ref={headerRef}
@@ -71,20 +73,18 @@ const Header = () => {
                 .hd_ver { font-size: 10px; color: #64748b; white-space: nowrap; }
                 .hd_mark { font-size: 9px; line-height: 1.6; margin-left: 0 !important; white-space: nowrap; }
             `}</style>
-            {/* ⚠️ v2.2.339 左のメニューをアイコンだけにする／戻す（menu/menuLayout.ts。ユーザーごとに保存）。⚠️ 左のメニューが無いトップでは出さない */}
-            {showMenuToggle && (
-                <button
-                    type="button"
-                    onClick={() => setMenuCollapsed(!menuCollapsed)}
-                    className="border-0 bg-transparent px-2 py-1 me-1"
-                    style={{ fontSize: '15px', color: '#1e3a5f', lineHeight: 1 }}
-                    aria-label={menuCollapsed ? 'メニューを開く' : 'メニューをアイコンだけにする'}
-                    aria-pressed={menuCollapsed}
-                    title={menuCollapsed ? 'メニューを開く' : 'メニューをアイコンだけにする'}
-                >
-                    <i className="fa-solid fa-bars" />
-                </button>
-            )}
+            {/* ⚠️ v2.2.339 左のメニューをアイコンだけにする／戻す（menu/menuLayout.ts。ユーザーごとに保存） */}
+            <button
+                type="button"
+                onClick={() => setMenuCollapsed(!menuCollapsed)}
+                className="border-0 bg-transparent px-2 py-1 me-1"
+                style={{ fontSize: '15px', color: '#1e3a5f', lineHeight: 1 }}
+                aria-label={menuCollapsed ? 'メニューを開く' : 'メニューをアイコンだけにする'}
+                aria-pressed={menuCollapsed}
+                title={menuCollapsed ? 'メニューを開く' : 'メニューをアイコンだけにする'}
+            >
+                <i className="fa-solid fa-bars" />
+            </button>
             {/* ⚠️ v2.2.340 Dashboard のロゴ（左のメニューの上から移した）。押すとトップ（事業を選ぶ） */}
             <div className="hd_brand" role="link" tabIndex={0} title="事業を選ぶ（トップ）" onClick={() => navigate('/home')}
                 onKeyDown={(e) => { if (e.key === 'Enter') navigate('/home'); }}>
