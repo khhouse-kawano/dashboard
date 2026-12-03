@@ -244,7 +244,8 @@ const Menu = ({ key, onReload }: Props) => {
     };
 
     const MENU_CONFIG: MenuItem[] = useMemo(() => [
-        { id: 'company', path: '/company', icon: 'fa-rainbow', label: '全社報告用フォーマット', show: category !== 'realty', exact: true },
+        // ⚠️ v2.2.337 4半期サマリー（/quarterSummary）も全社報告用フォーマットの中の画面として選ばれた表示にする
+        { id: 'company', path: '/company', activePaths: ['/company', '/quarterSummary'], icon: 'fa-rainbow', label: '全社報告用フォーマット', show: category !== 'realty' },
         // ⚠️ v2.2.332 チームサマリー（注文・建売。teamSummary/TeamSummary.tsx）。⚠️ 業務ガイドの GUIDE_SCREENS は「チームサマリー（注文・建売）」（不動産企画係のチームサマリーと分ける）
         // ⚠️ v2.2.333 条件（課・店舗・期間など）が URL に付くので、完全一致（exact）ではなく activePaths で選ばれた表示にする
         { id: 'team_summary', path: '/teamSummary', activePaths: ['/teamSummary'], icon: 'fa-people-group', label: 'チームサマリー', show: category === 'order' || category === 'spec' },

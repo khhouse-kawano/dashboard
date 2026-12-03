@@ -14,6 +14,7 @@ import AuthProvider from "./context/AuthProvider";
 import Customer from "./components/customer/CustomerRouter";
 import { ShopTrendRouter } from "./components/shopTrend/ShopTrendRouter";
 import Company from "./components/company/Company";
+import QuarterSummary from "./components/company/QuarterSummary";
 import TeamSummary from "./components/teamSummary/TeamSummary";
 import NewCampaign from "./components/campaign/NewCampaign";
 import ListRouter from "./components/list/ListRouter";
@@ -194,6 +195,8 @@ function AppInner() {
             <Route path="/home" element={<Category />} />
             <Route path="/login" element={<Login />} />
             <Route path="/company" element={<Company />} />
+            {/* ⚠️ v2.2.337 4半期サマリー（それまでは全社報告用フォーマットの全画面モーダル）。⚠️ URL は1段 */}
+            <Route path="/quarterSummary" element={<QuarterSummary />} />
             {/* ⚠️ v2.2.332 チームサマリー（注文・建売。components/teamSummary/） */}
             <Route path="/teamSummary" element={<TeamSummary />} />
             <Route path="/customer" element={<Customer />} />

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useContext, useMemo, useCallback, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import AuthContext from "../../context/AuthContext";
 import { getPeriod } from '../../utils/getPeriod';
 import { getYears } from '../../utils/getYears';
@@ -10,7 +10,6 @@ import { thisYear } from '../../utils/thisYear';
 import apiClient from '../../utils/apiClient';
 import CustomerDetail from './CustomerDetail';
 import Ranking from './Ranking';
-import QuarterSummary from './QuarterSummary';
 import CompanyToolbar from './CompanyToolbar';
 import CompanyTable, { GROUP_PENDING } from './CompanyTable';
 import DataLoading from '../../shared/ui/DataLoading';
@@ -52,7 +51,7 @@ import type { Achievement, Customer, RealtyDeal, Section, Shop, Staff } from './
  * ⚠️ v2.2.312 事業ごとに順に読む（company_year に part を付ける。partOrderOf）
  *   ・5つ（担当・店舗・予算／注文／建売／中古／不動産企画係）の GET は同時に送る。表に出すのは、担当・店舗・予算 → ログイン中の事業の表の並びの順に1つずつ（前を出し終えてから次）
  *   ・まだ読んでいない事業部は、表がその場所に「データ取得中」を出す（共通の部品 shared/ui/DataLoading.tsx）。グループの行は全部を読むまで待つ
- *   ・ランキング・4半期サマリーは、全部を読み終えるまで押せない（全部の事業の数字を使うため）
+ *   ・ランキングは、全部を読み終えるまで押せない（全部の事業の数字を使うため）。⚠️ v2.2.337 4半期サマリーはページで、自分で ② から読む
  *
  * ⚠️ 不動産企画係（v2.2.264）
  *   ・1つの事業部として売上を出す（② の company が返す realty_deals。数え方は月次売上管理と同じ）
@@ -132,8 +131,7 @@ const Company = () => {
      */
     const [showMulti, setShowMulti] = useState<boolean>(false);
     const [showRanking, setShowRanking] = useState(false);
-    /** 4半期サマリー（注文と建売）。⚠️ 中身は QuarterSummary.tsx。契約・予算は、この画面のデータをそのまま渡す */
-    const [showQuarterSummary, setShowQuarterSummary] = useState(false);
+    const navigate = useNavigate();
 
     /** v2.2.300 ② で年度ごとに読めるか（⚠️ 一度失敗したら false にして、以後は全年度の company を使う） */
     const [serverMode, setServerMode] = useState(true);
@@ -308,7 +306,13 @@ const Company = () => {
     const toggleCancel = useCallback(() => setShowCancel(v => !v), []);
     const toggleMulti = useCallback(() => setShowMulti(v => !v), []);
     const openRanking = useCallback(() => setShowRanking(true), []);
-    const openQuarter = useCallback(() => setShowQuarterSummary(true), []);
+    /**
+     * ⚠️ v2.2.337 4半期サマリーはページ（/quarterSummary。左のメニューが見える）。期は今の期で開く（⚠️ 今年度は URL に出さない）。
+     *   ⚠️ 事業はログイン中の事業（注文・建売）。数字は 4半期サマリーが ② で数えるので、この画面のデータは渡さない。
+     */
+    const openQuarter = useCallback(() => {
+        navigate(`/quarterSummary${targetYear !== null && targetYear !== thisYear ? `?year=${targetYear}` : ''}`);
+    }, [navigate, targetYear]);
 
     return (
         <>
@@ -353,20 +357,6 @@ const Company = () => {
             <InformationEditKaeru id={editId.kaeru} token={token} onClose={informationEditClose} authority={authority} />
             <InformationEditResale id={editId.resale} token={token} onClose={informationEditClose} authority={authority} />
             <Ranking showRanking={showRanking} setShowRanking={setShowRanking} customerList={customerList} monthArray={monthArray} staffList={staffList} achievement={achievement} />
-            {(category === 'order' || category === 'spec') &&
-                <QuarterSummary
-                    // ⚠️ 事業が変わったら作り直す（⚠️ 中で反響を1回だけ取って持っているため）
-                    key={category}
-                    show={showQuarterSummary}
-                    setShow={setShowQuarterSummary}
-                    category={category}
-                    targetYear={targetYear}
-                    customerList={customerList}
-                    shopList={shopList}
-                    sectionList={sectionList}
-                    achievement={achievement}
-                    staffList={staffList}
-                />}
         </>
     )
 }
