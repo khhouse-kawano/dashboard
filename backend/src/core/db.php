@@ -51,6 +51,8 @@ const GET_ALLOWED_REQUESTS = [
     'competitor_summary', 'competitor_cards',
     // ⚠️ v2.2.332 チームサマリー（② 専用。予備は無い）
     'team_summary_options', 'team_summary_medium', 'team_summary_campaign', 'team_summary_monthly', 'team_summary_staff', 'team_summary_persona',
+    // ⚠️ v2.2.336 ISカレンダーの1週間分（② 専用。予備は POST の inside:list）
+    'inside_week',
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {

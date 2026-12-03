@@ -66,6 +66,8 @@ export const GUIDE_SCREENS: Record<string, GuideScreen> = {
     'カレンダー': { route: '/calendar', divisions: ['order'], pcOnly: true },
     'K-snap登録': { route: '/photo', divisions: ['order'], pcOnly: true },
     'オーナーズハウス': { route: '/ownersHouseAdmin', divisions: ['order'], pcOnly: true },
+    // ⚠️ v2.2.336。メニューの「ISカレンダー」と同じ条件（注文・Master と insideSales）
+    'ISカレンダー': { route: '/insideSales', divisions: ['order'], authority: ['Master', 'insideSales'] },
     '物件DB': { route: '/property', divisions: ['spec'], pcOnly: true },
     // ⚠️ v2.2.311。建売営業の「土地仕入」（landAcquisition/LandMenu.tsx の LAND_MENU と同じ）
     '仕入ダッシュボード': { route: '/landDashboard', divisions: ['spec'], pcOnly: true },
