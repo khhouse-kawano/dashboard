@@ -54,6 +54,8 @@ COPY --from=builder /app/public ./public
 # ⚠️ v2.2.285: オーナーズハウスの画像の置き場（docker-compose の owners-house-img ボリューム）。
 #   ⚠️ 名前付きボリュームは初回にこのフォルダの持ち主を引き継ぐので、node が書けるように先に作っておく。
 RUN mkdir -p /data/owners_house && chown node:node /data/owners_house
+# ⚠️ v2.2.338: 流入の地域の表（features/tracking/geoip.ts が月に1回作って置く。docker-compose の geoip-data ボリューム）。⚠️ 同じく先に作って node に渡す
+RUN mkdir -p /data/geoip && chown node:node /data/geoip
 
 USER node
 

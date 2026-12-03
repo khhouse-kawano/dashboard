@@ -4,6 +4,7 @@ import { env } from '../../config/env';
 import { execute, query } from '../../db/pool';
 import { logger } from '../../utils/logger';
 import { BOT_UA_PATTERN, ORGANIC_SOURCE_PATTERN, TRACKING_KEYS, UUID_PATTERN, pickTrackingParams, sourceOf } from './params';
+import { lookupGeo } from './geoip';
 
 /**
  * 着地の受け付け（v2.2.199。`POST /api/track/touch`。⚠️ 公開・認証なし）。
@@ -14,6 +15,7 @@ import { BOT_UA_PATTERN, ORGANIC_SOURCE_PATTERN, TRACKING_KEYS, UUID_PATTERN, pi
  *     対象キーがある着地（広告）か、決まった形の流入元（自然検索・直接など。v2.2.201〜）がある訪問だけ。⚠️ ロボットは保存しない。
  * ⚠️ 応答は成功・失敗とも 204（publicRouter.ts）。⚠️ 理由はログにだけ出す（ブラウザは結果を使わない）。
  * ⚠️ IP は保存しない。⚠️ SHA-256（ソルト付き）だけ。ソルトは `.env` の TRACKING_IP_SALT（未設定なら ip_hash は NULL）。
+ * ⚠️ v2.2.338 IP から推定した国・都道府県（geo_country・geo_pref）も残す（geoip.ts）。⚠️ IP そのものは残さない。
  * ─────────────────────────────────────────────
  */
 
@@ -124,11 +126,14 @@ export const recordTouch = async ({ body, origin, ip, userAgent }: TouchInput): 
     source = organic;
   }
 
+  // ⚠️ v2.2.338 流入の地域（IP から国・都道府県を推定。geoip.ts）。⚠️ IP は保存しない。表が無ければ NULL
+  const geo = lookupGeo(ip);
   const keys = Object.keys(TRACKING_KEYS);
-  const columns = ['site_id', 'visitor_id', 'source', ...keys, 'landing_url', 'referrer', 'user_agent', 'ip_hash'];
+  const columns = ['site_id', 'visitor_id', 'source', ...keys, 'landing_url', 'referrer', 'user_agent', 'ip_hash', 'geo_country', 'geo_pref'];
   const values = [
     site.id, visitorId, source, ...keys.map((k) => params[k] ?? null),
     text(b.landing_url, 2000), text(b.referrer, 2000), text(userAgent, 500), hashIp(ip),
+    geo?.country ?? null, geo?.pref ?? null,
   ];
   await execute(`INSERT INTO tracking_touches (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`, values);
   return true;

@@ -9,7 +9,7 @@ source: 改修
 読むのは「反響管理 → アクセス解析」（summary・detail・vendors など）と、反響ごとの流入の一覧（request tracking_touches。list/TrackingTouches.tsx）。
 反響とは inquiry_customer.landing_params の khg_vid（無ければ gclid などのクリックID）で結ぶ。外部キーは無い。
 ⚠️ 整理の処理（maintenance.ts）は、この表は消さない。
-⚠️ IP は保存しない（ip_hash だけ）。
+⚠️ IP は保存しない（ip_hash だけ）。⚠️ v2.2.338 から IP で推定した国・都道府県（geo_country・geo_pref）を残す。
 
 ## 列
 - id: 連番
@@ -34,3 +34,5 @@ source: 改修
 - user_agent: ブラウザの User-Agent
 - ip_hash: IP は保存しない。SHA-256（ソルト付き）
 - created_at: 着地した日時
+- geo_country: 国（v2.2.338）。IP から推定し、日本なら JP。海外・分からないときと、v2.2.338 より前の行は NULL。⚠️ IP は保存しない（② の features/tracking/geoip.ts が引くだけ）
+- geo_pref: 都道府県（v2.2.338。例 鹿児島県）。日本で都道府県まで分かったときだけ。出どころは DB-IP の IP to City Lite（② が月に1回取り直す）。⚠️ スマホの回線は携帯会社の拠点の県になることがある。⚠️ 画面に出すときは「IP Geolocation by DB-IP」の表記が要る
