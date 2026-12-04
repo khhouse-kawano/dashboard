@@ -17,7 +17,7 @@ import { generateNewId } from './databaseUtils';
 import { CustomerNameCell } from './customerName2';
 import { descending } from '../../utils/descending';
 // ⚠️ v2.2.292 注文・建売（DatabaseOrder.tsx・DatabaseKaeru.tsx）と同じ作りにする（1ページずつ GET・条件を URL に出す・見た目）
-import { useDebounce } from './useDebounce';
+import { useDebounce } from '../../shared/hooks/useDebounce';
 import { RankingStyle } from '../rankingUi';
 import { DBK_CSS } from './databaseListStyle';
 import { readListUrl, useListUrlSync, useOnListChange } from './listUrl';

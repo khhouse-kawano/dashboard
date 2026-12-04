@@ -107,12 +107,12 @@ source: 改修
 - discovered_reason_name [推論]: 当社を知ったきっかけ（PGクラウド由来）
 - inquiry_reason: 問い合せのきっかけ（チェックボックスの値をカンマ区切り）
 - desired_property_category2 [推論]: 希望物件種別②
-- desired_elementary_school1 [推論]: 希望小学校区①
-- desired_elementary_school2 [推論]: 希望小学校区②
-- desired_elementary_school3 [推論]: 希望小学校区③
-- desired_junior_high_school1 [推論]: 希望中学校区①
-- desired_junior_high_school2 [推論]: 希望中学校区②
-- desired_junior_high_school3 [推論]: 希望中学校区③
+- desired_elementary_school1: 希望の小学校区（第1希望）。顧客の編集の「学校区を入力」で入れる（v2.2.346〜）。顧客DB の「学校区」の検索に使う
+- desired_elementary_school2: 希望の小学校区（第2希望）
+- desired_elementary_school3: 希望の小学校区（第3希望）
+- desired_junior_high_school1: 希望の中学校区（第1希望）。顧客の編集の「学校区を入力」で入れる（v2.2.346〜）。顧客DB の「学校区」の検索に使う
+- desired_junior_high_school2: 希望の中学校区（第2希望）
+- desired_junior_high_school3: 希望の中学校区（第3希望）
 - desired_land_area: 希望土地面積
 - desired_occupancy_area [推論]: 希望延床面積
 - desired_area1_postal_code [推論]: 希望エリア①の郵便番号

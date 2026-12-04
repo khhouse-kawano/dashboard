@@ -41,6 +41,8 @@ export interface DatabaseListParams {
   name?: unknown; kana?: unknown; staffText?: unknown; pastStaff?: unknown; phone?: unknown; mail?: unknown; address?: unknown; area?: unknown;
   /** v2.2.291 注文だけ */
   introductory?: unknown; event?: unknown; snap?: unknown; hotlead?: unknown; familyName?: unknown;
+  /** v2.2.346 注文だけ。学校区（希望の小学校区・中学校区のどれかに含む） */
+  school?: unknown;
   /** v2.2.296 商談・架電記録から検索する語（3事業。recordSearch.ts） */
   record?: unknown;
   /** v2.2.306 語を空白で区切ったときの合わせ方（and＝すべて含む・or＝いずれかを含む。無ければ区切らない＝古い画面） */
@@ -66,6 +68,12 @@ const mediumIncludes = (value: unknown, sub: string): boolean => (sub ? mediumLa
 const dateFormate = (v: string): string => v.replace(/\//g, '-');
 /** 重複の判定に使う形（画面の normalize） */
 const normalize = (v: unknown): string => s(v).replace(/[\s　]+/g, '');
+/**
+ * 学校区（v2.2.346。注文の school＝6つの学校区を「|」でつないだもの）に語を含むか。
+ * ⚠️ 空白を除いて、1つずつ比べる（2つの学校区をまたいで一致させない）。⚠️ DatabaseOrder.tsx の schoolIncludes と同じ。
+ */
+const schoolIncludes = (value: unknown, key: string): boolean =>
+  key === '' || s(value).split('|').some((v) => clean(v).includes(key));
 
 /** 入居希望地（v2.2.288。画面の plannedSites と同じ） */
 const plannedSites = (r: Row): string[] =>
@@ -261,6 +269,7 @@ const runOrderList = async (p: DatabaseListParams): Promise<DatabaseListResult> 
   const medium = str(p.medium), introductory = str(p.introductory), status = str(p.status), callStatus = str(p.callStatus);
   const staffText = str(p.staffText).split(' ')[0], address = str(p.address), mailKey = str(p.mail).toLowerCase();
   const event = str(p.event), snap = str(p.snap) === '1';
+  const schoolKey = clean(p.school);
   // ⚠️ 顧客名の欄：「名前&電話番号」「名前+住所」（画面の formattedName / formattedNumber / formattedAddress と同じ）
   const name = str(p.name), phone = str(p.phone);
   const namePart = name.includes('&') ? name.split('&')[0] : name.includes('+') ? name.split('+')[0] : name;
@@ -289,6 +298,7 @@ const runOrderList = async (p: DatabaseListParams): Promise<DatabaseListResult> 
     && ((phone || name) ? includes(c.phone_number, numberPart) : true)
     && includes(c.full_address, addressPart)
     && (address ? s(c.full_address).replace(/[\s ]+/g, '').includes(address) : true)
+    && schoolIncludes(c.school, schoolKey)
     && (mailKey ? s(c.mail).toLowerCase().includes(mailKey) : true)
     && (familyHit !== null ? familyHit.has(s(c.id)) : true)
     && (callStatus ? s(c.call_status) === callStatus : true)

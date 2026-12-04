@@ -10,7 +10,7 @@ import InformationEditKaeru from '../information/InformationEditKaeru';
 import IntegrateModal from './IntegrateModal';
 import { useIsSp } from '../../utils/isSp';
 import { PastCustomer } from './PastCustomer';
-import { useDebounce } from './useDebounce';
+import { useDebounce } from '../../shared/hooks/useDebounce';
 import { kataToHira, staffOptionsOf, decodeRows } from './databaseUtils';
 import { thisYear } from '../../utils/thisYear';
 // ⚠️ 役職→社員番号の並びを借りている。同じ並びを2箇所に書くと片方だけ腐る
