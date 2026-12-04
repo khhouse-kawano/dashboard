@@ -1,8 +1,8 @@
 import React from 'react';
 import { useSortable } from '../../shared/hooks/useSortable';
 import { SortIcon } from '../rankingUi';
-import type { QuadrantId, ShopRow, Totals } from './quadrantCalc';
-import { QUADRANTS, fmtRate, rateOf, totalOf } from './quadrantCalc';
+import type { QuadrantId, RiskLevel, ShopRow, Totals } from './quadrantCalc';
+import { QUADRANTS, RISK_LEVELS, fmtRate, rateOf, totalOf } from './quadrantCalc';
 
 /**
  * マーケティング用：象限ごとの店舗の表（v2.2.344 新規）。
@@ -13,6 +13,7 @@ import { QUADRANTS, fmtRate, rateOf, totalOf } from './quadrantCalc';
  * ⚠️ 見出しを押すと並べ替え（shared/hooks/useSortable）。⚠️ 先頭の「合計」の行は動かさない（率は合計した数から出す）。
  * ⚠️ 見た目は GoogleReview（gr_table）に合わせた。CSS は MarketingQuadrant.tsx の MQ_CSS（mq_ の接頭辞）。
  * ⚠️ quadrant が null の表は「判定できない店舗」（来場目標か予算が0）。
+ * ⚠️ v2.2.345 危険の表だけ、店舗名の横に危険度の札、店舗の次に「危険度」の列（充足率）を出し、はじめは危険度の高い順（充足率の低い順）に並べる。
  * ─────────────────────────────────────────────
  */
 type Props = {
@@ -24,9 +25,12 @@ type Props = {
     onSelect: (id: string) => void;
 };
 
-type SortKey = 'shop' | 'register' | 'interview' | 'visitRate' | 'appointment' | 'contract' | 'contractRate' | 'achievementRate';
-const COLUMNS: { key: SortKey; label: string; note: string }[] = [
-    { key: 'shop', label: '店舗', note: '' },
+type SortKey = 'shop' | 'fulfillment' | 'register' | 'interview' | 'visitRate' | 'appointment' | 'contract' | 'contractRate' | 'achievementRate';
+type Column = { key: SortKey; label: string; note: string };
+const SHOP_COLUMN: Column = { key: 'shop', label: '店舗', note: '' };
+/** 危険の表だけ（⚠️ 充足率の低い＝危険度の高い順が先） */
+const RISK_COLUMN: Column = { key: 'fulfillment', label: '危険度', note: '充足率' };
+const NUM_COLUMNS: Column[] = [
     { key: 'register', label: '総反響', note: '' },
     { key: 'interview', label: '来場', note: '÷総反響' },
     { key: 'visitRate', label: '来場率', note: '÷来場目標' },
@@ -51,11 +55,18 @@ const NumCells = ({ r }: { r: Totals }) => (
     </>
 );
 
+/** 危険度の札 */
+const RiskBadge = ({ risk }: { risk: RiskLevel }) => (
+    <span className="mq_risk" style={{ background: RISK_LEVELS[risk].color }} title={`危険度 ${RISK_LEVELS[risk].label}`}>{RISK_LEVELS[risk].label}</span>
+);
+
 const QuadrantTable: React.FC<Props> = ({ quadrant, rows, showDivision, selectedId, onSelect }) => {
-    const { sorted, toggle, sort } = useSortable(rows as unknown as Record<string, unknown>[], { key: 'achievementRate', dir: 'desc' });
+    const isDanger = quadrant === 'danger';
+    const { sorted, toggle, sort } = useSortable(rows as unknown as Record<string, unknown>[], isDanger ? { key: 'fulfillment', dir: 'asc' } : { key: 'achievementRate', dir: 'desc' });
     const list = sorted as unknown as ShopRow[];
     const q = quadrant ? QUADRANTS[quadrant] : null;
     const total = totalOf(rows);
+    const columns = isDanger ? [SHOP_COLUMN, RISK_COLUMN, ...NUM_COLUMNS] : [SHOP_COLUMN, ...NUM_COLUMNS];
     return (
         <section className="mq_qcard" style={{ borderTopColor: q?.color ?? '#9ca3af' }} aria-label={q ? q.label : '判定できない店舗'} data-quadrant={quadrant ?? 'none'}>
             <div className="mq_qhead">
@@ -70,8 +81,8 @@ const QuadrantTable: React.FC<Props> = ({ quadrant, rows, showDivision, selected
                     <table className="mq_table">
                         <thead>
                             <tr>
-                                {COLUMNS.map(c => (
-                                    <th key={c.key} className={`mq_th mq_th_sort${c.key === 'shop' ? ' mq_th_shop' : ''}`} onClick={() => toggle(c.key, c.key === 'shop' ? 'asc' : 'desc')}
+                                {columns.map(c => (
+                                    <th key={c.key} className={`mq_th mq_th_sort${c.key === 'shop' ? ' mq_th_shop' : ''}`} onClick={() => toggle(c.key, c.key === 'shop' || c.key === 'fulfillment' ? 'asc' : 'desc')}
                                         aria-sort={sort?.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
                                         {c.label}<SortIcon active={sort?.key === c.key} order={sort?.dir ?? 'desc'} />
                                         {c.note && <span className="mq_th_note">{c.note}</span>}
@@ -82,14 +93,21 @@ const QuadrantTable: React.FC<Props> = ({ quadrant, rows, showDivision, selected
                         <tbody>
                             <tr className="mq_total">
                                 <td className="mq_td mq_shop">合計</td>
+                                {isDanger && <td className="mq_td mq_num">―</td>}
                                 <NumCells r={total} />
                             </tr>
                             {list.map(r => (
-                                <tr key={r.id} id={`mq-row-${r.id}`} className={`mq_row${r.id === selectedId ? ' is_selected' : ''}`} onClick={() => onSelect(r.id)}>
+                                <tr key={r.id} id={`mq-row-${r.id}`} className={`mq_row${r.id === selectedId ? ' is_selected' : ''}`} onClick={() => onSelect(r.id)} data-risk={r.risk ?? undefined}>
                                     <td className="mq_td mq_shop">
-                                        {r.shop}
+                                        {r.shop}{r.risk && <span className="mq_risk_after"><RiskBadge risk={r.risk} /></span>}
                                         <span className="mq_sub mq_sub_left">{showDivision ? `${r.division === 'spec' ? '建売' : '注文'}・` : ''}{r.section}</span>
                                     </td>
+                                    {isDanger && (
+                                        <td className="mq_td mq_num">
+                                            {r.risk ? <span style={{ color: RISK_LEVELS[r.risk].color, fontWeight: 700 }}>{RISK_LEVELS[r.risk].label}</span> : '―'}
+                                            <span className="mq_sub">{fmtRate(r.fulfillment)}</span>
+                                        </td>
+                                    )}
                                     <NumCells r={r} />
                                 </tr>
                             ))}
