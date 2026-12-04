@@ -80,6 +80,73 @@ export const runInquiryIntroductoryList = async (): Promise<IntroductoryResult> 
 };
 
 // ---------------------------------------------------------------------------
+// 一覧（GET・30件ずつ。v2.2.349。画面は introductory/InquiryIntroductory.tsx の usePagedList）
+// ---------------------------------------------------------------------------
+
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const monthShift = (ym: string, n: number): string => {
+  const [y, m] = ym.split('-').map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + n, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+};
+/** 今月（日本時間。'YYYY-MM'） */
+export const thisMonthJst = (now = new Date()): string => {
+  const j = new Date(now.getTime() + 9 * 3600_000);
+  return `${j.getUTCFullYear()}-${String(j.getUTCMonth() + 1).padStart(2, '0')}`;
+};
+/** 検索語と比べる形（空白を除き小文字）。⚠️ 画面の予備（normalize）と同じ */
+const KEYWORD_SQL = `LOWER(REPLACE(REPLACE(CONCAT_WS(' ', friendName, friendKana, friendTel, friendLineId, registrantName, registrantKana,
+  mail, campaignName, salesStaff, guideStaff), ' ', ''), '　', ''))`;
+
+/**
+ * 反響一覧の1ページ（GET inquiry_introductory_page）。
+ *   from・to … 受付月（'YYYY-MM'。registered で絞る）。⚠️ 無ければ 今月の5か月前〜今月（2026-12-04 の指示）
+ *   filter   … unsynced（既定）／synced／all。shop … 担当店舗。keyword … お友達・紹介者・電話など（空白は無視）
+ *   offset・limit … usePagedList が送る（limit は 100 まで）
+ * 返す：{ status, rows, total, offset, counts: { unsynced, synced, all }, shops（期間の中の担当店舗。offset 0 のときだけ） }
+ * ⚠️ counts は filter を当てる前の数（絞り込みのボタンの件数）。
+ */
+export const runInquiryIntroductoryPage = async (body: Record<string, unknown>): Promise<IntroductoryResult> => {
+  const now = thisMonthJst();
+  const from = MONTH.test(asString(body.from)) ? asString(body.from) : monthShift(now, -5);
+  const to = MONTH.test(asString(body.to)) ? asString(body.to) : now;
+  if (from > to) return { httpStatus: 400, body: { status: 'error', message: '開始月が終了月より後になっています。' } };
+  const filter = ['all', 'synced', 'unsynced'].includes(asString(body.filter)) ? asString(body.filter) : 'unsynced';
+  const shop = asString(body.shop).trim();
+  const keyword = asString(body.keyword).replace(/[\s　]/g, '').toLowerCase();
+  const offset = Math.max(0, toInt(body.offset));
+  const limit = Math.min(100, Math.max(1, toInt(body.limit) || 30));
+
+  // ⚠️ registered は 'YYYY-MM-DD HH:MM:SS' の文字列。月の初めから次の月の初めの前まで
+  const where: string[] = ['registered >= ?', 'registered < ?'];
+  const params: SqlParam[] = [`${from}-01 00:00:00`, `${monthShift(to, 1)}-01 00:00:00`];
+  if (shop !== '') { where.push('shop = ?'); params.push(shop); }
+  if (keyword !== '') { where.push(`${KEYWORD_SQL} LIKE ?`); params.push(`%${keyword}%`); }
+  const base = where.join(' AND ');
+  const syncCond = filter === 'unsynced' ? ' AND COALESCE(sync, 0) <> 1' : filter === 'synced' ? ' AND sync = 1' : '';
+
+  // ⚠️ LIMIT・OFFSET は上で整数にしたものを埋め込む（プレースホルダにすると mysql2 の execute で落ちることがある）
+  const [rows, countRows, shopRows] = await Promise.all([
+    query<DynamicRow>(`SELECT * FROM inquiry_introductory WHERE ${base}${syncCond} ORDER BY registered DESC, no DESC LIMIT ${limit} OFFSET ${offset}`, params),
+    query<DynamicRow>(`SELECT COUNT(*) AS n_all, COALESCE(SUM(COALESCE(sync, 0) <> 1), 0) AS n_unsynced FROM inquiry_introductory WHERE ${base}`, params),
+    offset === 0
+      ? query<DynamicRow>('SELECT DISTINCT shop FROM inquiry_introductory WHERE registered >= ? AND registered < ? AND COALESCE(shop, \'\') <> \'\'', params.slice(0, 2))
+      : Promise.resolve([] as DynamicRow[]),
+  ]);
+  const all = toInt(countRows[0]?.n_all);
+  const unsynced = toInt(countRows[0]?.n_unsynced);
+  const counts = { all, unsynced, synced: all - unsynced };
+  const total = filter === 'all' ? all : filter === 'synced' ? counts.synced : unsynced;
+  return {
+    httpStatus: 200,
+    body: {
+      status: 'ok', rows, total, offset, counts, from, to,
+      ...(offset === 0 ? { shops: shopRows.map((r) => asString(r.shop)) } : {}),
+    },
+  };
+};
+
+// ---------------------------------------------------------------------------
 // 担当の割り当て
 // ---------------------------------------------------------------------------
 
@@ -295,18 +362,24 @@ export const runInquiryIntroductorySync = async (
     };
   }
 
-  const shop = asString(inquiry.shop).trim();
+  /**
+   * ⚠️ v2.2.349 同期のモーダル（店舗・担当・事業）から来たときは、その値を使い、反響の行にも保存する（同じトランザクションの中）。
+   *   ⚠️ 送られてこない（古い画面）ときは、今までどおり保存済みの値を使う。
+   *   ⚠️ 担当が空なら「{店舗名} 管理」（例 KH霧島店 管理。担当の名簿の店舗管理の名前。2026-12-04 の指示）。
+   */
+  const fromModal = typeof body.shop === 'string';
+  const shop = (fromModal ? asString(body.shop) : asString(inquiry.shop)).trim();
   if (shop === '') {
     return {
       httpStatus: 400,
       body: { status: 'error', message: '担当店舗が未設定のため同期できません。' },
     };
   }
+  const staffInput = (fromModal ? asString(body.staff) : asString(inquiry.staff)).trim();
+  const staff = fromModal && staffInput === '' ? `${shop} 管理` : staffInput;
 
-  // ⚠️ 事業区分は**保存済みの値**を使う。リクエストからは受け取らない。
-  //   古い画面から送られた値で、画面に見えているのとは違うテーブルへ
-  //   顧客が作られるのを防ぐ。変更は roll: 'update' 側で行う。
-  const division = parseDivision(inquiry.division);
+  // ⚠️ 事業区分は、モーダルから来たときはその値、そうでなければ**保存済みの値**（古い画面の値で別のテーブルに作らない）
+  const division = parseDivision(fromModal && asString(body.division).trim() !== '' ? body.division : inquiry.division);
   if (division === null) {
     return {
       httpStatus: 400,
@@ -347,9 +420,12 @@ export const runInquiryIntroductorySync = async (
 
   try {
     await withTransaction(async (tx) => {
+      if (fromModal) {
+        await tx.execute('UPDATE inquiry_introductory SET shop = ?, staff = ?, division = ? WHERE `no` = ?', [shop, staff, division, no]);
+      }
       id = await insertCustomer(tx, division, {
         shop,
-        staff: asString(inquiry.staff).trim(),
+        staff,
         // ⚠️ お友達の情報を入れる。紹介者の氏名・連絡先ではない
         name: friendName,
         kana: orNull(inquiry.friendKana),
@@ -388,6 +464,9 @@ export const runInquiryIntroductorySync = async (
     body: {
       status: 'ok',
       id,
+      shop,
+      staff,
+      division,
       message: `${friendName}様を${division}事業の顧客として作成しました。`,
     },
   };
