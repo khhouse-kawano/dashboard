@@ -467,6 +467,9 @@ function expressProxyRequests(): array
         'quarter_summary',
         // ⚠️ v2.2.344: マーケティング用（GET。② だけ。features/marketing/quadrant.ts）。⚠️ db.php の GET_ALLOWED_REQUESTS にも入れてある
         'marketing_quadrant',
+        // ⚠️ v2.2.347: カレンダーのイベント内容の候補（GET）・社内キャンペーンの保存（POST）。② だけ（features/calendarContents.ts）。⚠️ 候補は db.php の GET_ALLOWED_REQUESTS にも入れてある
+        'calendar_contents_suggest',
+        'internal_campaign_save',
         // ⚠️ v2.2.339: 左のメニュー（GET）・ユーザーごとの画面の状態（GET・保存は POST）。② だけ。⚠️ GET の2つは db.php の GET_ALLOWED_REQUESTS にも入れてある
         'menu_items',
         'user_state',
@@ -1088,6 +1091,9 @@ function expressProxyExclusive(): array
         'quarter_summary',
         // ⚠️ v2.2.344: マーケティング用（② だけ）
         'marketing_quadrant',
+        // ⚠️ v2.2.347: カレンダーのイベント内容の候補・社内キャンペーンの保存（② だけ）
+        'calendar_contents_suggest',
+        'internal_campaign_save',
         // ⚠️ v2.2.339: 左のメニュー・ユーザーごとの画面の状態（② だけ）
         'menu_items',
         'user_state',

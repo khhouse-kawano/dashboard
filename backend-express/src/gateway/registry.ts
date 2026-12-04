@@ -172,6 +172,7 @@ import { runSuumoPropertyInsert } from '../features/suumoProperty';
 import { runShopList } from '../features/shopList';
 import { runUpdateLog, runUpdateLogPage } from '../features/updateLog';
 import { runCalendarMonth } from '../features/calendarMonth';
+import { runCalendarContentsSuggest, runInternalCampaignSave } from '../features/calendarContents';
 import { getLatestLoanRates, uploadLoanRates } from '../features/loanRate';
 import { listLoanPlanRates, uploadLoanPlanRates } from '../features/loanPlanRate';
 import { listSecurityLog } from '../features/securityLog';
@@ -2341,6 +2342,27 @@ register({
   phpSource: '（新規。PHP版なし。予備は POST の calendar・shop_list・customer_list）',
   auth: 'staff',
   handler: async (ctx) => runCalendarMonth(ctx.body as Record<string, unknown>),
+});
+
+// ⚠️ v2.2.347 カレンダーのイベント内容の候補（GET）と社内キャンペーンの書き込み（POST）。features/calendarContents.ts。
+//   ⚠️ ① の express_proxy.php の2つのリストと、db.php の GET_ALLOWED_REQUESTS（suggest だけ）に入れてある。
+register({
+  request: 'calendar_contents_suggest',
+  summary: 'カレンダーのイベント内容（プレゼント）の入力候補（今までの内容を使われた回数の多い順。GET）',
+  phpSource: '（新規。PHP版なし）',
+  auth: 'staff',
+  handler: async () => runCalendarContentsSuggest(),
+});
+register({
+  request: 'internal_campaign_save',
+  summary: '【書き込み】社内キャンペーンの追加・変更・削除（action = add / update / delete）',
+  phpSource: '（新規。PHP版なし）',
+  auth: 'staff',
+  handler: async (ctx) => {
+    const result = await runInternalCampaignSave(ctx.body as Record<string, unknown>, String(ctx.staff?.name ?? ''));
+    if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+    return result.body;
+  },
 });
 
 // ---------------------------------------------------------------------------

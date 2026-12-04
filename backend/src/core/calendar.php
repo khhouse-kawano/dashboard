@@ -32,6 +32,43 @@ function calendarEvents(PDO $pdo): array
 }
 
 /**
+ * 1つの内容の小さな差を丸める（2026-12-04 の指示）。全角の英数字・記号は半角に、空白の続きは1つに、前後の空白は落とす。
+ * ⚠️ ② の features/calendarContents.ts の tidyContent と同じ（片方だけ直さない）。
+ */
+function calendarContentItem(string $value): string
+{
+    $v = mb_convert_kana($value, 'as', 'UTF-8');
+    return trim((string)preg_replace('/\s+/u', ' ', $v));
+}
+
+/**
+ * イベント内容（v2.2.347。event_calendar.contents）をそろえる。
+ *
+ * ⚠️ 配列でも JSON の文字列でも受ける。小さな差を丸め（calendarContentItem）、空と重複を除く（1つ100文字・30件まで）。
+ * ⚠️ ② の features/calendarContents.ts の normalizeContents と同じ決まり（片方だけ直さない）。
+ * @return string|null JSON の配列の文字列。1つも無ければ null（列は NULL ＝ 未入力）
+ */
+function calendarContentsJson($value): ?string
+{
+    $list = $value;
+    if (is_string($value)) {
+        if (trim($value) === '') return null;
+        $decoded = json_decode($value, true);
+        $list = is_array($decoded) ? $decoded : [$value];
+    }
+    if (!is_array($list)) return null;
+    $items = [];
+    foreach ($list as $v) {
+        if (!is_string($v) && !is_int($v) && !is_float($v)) continue;
+        $item = mb_substr(calendarContentItem((string)$v), 0, 100);
+        if ($item === '' || in_array($item, $items, true)) continue;
+        $items[] = $item;
+        if (count($items) >= 30) break;
+    }
+    return $items === [] ? null : json_encode($items, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+}
+
+/**
  * 実績の一覧。
  *
  * ⚠️ イベント×日×店舗×区分ごとの人数

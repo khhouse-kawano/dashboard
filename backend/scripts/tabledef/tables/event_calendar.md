@@ -8,6 +8,7 @@ source: 改修
 登録・変更は画面「イベントカレンダー」（calendar/Calendar.tsx。① handlers/calendar.php・calendar_add.php・calendar_change.php）。v2.2.299 からはフォーム作成（EventFormBuilder.tsx・② eventForm/admin.ts）でも全社のイベントを1行足す。
 読むのはイベントカレンダー、フォーム作成（shop = 'khg' AND flag = 1）、顧客DB・架電状況（全社のイベントの一覧）、集客イベントの集計（eventSummary.ts・eventBudget.ts。title で予算・反響と突き合わせる）。
 ⚠️ 削除は行を消さず flag = 0 にする。一覧は flag = 1 だけ読む。
+⚠️ 社内キャンペーン（カレンダーの全体表示の行）はこの表に入れない（internal_campaign。v2.2.347）。
 ⚠️ 実績の人数は reserved_calendar に入る。この表の new・reserved・registered・next は使っていない（新しい行は 0）。
 
 ## 列
@@ -24,3 +25,4 @@ source: 改修
 - next [推論]: （推定）旧版の実績「次アポ数」。今は使っていない
 - note: メモ
 - url: イベントのページの URL。フォーム作成で作ったときは、空ならフォームの URL を入れる
+- contents: イベント内容（主にプレゼント。v2.2.347）。JSON の配列の文字列（例 ["Amazonギフトカード20,000円分","ReFa"]）。NULL は未入力。カレンダーの「イベント内容」で入れ、入力の候補（② calendar_contents_suggest）にも使う。過去のイベントは自社サイトのイベントページ・LP から入れた（v2.2.347）
