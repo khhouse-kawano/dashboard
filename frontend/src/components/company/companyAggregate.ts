@@ -237,6 +237,11 @@ export type BuildInput = {
     /** 今月（`YYYY/MM`。companyUtils の formattedThisMonth） */
     thisMonth: string;
     /**
+     * 個人目標の月（'YYYY-MM'。期の6月）。⚠️ v2.2.343 期間を選べるようにしたので、表の最初の月ではなく期の6月を渡す
+     *   （以前は monthArray[0]＝期の6月だった。期間の途中から表を出しても、個人目標は期の値を読み書きする）
+     */
+    goalPeriod: string;
+    /**
      * 不動産企画係の事業部を出す場所。
      *   first … 先頭（ログイン中の事業が不動産企画係）／ afterUsed … 中古リノベのすぐ次（中古リノベ）／ last … 最後（注文・建売）
      */
@@ -244,10 +249,10 @@ export type BuildInput = {
 };
 
 export const buildRows = (input: BuildInput): RowModel[] => {
-    const { customerList, achievement, staffList, shopList, sectionList, monthArray, lastYearMonthArray, divisionArray, showMulti, agg, realtyDeals, thisMonth, realtyPlace } = input;
+    const { customerList, achievement, staffList, shopList, sectionList, monthArray, lastYearMonthArray, divisionArray, showMulti, agg, realtyDeals, thisMonth, goalPeriod, realtyPlace } = input;
     const ctx: Ctx = { monthArray, lastYearMonthArray, shopList };
     const thisMonthKey = monthFormate(thisMonth);
-    const firstPeriod = (monthArray[0] ?? '').slice(0, 7);
+    const firstPeriod = goalPeriod;
     const sorter = staffSorter();
 
     // ── 予算（company_achievement）

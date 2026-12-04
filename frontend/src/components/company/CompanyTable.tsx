@@ -3,6 +3,7 @@ import { RANKS } from './companyAggregate';
 import { dateFormate } from './companyUtils';
 import type { Customer, Head, InputCell, NumCell, RowModel } from './companyTypes';
 import DataLoading from '../../shared/ui/DataLoading';
+import { toSlash } from '../../shared/period/fiscal';
 
 /**
  * 全社報告用フォーマットの表（v2.2.264 で Company.tsx から分けた）。
@@ -12,8 +13,8 @@ import DataLoading from '../../shared/ui/DataLoading';
  * ⚠️ 部品は必ずこのファイルの一番上の階層に置く（以前は Company の中で定義していて、描き直すたびに全セルを作り直していた）。
  */
 
-/** 見出し2列 ＋ 12か月 ＋ 合計・個人目標 ＋ 区切り ＋ ランク5列 */
-const COLUMN_COUNT = 2 + 12 + 2 + 1 + RANKS.length;
+/** 見出し2列 ＋ 月の数（⚠️ v2.2.343 選んだ期間の月。以前は12か月） ＋ 合計・個人目標 ＋ 区切り ＋ ランク5列 */
+const columnCountOf = (months: number): number => 2 + months + 2 + 1 + RANKS.length;
 
 const sameList = (a: Customer[], b: Customer[]): boolean => a === b || (a.length === b.length && a.every((v, i) => v === b[i]));
 
@@ -93,13 +94,13 @@ const HeadTd = ({ h }: { h: Head }) => (
     </td>
 );
 
-type RowProps = { row: RowModel; showLastYear: boolean; showCancel: boolean; onOpen: (list: Customer[]) => void; onCommit: CommitBudget };
+type RowProps = { row: RowModel; colCount: number; showLastYear: boolean; showCancel: boolean; onOpen: (list: Customer[]) => void; onCommit: CommitBudget };
 
-const Row = ({ row, showLastYear, showCancel, onOpen, onCommit }: RowProps) => (
+const Row = ({ row, colCount, showLastYear, showCancel, onOpen, onCommit }: RowProps) => (
     <>
         {row.gapBefore &&
             <tr className={`co_gap co_gap${row.gapBefore}`} aria-hidden="true">
-                <td colSpan={COLUMN_COUNT} data-label={row.gapLabel ?? ''}></td>
+                <td colSpan={colCount} data-label={row.gapLabel ?? ''}></td>
             </tr>}
         <tr id={row.id} data-new={row.isNew ? '1' : undefined}
             className={`co_l-${row.level} co_k-${row.kind}${row.first ? ' co_first' : ''}${row.sticky ? ` co_s${row.sticky}` : ''}`}>
@@ -115,8 +116,8 @@ const Row = ({ row, showLastYear, showCancel, onOpen, onCommit }: RowProps) => (
 
 type Props = {
     rows: RowModel[];
+    /** 表の月（'YYYY-MM'。⚠️ v2.2.343 選んだ期間。左上に「最初の月~最後の月」を出す） */
     monthArray: string[];
-    targetYear: number | null;
     showLastYear: boolean;
     showCancel: boolean;
     onOpen: (list: Customer[]) => void;
@@ -146,30 +147,30 @@ const renderRows = (rows: RowModel[], pending: ReadonlySet<string>, cellProps: O
         out.push(
             <React.Fragment key={`pending-${key}`}>
                 {row.gapBefore && (
-                    <tr className={`co_gap co_gap${row.gapBefore}`} aria-hidden="true"><td colSpan={COLUMN_COUNT} data-label={row.gapLabel ?? ''}></td></tr>
+                    <tr className={`co_gap co_gap${row.gapBefore}`} aria-hidden="true"><td colSpan={cellProps.colCount} data-label={row.gapLabel ?? ''}></td></tr>
                 )}
-                <DataLoading variant="row" colSpan={COLUMN_COUNT} label={`${key === GROUP_PENDING ? 'グループ全体' : key}：データ取得中…`} />
+                <DataLoading variant="row" colSpan={cellProps.colCount} label={`${key === GROUP_PENDING ? 'グループ全体' : key}：データ取得中…`} />
             </React.Fragment>,
         );
     }
     return out;
 };
 
-const CompanyTable = ({ rows, monthArray, targetYear, showLastYear, showCancel, onOpen, onCommit, pending }: Props) => (
+const CompanyTable = ({ rows, monthArray, showLastYear, showCancel, onOpen, onCommit, pending }: Props) => (
     <div className="co_scroll">
         <div className="co_pad">
         <div className="co_card">
             <table className="co_tbl">
                 <tbody>
                     <tr className="co_s0">
-                        <td colSpan={2} className="co_c1">{Number(targetYear) - 1}/06~{Number(targetYear)}/05</td>
+                        <td colSpan={2} className="co_c1">{toSlash(monthArray[0] ?? '')}~{toSlash(monthArray[monthArray.length - 1] ?? '')}</td>
                         {monthArray.map(month => <td className="co_m" key={month}>{dateFormate(month)}</td>)}
                         <td className="co_m">合計</td>
                         <td className="co_m">個人目標</td>
                         <td className="co_sep"></td>
                         {RANKS.map(r => <td className="co_m" key={r}>{r}</td>)}
                     </tr>
-                    {renderRows(rows, pending, { showLastYear, showCancel, onOpen, onCommit })}
+                    {renderRows(rows, pending, { colCount: columnCountOf(monthArray.length), showLastYear, showCancel, onOpen, onCommit })}
                 </tbody>
             </table>
         </div>
