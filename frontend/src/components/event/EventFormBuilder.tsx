@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
-import apiClient from '../../../utils/apiClient';
+import apiClient from '../../utils/apiClient';
 
 /**
  * 集客イベント → フォーム作成（v2.2.298）。イベントの予約フォームを作り、番号付きの URL を出す。

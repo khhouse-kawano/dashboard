@@ -1,13 +1,13 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Modal, Spinner, Table } from 'react-bootstrap';
-import { styles, positions, formatToYYYYMMDD } from '../../list/listUtils';
-import apiClient from '../../../utils/apiClient';
-import { generateULID } from '../../../utils/createULID';
-import { thisYear } from '../../../utils/thisYear';
-import AuthContext from '../../../context/AuthContext';
-import { filterReportShops, sortShops, MasterShop } from '../ambassador/useAmbassadorMaster';
-import { setStyleClass } from '../../../utils/setStyleClass';
-import { syncCategoryOfShop } from '../divisions';
+import { styles, positions, formatToYYYYMMDD } from '../list/listUtils';
+import apiClient from '../../utils/apiClient';
+import { generateULID } from '../../utils/createULID';
+import { thisYear } from '../../utils/thisYear';
+import AuthContext from '../../context/AuthContext';
+import { filterReportShops, sortShops, MasterShop } from '../header/ambassador/useAmbassadorMaster';
+import { setStyleClass } from '../../utils/setStyleClass';
+import { syncCategoryOfShop } from '../header/divisions';
 
 /**
  * おうちづくりフェスタ2026（v2.2.172 新規）。ヘッダー → 集客イベント → おうちづくりフェスタ2026。

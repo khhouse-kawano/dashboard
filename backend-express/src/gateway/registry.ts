@@ -102,7 +102,7 @@ import {
   runFundingPlanSave,
 } from '../features/fundingPlan';
 import { runChangeCompanyAchievement, runCompany, runCompanyYear } from '../features/company';
-import { runListEvent } from '../features/list/event';
+import { runListEvent, runListEventPage } from '../features/list/event';
 import { runHeader } from '../features/header';
 import type { InformationCategory } from '../features/information';
 import { runInformationInit } from '../features/information';
@@ -2626,6 +2626,21 @@ for (const category of ['order', 'spec', 'used']) {
     },
   });
 }
+
+// ⚠️ v2.2.350 反響一覧の1ページ（GET・30件ずつ。イベント・店舗・来場予定日・時間・来場状況で絞る）。
+//   ① の express_proxy.php の2つのリストと db.php の GET_ALLOWED_REQUESTS に入れてある。
+//   ⚠️ 予備（② に届かないとき）は上の list / event の load（全件）を画面で絞る
+register({
+  request: 'event_list_page',
+  summary: '集客イベントの反響一覧（1ページ分。title・shop・date・time・visited・offset・limit。GET）',
+  phpSource: '（新規。PHP版なし。予備は POST の list / event の load）',
+  auth: 'staff',
+  handler: async (ctx) => {
+    const result = await runListEventPage(ctx.body as Record<string, unknown>);
+    if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+    return result.body;
+  },
+});
 
 // ---------------------------------------------------------------------------
 // 顧客一覧（database/DatabaseOrder.tsx / DatabaseKaeru.tsx）
