@@ -32,11 +32,12 @@ import { TS_CSS } from './teamSummaryStyle';
  * ⚠️ 部品ごとに読み込み、読み終わるまでその場所に DataLoading を出す（画面全体を真っ白で待たせない）。
  * ⚠️ v2.2.333 タイトル・操作部分・部品へのリンクは固定し、その下（ts_scroll）だけがスクロールする。
  * ⚠️ 数え方は ② の features/teamSummary/。画面では数えない。
+ * ⚠️ v2.2.348 販促媒体ごとに昨対（前の年の同じ月の数と増減）。URL の division（order・spec）で事業を決められる（マーケティング用の表の店舗名から開くとき。無ければログインの事業）。
  * ─────────────────────────────────────────────
  */
 
 type Options = { sections: string[]; shops: { shop: string; section: string }[]; term: { from: string; to: string } };
-type MediumRow = KpiRow & { medium: string; adSpend: number; leadUnit: number | null; interviewUnit: number | null; appointmentUnit: number | null; contractUnit: number | null };
+type MediumRow = KpiRow & { medium: string; last?: Record<string, number>; adSpend: number; leadUnit: number | null; interviewUnit: number | null; appointmentUnit: number | null; contractUnit: number | null };
 type CampaignRow = KpiRow & { campaign: string };
 
 /** 部品へのリンク（v2.2.333）。⚠️ id は下の部品の枠の id と同じにする */
@@ -59,13 +60,15 @@ const MEDIUM_COLUMNS: Column[] = [
 
 const TeamSummary: React.FC = () => {
     const { category } = useContext(AuthContext);
-    const division = category === 'spec' ? 'spec' : 'order';
     const term = useMemo(() => currentTerm(), []);
     const months = useMemo(() => monthOptions(), []);
 
     // ⚠️ 開いたときの URL の条件（state の初期値にだけ使う）
     const [init] = useState(() => new URLSearchParams(window.location.search));
     const url = (k: string) => init.get(k) ?? '';
+    // ⚠️ v2.2.348 事業は URL の division が先（マーケティング用の全体表示から建売の店舗を開くとき）。無ければログインの事業
+    const loginDivision = category === 'spec' ? 'spec' : 'order';
+    const division = url('division') === 'spec' || url('division') === 'order' ? url('division') : loginDivision;
     const [section, setSection] = useState(url('section'));
     const [shop, setShop] = useState(url('shop'));
     const [from, setFrom] = useState(months.includes(url('from')) ? url('from') : term.from);
@@ -90,13 +93,14 @@ const TeamSummary: React.FC = () => {
     // URL（⚠️ 既定値と空の条件は出さない）
     const listParams = useMemo(() => {
         const p: Record<string, string> = {};
+        if (division !== loginDivision) p.division = division;
         if (section) p.section = section;
         if (shop) p.shop = shop;
         if (from !== term.from) p.from = from;
         if (to !== term.to) p.to = to;
         PERSONA_FILTER_KEYS.forEach((k) => { if (persona[k]) p[k] = persona[k]; });
         return p;
-    }, [section, shop, from, to, persona, term]);
+    }, [division, loginDivision, section, shop, from, to, persona, term]);
     useListUrlSync(listParams, 1, 20, []);
 
     const medium = useTeamSummaryPart<{ rows: MediumRow[] }>('team_summary_medium', base);
@@ -190,9 +194,9 @@ const TeamSummary: React.FC = () => {
                         <div className="ts_card" id="ts_medium">
                             <div className="ts_card_head">
                                 <span className="ts_card_title">販促媒体ごと</span>
-                                <span className="ts_note">件数と率は実績日起算（率の分母は総反響）。広告費と単価は反響日起算（「顧客分析」と同じ）{division === 'spec' ? '。建売の次アポ単価は「顧客分析」に次アポが無いため出しません' : ''}</span>
+                                <span className="ts_note">件数と率は実績日起算（率の分母は総反響）。件数の下は前の年の同じ月の数と増減。広告費と単価は反響日起算（「顧客分析」と同じ）{division === 'spec' ? '。建売の次アポ単価は「顧客分析」に次アポが無いため出しません' : ''}</span>
                             </div>
-                            <KpiTable nameKey="medium" nameLabel="販促媒体" columns={MEDIUM_COLUMNS} rows={medium.data?.rows ?? null} loading={medium.loading} error={medium.error} pinFirst />
+                            <KpiTable nameKey="medium" nameLabel="販促媒体" columns={MEDIUM_COLUMNS} rows={medium.data?.rows ?? null} loading={medium.loading} error={medium.error} pinFirst lastKey="last" />
                         </div>
 
                         <div className="ts_card" id="ts_monthly">
