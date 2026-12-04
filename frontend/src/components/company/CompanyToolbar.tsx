@@ -4,17 +4,25 @@ import { REALTY_NAME } from './companyAggregate';
 import type { Section, Shop } from './companyTypes';
 import { descending } from '../../utils/descending';
 import DataLoading from '../../shared/ui/DataLoading';
+import MonthRangeSelect from '../../shared/ui/MonthRangeSelect';
 
 /**
  * 全社報告用フォーマットの上のバー（v2.2.264 で Company.tsx から分けた）。⚠️ v2.2.326 見た目は顧客DB の操作カード（rk_head・rk_bar・dbk_bar）。
  *
  * ⚠️ 以前は `position: fixed` で、高さを測って表をずらしていた。いまは表だけが動く並びなので、測らない。
  * ⚠️ 「事業部・課・店舗を選択」は、その行まで表を動かすだけ（絞り込みではない）。
+ * ⚠️ v2.2.343 期の右に期間（開始月〜終了月。shared/ui/MonthRangeSelect.tsx）。期を選ぶと期間はその期の6月〜5月になる。
+ *   ⚠️ 期の欄は終了月の期を出す（期をまたぐ期間でも、終了月の期）。
  */
 
 type Props = {
     category: string;
-    targetYear: number | null;
+    /** 終了月の期 */
+    targetYear: number;
+    /** 選べる月（'YYYY-MM'・古い順） */
+    months: string[];
+    period: { start: string; end: string };
+    onPeriod: (start: string, end: string) => void;
     divisionArray: string[];
     sectionList: Section[];
     /** 選べる店舗（まとめ表示で隠れている子店舗は入れない） */
@@ -35,7 +43,7 @@ type Props = {
     loading: boolean;
 };
 
-const CompanyToolbar = ({ category, targetYear, divisionArray, sectionList, shops, showLastYear, showCancel, showMulti, canMerge, onYear, onJump, onRanking, onQuarter, onLastYear, onCancel, onMulti, loading }: Props) => {
+const CompanyToolbar = ({ category, targetYear, months, period, onPeriod, divisionArray, sectionList, shops, showLastYear, showCancel, showMulti, canMerge, onYear, onJump, onRanking, onQuarter, onLastYear, onCancel, onMulti, loading }: Props) => {
     const hasSummary = category === 'order' || category === 'spec';
     // ⚠️ v2.2.326 ボタンは顧客DB と同じ rk_btn（白い枠のボタン）
     const btnClass = 'rk_btn rk_btn_ghost m-1';
@@ -48,6 +56,7 @@ const CompanyToolbar = ({ category, targetYear, divisionArray, sectionList, shop
                         {descending(getYears()).map(year => <option key={year} value={year}>{year}年5月期</option>)}
                     </select>
                 </div>
+                <MonthRangeSelect months={months} start={period.start} end={period.end} onChange={onPeriod} />
                 {loading && <DataLoading label="データ取得中…" />}
                 <div className="m-1">
                     <select className="target" aria-label="事業部へ移る" onChange={(e) => onJump(e.target.value)}>

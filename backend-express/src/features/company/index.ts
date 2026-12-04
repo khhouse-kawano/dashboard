@@ -1,5 +1,6 @@
 import type { RowDataPacket } from 'mysql2/promise';
 import { execute, query } from '../../db/pool';
+import { monthParam } from '../periodFilter';
 import {
   ACHIEVEMENT_SQL,
   CONTRACT_KAERU_SQL,
@@ -160,13 +161,45 @@ const COMPANY_PARTS: Record<string, { key: string; sql: string; narrow: boolean 
   realty: [{ key: 'realty_deals', sql: REALTY_DEALS_SQL, narrow: false }],
 };
 
+/** start〜end の月（'YYYY-MM'。両端を含む）。⚠️ 画面の shared/period/fiscal.ts の monthsBetween と同じ */
+const monthsBetween = (start: string, end: string): string[] => {
+  const out: string[] = [];
+  let [y, m] = start.split('-').map(Number);
+  const [ey, em] = end.split('-').map(Number);
+  while (y < ey || (y === ey && m <= em)) {
+    out.push(`${y}-${pad2(m)}`);
+    m += 1;
+    if (m > 12) { m = 1; y += 1; }
+  }
+  return out;
+};
+
+/** 期間を指定できる長さの上限（月）。⚠️ 画面が選べるのは最も古い期の6月〜今年度の5月 */
+const MAX_PERIOD_MONTHS = 120;
+
+/**
+ * v2.2.343 期間（startMonth・endMonth。'YYYY/MM'）。⚠️ 両方が正しく、開始 ≦ 終了のときだけ使う（それ以外は null ＝ 年度で絞る）。
+ * 要る月：期間の月 ＋ 1年前の同じ月（「昨年実績」）。
+ */
+const periodMonthsOf = (body: Record<string, unknown>): string[] | null => {
+  const start = monthParam(body.startMonth).replace('/', '-');
+  const end = monthParam(body.endMonth).replace('/', '-');
+  if (start === '' || end === '' || start > end) return null;
+  const months = monthsBetween(start, end);
+  if (months.length > MAX_PERIOD_MONTHS) return null;
+  const lastYear = months.map((mk) => `${Number(mk.slice(0, 4)) - 1}${mk.slice(4)}`);
+  return [...months, ...lastYear];
+};
+
 export const runCompanyYear = async (body: Record<string, unknown>): Promise<CompanyResult> => {
   const year = Number(body.year);
   if (!Number.isInteger(year) || year < 2000 || year > 2100) {
     return { httpStatus: 400, body: { status: 'error', message: '年度（year）が正しくありません。' } };
   }
   const now = new Date();
-  const months = new Set([...fiscalMonths(year), ...fiscalMonths(year - 1), `${now.getFullYear()}-${pad2(now.getMonth() + 1)}`]);
+  // ⚠️ v2.2.343 期間が来たら、その月と前年の同じ月で絞る（来なければ今までどおり年度と前年度）。⚠️ 今月はランクの「契約済み」の列に要る
+  const base = periodMonthsOf(body) ?? [...fiscalMonths(year), ...fiscalMonths(year - 1)];
+  const months = new Set([...base, `${now.getFullYear()}-${pad2(now.getMonth() + 1)}`]);
   const part = typeof body.part === 'string' ? body.part : '';
   if (part !== '') {
     const items = COMPANY_PARTS[part];

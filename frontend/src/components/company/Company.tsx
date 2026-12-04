@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useContext, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import AuthContext from "../../context/AuthContext";
-import { getPeriod } from '../../utils/getPeriod';
 import { getYears } from '../../utils/getYears';
+import { fiscalRange, fiscalYearOf, fromParam, lastYearOf, monthsBetween, toParam, toSlash } from '../../shared/period/fiscal';
 import InformationEdit from '../information/InformationEdit';
 import InformationEditKaeru from '../information/InformationEditKaeru';
 import InformationEditResale from '../information/InformationEditResale';
@@ -53,6 +53,12 @@ import type { Achievement, Customer, RealtyDeal, Section, Shop, Staff } from './
  *   ・まだ読んでいない事業部は、表がその場所に「データ取得中」を出す（共通の部品 shared/ui/DataLoading.tsx）。グループの行は全部を読むまで待つ
  *   ・ランキングは、全部を読み終えるまで押せない（全部の事業の数字を使うため）。⚠️ v2.2.337 4半期サマリーはページで、自分で ② から読む
  *
+ * ⚠️ v2.2.343 期間を選べる（開始月〜終了月。期をまたいでも選べる）
+ *   ・既定は今年度の6月〜5月。期を選ぶと、その期の6月〜5月にする。開始月・終了月を変えると company_year を読み直す（startMonth・endMonth を付ける）
+ *   ・月の列・合計・予算の合計・昨年実績（前年の同じ月）・契約棟数ランキングは選んだ月で数える。⚠️ S〜C ランクの列は今の見込みなので変わらない
+ *   ・期（targetYear）は終了月の期。担当の行は、選んだ月にかかる期の担当をまとめて出す（同じ人は新しい期の行を使う）。個人目標は終了月の期のもの
+ *   ・期間は URL にも出す（?startMonth=202510&endMonth=202603。今年度の6月〜5月なら出さない）。⚠️ 前の版の ?year= で開いたら、その期の6月〜5月で開く
+ *
  * ⚠️ 不動産企画係（v2.2.264）
  *   ・1つの事業部として売上を出す（② の company が返す realty_deals。数え方は月次売上管理と同じ）
  *   ・事業が不動産企画係のときも開ける（不動産企画係の事業部を先頭に出す。中古リノベのときは中古リノベのすぐ次、注文・建売は最後）
@@ -62,10 +68,41 @@ import type { Achievement, Customer, RealtyDeal, Section, Shop, Staff } from './
 
 const EMPTY_EDIT_ID: Record<string, string> = { order: '', kaeru: '', resale: '' };
 
-/** URL の year（⚠️ 選べる期のどれかのときだけ使う。それ以外・無しは今年度） */
-const yearFromUrl = (): number => {
-    const value = new URLSearchParams(window.location.search).get('year') ?? '';
-    return getYears().includes(value) ? Number(value) : thisYear;
+type Period = { start: string; end: string };
+
+/** 選べる月（'YYYY-MM'。いちばん古い期の6月〜今年度の5月） */
+const selectableMonths = (): string[] => {
+    const years = getYears().map(Number);
+    return monthsBetween(fiscalRange(years[0]).start, fiscalRange(years[years.length - 1]).end);
+};
+
+/**
+ * URL の期間。⚠️ startMonth・endMonth（YYYYMM）が両方とも選べる月で、開始 ≦ 終了のときだけ使う。
+ * ⚠️ 無ければ、前の版の year（選べる期のどれか）の6月〜5月。それも無ければ今年度の6月〜5月。
+ */
+const periodFromUrl = (months: string[]): Period => {
+    const params = new URLSearchParams(window.location.search);
+    const start = fromParam(params.get('startMonth'));
+    const end = fromParam(params.get('endMonth'));
+    if (start && end && months.includes(start) && months.includes(end) && start <= end) return { start, end };
+    const year = params.get('year') ?? '';
+    return fiscalRange(getYears().includes(year) ? Number(year) : thisYear);
+};
+
+/**
+ * 選んだ月にかかる期の担当（v2.2.343）。⚠️ 同じ人（氏名 × 店舗）は新しい期の行を使う（並び・報告対象はその期の値）。
+ * ⚠️ 期が1つなら今までと同じ（その期の担当だけ・並びもそのまま）。
+ */
+const staffOfYears = (list: Staff[], fromYear: number, toYear: number): Staff[] => {
+    if (fromYear === toYear) return list.filter(o => o.period === String(toYear));
+    const picked = new Map<string, Staff>();
+    for (let y = toYear; y >= fromYear; y--) {
+        list.filter(o => o.period === String(y)).forEach(o => {
+            const key = `${o.name}\u0000${o.shop}`;
+            if (!picked.has(key)) picked.set(key, o);
+        });
+    }
+    return Array.from(picked.values());
 };
 
 /** company / company_year の応答（⚠️ 形を確かめてから state に入れる。途中で切れた応答・エラーの本文を入れない） */
@@ -121,7 +158,11 @@ const Company = () => {
     const [show, setShow] = useState(false);
     const [contract, setContract] = useState<Customer[]>([]);
     const [achievement, setAchievement] = useState<Achievement[]>([]);
-    const [targetYear, setTargetYear] = useState<number | null>(yearFromUrl);
+    /** v2.2.343 選べる月（'YYYY-MM'）と、選んでいる期間 */
+    const months = useMemo(selectableMonths, []);
+    const [period, setPeriod] = useState<Period>(() => periodFromUrl(months));
+    /** 期（Y年5月期の Y）＝ 終了月の期 */
+    const targetYear = fiscalYearOf(period.end);
     const [editId, setEditId] = useState<Record<string, string>>(EMPTY_EDIT_ID);
     const [showLastYear, setShowLastYear] = useState(false);
     const [showCancel, setShowCancel] = useState(true);
@@ -174,7 +215,10 @@ const Company = () => {
                         setLoadedParts([]);
                         setContracts(EMPTY_CONTRACTS);
                         const order = partOrderOf(category);
-                        const requests = order.map(part => apiClient.get('', { params: { request: 'company_year', year: targetYear, part } }));
+                        // ⚠️ v2.2.343 期間（startMonth・endMonth は 'YYYY/MM'）。year は終了月の期（期間を受け取らない ② のときの絞り方）
+                        const requests = order.map(part => apiClient.get('', { params: {
+                            request: 'company_year', year: targetYear, part, startMonth: toSlash(period.start), endMonth: toSlash(period.end),
+                        } }));
                         // ⚠️ 途中で失敗したとき、残りの失敗が「捕まえていない失敗」にならないように
                         requests.forEach(r => r.catch(() => undefined));
                         for (const [i, part] of order.entries()) {
@@ -210,7 +254,8 @@ const Company = () => {
         // ⚠️ setTimeout(0) で1回にまとめる（StrictMode で effect が2回走ったときに2回読まない）
         const timer = window.setTimeout(() => { void fetchData(); }, 0);
         return () => window.clearTimeout(timer);
-    }, [targetYear, serverMode, apply, applyPart, category]);
+    // ⚠️ targetYear は period.end から決まるので、期間が変われば読み直す
+    }, [period, targetYear, serverMode, apply, applyPart, category]);
 
     /** v2.2.312 まだ読んでいない事業部（表が「データ取得中」に置き換える）。⚠️ 注文・建売・中古のどれかが無ければグループの行も待つ */
     const pending = useMemo(() => {
@@ -220,19 +265,36 @@ const Company = () => {
         return set;
     }, [loadedParts]);
 
-    // ⚠️ v2.2.300 期を URL にも出す（⚠️ 今年度なら出さない。ほかのパラメータ（顧客を開く ?id= など）は残す）
+    // ⚠️ v2.2.343 期間を URL にも出す（startMonth・endMonth は YYYYMM。⚠️ 今年度の6月〜5月なら出さない。前の版の year は消す。
+    //   ほかのパラメータ（顧客を開く ?id= など）は残す）
     const [searchParams, setSearchParams] = useSearchParams();
     useEffect(() => {
         const next = new URLSearchParams(searchParams);
-        if (targetYear === null || targetYear === thisYear) next.delete('year');
-        else next.set('year', String(targetYear));
+        next.delete('year');
+        const def = fiscalRange(thisYear);
+        if (period.start === def.start && period.end === def.end) {
+            next.delete('startMonth');
+            next.delete('endMonth');
+        } else {
+            next.set('startMonth', toParam(period.start));
+            next.set('endMonth', toParam(period.end));
+        }
         if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true });
-    }, [targetYear, searchParams, setSearchParams]);
+    }, [period, searchParams, setSearchParams]);
+
+    /** 期を選んだら、その期の6月〜5月 */
+    const selectYear = useCallback((year: number) => setPeriod(fiscalRange(year)), []);
+    /** 開始月・終了月を選んだら（⚠️ 開始が終了より後にはならない。MonthRangeSelect が選ばせない） */
+    const selectPeriod = useCallback((start: string, end: string) => { if (start <= end) setPeriod({ start, end }); }, []);
 
     const divisionArray: string[] = useMemo(() => DIVISION_ORDER[category] ?? DIVISION_ORDER.order, [category]);
-    const staffList = useMemo(() => originalStaffList.filter(o => o.period === String(targetYear)), [originalStaffList, targetYear]);
-    const monthArray: string[] = useMemo(() => getPeriod(Number(targetYear) - 1, 6), [targetYear]);
-    const lastYearMonthArray: string[] = useMemo(() => getPeriod(Number(targetYear) - 2, 6), [targetYear]);
+    const staffList = useMemo(
+        () => staffOfYears(originalStaffList, fiscalYearOf(period.start), targetYear),
+        [originalStaffList, period.start, targetYear]);
+    const monthArray: string[] = useMemo(() => monthsBetween(period.start, period.end), [period]);
+    const lastYearMonthArray: string[] = useMemo(() => monthArray.map(lastYearOf), [monthArray]);
+    /** 個人目標の月（終了月の期の6月。⚠️ 以前は表の最初の月＝期の6月だった） */
+    const goalPeriod = fiscalRange(targetYear).start;
 
     /** まとめ表示で隠す店舗（＝子店舗）の名前 */
     const mergedChildShops = useMemo(() => {
@@ -254,10 +316,10 @@ const Company = () => {
     // 2段目：行とセルの文字を作る
     const rows = useMemo(() => buildRows({
         customerList, achievement, staffList, shopList, sectionList, monthArray, lastYearMonthArray, divisionArray, showMulti,
-        agg: aggregated, realtyDeals, thisMonth: formattedThisMonth,
+        agg: aggregated, realtyDeals, thisMonth: formattedThisMonth, goalPeriod,
         // ⚠️ 不動産企画係の事業部の場所：不動産企画係なら先頭、中古リノベ（used）なら中古リノベのすぐ次、注文・建売は最後
         realtyPlace: category === 'realty' ? 'first' : category === 'used' ? 'afterUsed' : 'last',
-    }), [customerList, achievement, staffList, shopList, sectionList, monthArray, lastYearMonthArray, divisionArray, showMulti, aggregated, realtyDeals, category]);
+    }), [customerList, achievement, staffList, shopList, sectionList, monthArray, lastYearMonthArray, divisionArray, showMulti, aggregated, realtyDeals, category, goalPeriod]);
 
     /** その行まで表を動かす。⚠️ 行が無い（「〜を選択」を選んだ）ときは、表の先頭へ */
     const moveToTarget = useCallback((targetValue: string) => {
@@ -325,6 +387,9 @@ const Company = () => {
                 <CompanyToolbar
                     category={category}
                     targetYear={targetYear}
+                    months={months}
+                    period={period}
+                    onPeriod={selectPeriod}
                     divisionArray={divisionArray}
                     sectionList={sectionList}
                     shops={jumpShops}
@@ -332,7 +397,7 @@ const Company = () => {
                     showCancel={showCancel}
                     showMulti={showMulti}
                     canMerge={mergedChildShops.size > 0}
-                    onYear={setTargetYear}
+                    onYear={selectYear}
                     onJump={moveToTarget}
                     onRanking={openRanking}
                     onQuarter={openQuarter}
@@ -345,7 +410,6 @@ const Company = () => {
                     pending={pending}
                     rows={rows}
                     monthArray={monthArray}
-                    targetYear={targetYear}
                     showLastYear={showLastYear}
                     showCancel={showCancel}
                     onOpen={showCustomer}
