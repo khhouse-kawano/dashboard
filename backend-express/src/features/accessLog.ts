@@ -84,6 +84,27 @@ export const heartbeat = async (staff: AuthenticatedStaff, body: Record<string, 
   return { status: 'ok' };
 };
 
+/** よく使う画面を数える期間（日。v2.2.351・2026-12-04 の指示で直近90日） */
+const FREQUENT_DAYS = 90;
+/** 返す画面の数の上限（⚠️ 画面側で、いまの事業のメニューにある項目だけを残してから上位5つを取るため、多めに返す） */
+const FREQUENT_LIMIT = 30;
+interface FrequentRow extends RowDataPacket { path: string; views: number }
+
+/**
+ * ログインしている人がよく開く画面（GET frequent_screens。v2.2.351）。左のメニューのブックマークの中の「よく使う画面」（menu/useFrequentScreens.ts）。
+ * 返す：{ status, screens: [{ path, views }] }（直近90日に開いた回数の多い順。⚠️ 同じ回数なら最後に開いたのが新しい順）
+ * ⚠️ 自分の行だけ（staff_id はトークンから決めたもの）。⚠️ 索引 idx_staff_access_staff（staff_id, opened_at）で読む。
+ */
+export const frequentScreens = async (staff: AuthenticatedStaff): Promise<Record<string, unknown>> => {
+  const rows = await query<FrequentRow>(
+    `SELECT path, COUNT(*) AS views FROM staff_access_log
+      WHERE staff_id = ? AND opened_at >= ?
+      GROUP BY path ORDER BY views DESC, MAX(opened_at) DESC LIMIT ${FREQUENT_LIMIT}`,
+    [staff.id, jst(-FREQUENT_DAYS * 24 * 3600_000)]
+  );
+  return { status: 'ok', screens: rows.map((r) => ({ path: r.path, views: Number(r.views) })) };
+};
+
 interface LogRow extends RowDataPacket {
   id: number;
   staffId: number;
