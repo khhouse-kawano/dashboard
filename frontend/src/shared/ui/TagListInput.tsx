@@ -28,6 +28,8 @@ type Props = {
     /** 候補を出す数（既定 8） */
     maxSuggestions?: number;
     disabled?: boolean;
+    /** 札の頭に付けるアイコン（'fa-gift' など。v2.2.348。shared/ui/contentIcons.ts の contentIconOf を渡す） */
+    iconOf?: (label: string) => string;
 };
 
 const TLI_CSS = `
@@ -45,6 +47,7 @@ const TLI_CSS = `
            padding: 2px 4px 2px 10px; font-size: 12px; color: #1f2937; max-width: 100%; }
 .tli_tag_text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tli_tag_view { padding: 1px 10px; font-size: 11px; }
+.tli_icon { color: #64748b; font-size: 11px; }
 .tli_del { border: none; background: #fee2e2; color: #b91c1c; border-radius: 999px; font-size: 11px; font-weight: 700; padding: 1px 8px; cursor: pointer; }
 .tli_del:hover { background: #fecaca; }
 .tli_del:focus-visible, .tli_option:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
@@ -58,7 +61,10 @@ const highlight = (text: string, key: string) => {
     return <>{text.slice(0, i)}<span className="tli_hit">{text.slice(i, i + key.length)}</span>{text.slice(i + key.length)}</>;
 };
 
-const TagListInput: React.FC<Props> = ({ value, onChange, suggestions = [], placeholder, label = '内容', maxLength = 100, maxSuggestions = 8, disabled }) => {
+/** 札の頭のアイコン */
+const Icon = ({ name }: { name?: string }) => (name ? <i className={`fa-solid ${name} tli_icon`} aria-hidden="true" /> : null);
+
+const TagListInput: React.FC<Props> = ({ value, onChange, suggestions = [], placeholder, label = '内容', maxLength = 100, maxSuggestions = 8, disabled, iconOf }) => {
     useOnceStyle('tli', TLI_CSS);
     const listId = useId();
     const [text, setText] = useState('');
@@ -119,6 +125,7 @@ const TagListInput: React.FC<Props> = ({ value, onChange, suggestions = [], plac
                 <div className="tli_tags" aria-label={`${label}のリスト`}>
                     {value.map(v => (
                         <span key={v} className="tli_tag">
+                            <Icon name={iconOf?.(v)} />
                             <span className="tli_tag_text" title={v}>{v}</span>
                             <button type="button" className="tli_del" disabled={disabled} aria-label={`${v} を削除`}
                                 onClick={() => onChange(value.filter(x => x !== v))}>削除</button>
@@ -131,12 +138,12 @@ const TagListInput: React.FC<Props> = ({ value, onChange, suggestions = [], plac
 };
 
 /** 札を並べて見せるだけ（直さない）。⚠️ TagListInput と同じ見た目。1つも無ければ何も出さない */
-export const TagChips: React.FC<{ items: string[]; label?: string }> = ({ items, label = '内容' }) => {
+export const TagChips: React.FC<{ items: string[]; label?: string; iconOf?: (label: string) => string }> = ({ items, label = '内容', iconOf }) => {
     useOnceStyle('tli', TLI_CSS);
     if (items.length === 0) return null;
     return (
         <div className="tli_tags" aria-label={label}>
-            {items.map(v => <span key={v} className="tli_tag tli_tag_view" title={v}><span className="tli_tag_text">{v}</span></span>)}
+            {items.map(v => <span key={v} className="tli_tag tli_tag_view" title={v}><Icon name={iconOf?.(v)} /><span className="tli_tag_text">{v}</span></span>)}
         </div>
     );
 };

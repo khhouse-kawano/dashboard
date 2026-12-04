@@ -77,9 +77,14 @@ export const CALENDAR_CSS = `
 .cal_campaign_row > .cal_list_shop { color: #9a3412; }
 .cal_bar.cal_bar_campaign { background: #ffedd5; color: #9a3412; }
 .cal_bar.cal_bar_campaign.is_first { border-left-color: #ea580c; }
-/* v2.2.347 詳細の吹き出しの「イベント内容」 */
-.cal_note_contents { text-align: left; margin: 10px 12px 0; }
-.cal_note_label { font-size: 11px; font-weight: 700; color: #4b5563; margin-bottom: 4px; }
+/* v2.2.348 イベントの一覧の「イベント内容」の列（アイコンつきの札・編集・ページへのリンク） */
+.cal_contents_cell { min-width: 360px; }
+.cal_contents_edit { min-width: 360px; }
+.cal_contents_empty { font-size: 11px; color: #9ca3af; padding-top: 3px; }
+.cal_contents_btn { border: 1px solid #d1d5db; background: #fff; color: #2563eb; border-radius: 6px; font-size: 11px; padding: 2px 8px; white-space: nowrap; cursor: pointer; }
+.cal_contents_btn:hover { background: #eff6ff; }
+.cal_contents_btn:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+.cal_contents_link { font-size: 11px; white-space: nowrap; padding-top: 3px; }
 
 /* モーダル（その日のイベント・反響集計） */
 .cal_modal_title { font-size: 14px; font-weight: 700; color: #1f2937; }

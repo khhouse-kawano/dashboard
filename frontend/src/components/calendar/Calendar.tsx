@@ -12,6 +12,7 @@ import { SAAS_CONTROL_CSS } from '../saasControlStyle';
 import { CALENDAR_CSS } from './calendarStyle';
 import DataLoading from '../../shared/ui/DataLoading';
 import TagListInput, { TagChips } from '../../shared/ui/TagListInput';
+import { contentIconOf } from '../../shared/ui/contentIcons';
 import InternalCampaignModal from './InternalCampaignModal';
 import type { InternalCampaign } from './InternalCampaignModal';
 import { parseContents, useContentsSuggest } from './calendarContents';
@@ -125,12 +126,10 @@ const Company = () => {
 
     const [eventData, setEventData] = useState<ResponseChange>(EMPTY_EVENT);
     const [newEventData, setNewEventData] = useState<ResponseChange>(EMPTY_EVENT);
-    const [showNote, setShowNote] = useState(false);
-    const [modalNote, setModalNote] = useState('');
-    const [modalUrl, setModalUrl] = useState('');
     const [listShop, setListShop] = useState('');
-    /** v2.2.347 詳細の吹き出しで直しているイベントの内容 */
-    const [noteContents, setNoteContents] = useState<string[]>([]);
+    /** v2.2.348 イベント内容を直している行（id）と、その内容（足す・消すたびに保存する） */
+    const [editingId, setEditingId] = useState<number | null>(null);
+    const [editContents, setEditContents] = useState<string[]>([]);
     /** v2.2.347 社内キャンペーン（表示中の月。calendar_month の campaign）と、そのモーダル */
     const [campaigns, setCampaigns] = useState<InternalCampaign[]>([]);
     const [campaignDay, setCampaignDay] = useState('');
@@ -390,7 +389,7 @@ const Company = () => {
 
     const modalOpen = async (date: number) => {
         setModalDay(date);
-        setShowNote(false);
+        setEditingId(null);
         setShow(true);
     };
 
@@ -465,11 +464,11 @@ const Company = () => {
     };
 
     /**
-     * 登録済みのイベントの内容を直す（v2.2.347。詳細の吹き出しの TagListInput）。⚠️ 足す・消すたびにすぐ保存する（① の calendar_change）。
+     * 登録済みのイベントの内容を直す（v2.2.347。v2.2.348 から行の「編集」で開く TagListInput）。⚠️ 足す・消すたびにすぐ保存する（① の calendar_change）。
      */
     const saveContents = async (id: number, next: string[]) => {
-        const before = noteContents;
-        setNoteContents(next);
+        const before = editContents;
+        setEditContents(next);
         try {
             const response = await apiClient.post('', { id, contents: next, request: 'calendar_change', roll: 'calendar_change', requestArray: ['contents'] });
             setCalendar(response.data);
@@ -477,9 +476,22 @@ const Company = () => {
             contentsSuggest.reload();
         } catch (error) {
             console.error('イベント内容の保存に失敗しました:', error);
-            // ⚠️ 保存できなかったので、吹き出しの札を元に戻す
-            setNoteContents(before);
+            // ⚠️ 保存できなかったので、札を元に戻す
+            setEditContents(before);
             alert('イベント内容を保存できませんでした。時間をおいてもう一度試してください。');
+        }
+    };
+
+    /** イベントの URL を直す（v2.2.348。行の「編集」。⚠️ 欄を離れたときに、変わっていれば保存） */
+    const saveUrl = async (id: number, url: string, before: string) => {
+        if (url.trim() === before) return;
+        try {
+            const response = await apiClient.post('', { id, url: url.trim(), request: 'calendar_change', roll: 'calendar_change', requestArray: ['url'] });
+            setCalendar(response.data);
+            setModalOriginalList(response.data);
+        } catch (error) {
+            console.error('イベントの URL の保存に失敗しました:', error);
+            alert('URL を保存できませんでした。時間をおいてもう一度試してください。');
         }
     };
 
@@ -794,63 +806,8 @@ const Company = () => {
                                         <th>タイトル</th>
                                         <th>開始日</th>
                                         <th>終了日</th>
-                                        <th>総新規</th>
-                                        <th>有効新規</th>
-                                        <th>次アポ</th>
-                                        <th>管理客</th>
-                                        <th className='position-relative'>詳細
-                                            <div className={`event_note ${showNote ? '' : 'd-none'}`}>
-                                                <div className="text-center mt-3 text-dark">イベント詳細</div>
-                                                {/* ⚠️ v2.2.347 イベント内容。⚠️ 足す・消すたびにすぐ保存（saveContents） */}
-                                                {showNote && (eventData.id ?? 0) > 0 && <div className="cal_note_contents">
-                                                    <div className="cal_note_label">イベント内容（プレゼントなど）</div>
-                                                    <TagListInput value={noteContents} onChange={(next) => void saveContents(eventData.id as number, next)}
-                                                        suggestions={contentsSuggest.suggestions} label="イベント内容" placeholder="例 Amazonギフトカード20,000円分" />
-                                                </div>}
-                                                <textarea className='target event_textarea' defaultValue={modalNote} placeholder='イベント詳細'
-                                                    onChange={(e) => {
-                                                        newEventData.id === 0 ?
-                                                            setNewEventData(prev => ({
-                                                                ...prev,
-                                                                note: e.target.value
-                                                            }))
-                                                            : setEventData(prev => ({
-                                                                ...prev,
-                                                                note: e.target.value
-                                                            }));
-                                                    }}
-                                                    onBlur={changeEvent}></textarea>
-                                                <input type="text" className='target event_url' defaultValue={modalUrl} placeholder='URL'
-                                                    onChange={(e) => {
-                                                        newEventData.id === 0 ?
-                                                            setNewEventData(prev => ({
-                                                                ...prev,
-                                                                url: e.target.value
-                                                            }))
-                                                            : setEventData(prev => ({
-                                                                ...prev,
-                                                                url: e.target.value
-                                                            }));
-                                                    }}
-                                                    onBlur={changeEvent} />
-                                                {modalUrl && <div className="w-100 d-flex align-items-center justify-content-center mt-3">
-                                                    <button type="button" className="rk_btn"
-                                                        onClick={() => {
-                                                            const url = calendar.find(c => c.id === eventData.id)?.url ?? '';
-                                                            window.open(url, '_blank');
-                                                        }}>リンクへ移動</button>
-                                                </div>}
-                                                <div className="w-100 d-flex align-items-center justify-content-center mt-3">
-                                                    <button type="button" className="rk_btn rk_btn_ghost"
-                                                        onClick={() => {
-                                                            setModalNote('');
-                                                            setModalUrl('');
-                                                            setShowNote(false);
-                                                        }}
-                                                    >閉じる</button>
-                                                </div>
-                                            </div>
-                                        </th>
+                                        {/* ⚠️ v2.2.348 総新規・有効新規・次アポ・管理客・詳細の列はなくした（2026-12-04 の指示）。人数の記録（reserved_calendar）は店舗表示・反響集計で使うので残す */}
+                                        <th>イベント内容</th>
                                         <th>変更</th>
                                     </tr>
                                 </thead>
@@ -858,12 +815,8 @@ const Company = () => {
                                     {[...(targetShop ? [{ id: 0, startDate: '', endDate: '', category: '', title: '常設EV・モデル見学', flag: 1, shop: targetShop, reserved: 0, url: '', note: '' }] : []), ...(modalList[modalDay] ?? [])]?.
                                         filter(m => (listShop ? m.shop === listShop : true)).
                                         map((m, index) => {
-                                            const date = `${targetMonth.replace('/', '-')}-${String(modalDay + 1).padStart(2, '0')}`;
-                                            const base = response.filter(r => (index > 0 ? r.shop === m.shop : true) && r.date === date && r.event === m.title);
-                                            const reservedLength = base.find(r => r.category === 'reserved') ? base.find(r => r.category === 'reserved')?.count : 0;
-                                            const newLength = base.find(r => r.category === 'new') ? base.find(r => r.category === 'new')?.count : 0;
-                                            const nextLength = base.find(r => r.category === 'next') ? base.find(r => r.category === 'next')?.count : 0;
-                                            const registeredLength = base.find(r => r.category === 'registered') ? base.find(r => r.category === 'registered')?.count : 0;
+                                            const isPermanent = m.title === '常設EV・モデル見学';
+                                            const editing = editingId === m.id;
                                             return (
                                                 <tr key={m.id} className='align-middle'>
                                                     <td>{index + 1}</td>
@@ -874,9 +827,7 @@ const Company = () => {
                                                             id: m.id,
                                                             title: e.target.value
                                                         }))}
-                                                        onBlur={changeEvent} /> : m.title}
-                                                        {/* ⚠️ v2.2.347 イベント内容（直すのは右の詳細の吹き出し） */}
-                                                        <TagChips items={parseContents(m.contents)} label="イベント内容" /></td>
+                                                        onBlur={changeEvent} /> : m.title}</td>
                                                     <td>{m.title !== '常設EV・モデル見学' ? <input type="date" className='target calendar_date' defaultValue={m.startDate}
                                                         onChange={(e) => setEventData(prev => ({
                                                             ...prev,
@@ -890,60 +841,29 @@ const Company = () => {
                                                             endDate: e.target.value
                                                         }))}
                                                         onBlur={changeEvent} /> : ''}</td>
-                                                    <td style={{ textAlign: targetShop ? 'center' : 'right' }}>
-                                                        <input type="number" min="0" className='target calendar_count' defaultValue={reservedLength}
-                                                            onChange={(e) => setEventData(prev => ({
-                                                                ...prev,
-                                                                id: m.id,
-                                                                title: m.title,
-                                                                reserved: Number(e.target.value),
-                                                                date: date,
-                                                                shop: m.shop
-                                                            }))}
-                                                            onBlur={changeEvent} /></td>
-                                                    <td style={{ textAlign: targetShop ? 'center' : 'right' }}>
-                                                        <input type="number" min="0" className='target calendar_count' defaultValue={newLength}
-                                                            onChange={(e) => setEventData(prev => ({
-                                                                ...prev,
-                                                                id: m.id,
-                                                                title: m.title,
-                                                                new: Number(e.target.value),
-                                                                date: date,
-                                                                shop: m.shop
-                                                            }))}
-                                                            onBlur={changeEvent} /></td>
-                                                    <td style={{ textAlign: targetShop ? 'center' : 'right' }}>
-                                                        <input type="number" min="0" className='target calendar_count' defaultValue={nextLength}
-                                                            onChange={(e) => setEventData(prev => ({
-                                                                ...prev,
-                                                                id: m.id,
-                                                                title: m.title,
-                                                                next: Number(e.target.value),
-                                                                date: date,
-                                                                shop: m.shop
-                                                            }))}
-                                                            onBlur={changeEvent} /></td>
-                                                    <td style={{ textAlign: targetShop ? 'center' : 'right' }}>
-                                                        <input type="number" min="0" className='target calendar_count' defaultValue={registeredLength}
-                                                            onChange={(e) => setEventData(prev => ({
-                                                                ...prev,
-                                                                id: m.id,
-                                                                title: m.title,
-                                                                registered: Number(e.target.value),
-                                                                date: date,
-                                                                shop: m.shop
-                                                            }))}
-                                                            onBlur={changeEvent} /></td>
-                                                    <td className='text-center cal_link' onClick={() => {
-                                                        setEventData(prev => ({
-                                                            ...prev,
-                                                            id: m.id,
-                                                        }));
-                                                        setModalNote(m.note);
-                                                        setModalUrl(m.url);
-                                                        setNoteContents(parseContents(m.contents));
-                                                        setShowNote(true);
-                                                    }}><i className="fa-solid fa-magnifying-glass"></i>
+                                                    {/* ⚠️ v2.2.348 イベント内容（アイコンつきの札）。「編集」でその行に入力と URL の欄を開く */}
+                                                    <td className="cal_contents_cell">
+                                                        {isPermanent ? null : editing ? (
+                                                            <div className="cal_contents_edit">
+                                                                <TagListInput value={editContents} onChange={(next) => void saveContents(m.id, next)} iconOf={contentIconOf}
+                                                                    suggestions={contentsSuggest.suggestions} label="イベント内容" placeholder="例 Amazonギフトカード20,000円分" />
+                                                                <div className="d-flex align-items-center mt-2" style={{ gap: 6 }}>
+                                                                    <input type="text" className="target event_url" placeholder="イベントのページの URL" aria-label="イベントのページの URL" defaultValue={m.url}
+                                                                        onBlur={(e) => void saveUrl(m.id, e.target.value, m.url)} />
+                                                                    <button type="button" className="rk_btn rk_btn_ghost" onClick={() => setEditingId(null)}>閉じる</button>
+                                                                </div>
+                                                            </div>
+                                                        ) : (
+                                                            <div className="d-flex align-items-start" style={{ gap: 8 }}>
+                                                                {parseContents(m.contents).length > 0
+                                                                    ? <TagChips items={parseContents(m.contents)} label="イベント内容" iconOf={contentIconOf} />
+                                                                    : <span className="cal_contents_empty">未入力</span>}
+                                                                <button type="button" className="cal_contents_btn" aria-label={`${m.title} のイベント内容を編集`}
+                                                                    onClick={() => { setEditingId(m.id); setEditContents(parseContents(m.contents)); }}>
+                                                                    <i className="fa-solid fa-pen" /> 編集</button>
+                                                                {m.url && <a className="cal_contents_link" href={m.url} target="_blank" rel="noreferrer" title={m.url}><i className="fa-solid fa-up-right-from-square" /> ページ</a>}
+                                                            </div>
+                                                        )}
                                                     </td>
                                                     <td className='text-center cal_link is_danger' onClick={() => deleteEvent(m.id)} >{m.title !== '常設EV・モデル見学' && <><i className="fa-solid fa-trash"></i> 削除</>}</td>
                                                 </tr>
@@ -969,8 +889,8 @@ const Company = () => {
                                                 endDate: e.target.value
                                             }))} /></td>
                                         {/* ⚠️ v2.2.347 総新規・有効新規・次アポ・管理客・詳細の欄の代わりに、イベント内容（プレゼントなど）を入れる（2026-12-04 の指示） */}
-                                        <td colSpan={5}>
-                                            <TagListInput value={newEventData.contents} onChange={(next) => setNewEventData(prev => ({ ...prev, contents: next }))}
+                                        <td>
+                                            <TagListInput value={newEventData.contents} onChange={(next) => setNewEventData(prev => ({ ...prev, contents: next }))} iconOf={contentIconOf}
                                                 suggestions={contentsSuggest.suggestions} label="イベント内容" placeholder="イベント内容（例 Amazonギフトカード20,000円分）" />
                                             <div className="d-flex align-items-center mt-2">
                                                 <input type="checkbox" value='' id='allShop' onChange={() => setAllShop(prev => !prev)} checked={allShop} />
