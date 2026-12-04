@@ -11,6 +11,10 @@ import { DBK_CSS } from '../database/databaseListStyle';
 import { SAAS_CONTROL_CSS } from '../saasControlStyle';
 import { CALENDAR_CSS } from './calendarStyle';
 import DataLoading from '../../shared/ui/DataLoading';
+import TagListInput, { TagChips } from '../../shared/ui/TagListInput';
+import InternalCampaignModal from './InternalCampaignModal';
+import type { InternalCampaign } from './InternalCampaignModal';
+import { parseContents, useContentsSuggest } from './calendarContents';
 
 /**
  * イベントカレンダー（注文事業）。
@@ -24,10 +28,15 @@ import DataLoading from '../../shared/ui/DataLoading';
  *   - 店舗は shop_list の division = 注文事業・report_flag = 1（全体表示の行・店舗表示の選択肢）。先頭に「探客イベント」（khg）
  * ⚠️ 書き込み（calendar_add・calendar_change）は今までどおり。⚠️ 応答は全件のイベント（実績）なので、そのまま入れる（画面は月で絞る）
  * ⚠️ 月で絞る式（getColoredEvents など）は以前のまま。⚠️ ② の calendar_month も同じ式（features/calendarMonth.ts）
+ * ⚠️ v2.2.347（2026-12-04 の指示）
+ *   - イベント内容（プレゼントなど。event_calendar.contents）。追加の行は総新規・有効新規・次アポ・管理客・詳細の代わりに shared/ui/TagListInput（候補つき）。
+ *     登録済みのイベントは詳細の吹き出しで直し、足す・消すたびに保存する（saveContents）。候補は calendarContents.ts の useContentsSuggest
+ *   - 全体表示の探客イベントの下に「社内キャンペーン」の行（campaignRow・InternalCampaignModal.tsx。表は internal_campaign。② だけ）
  * ─────────────────────────────────────────────
  */
 
-type Calendar = { id: number, shop: string, startDate: string, endDate: string, category: string, title: string, flag: number, color: string, note: string, url: string };
+/** ⚠️ v2.2.347 contents＝イベント内容（JSON の配列の文字列。NULL は未入力） */
+type Calendar = { id: number, shop: string, startDate: string, endDate: string, category: string, title: string, flag: number, color: string, note: string, url: string, contents?: string | null };
 type ResponseChange = {
     id: number | null,
     shop: string,
@@ -43,7 +52,9 @@ type ResponseChange = {
     next: number | null,
     registered: number | null,
     note: string,
-    url: string
+    url: string,
+    /** v2.2.347 イベント内容（追加のときだけ使う） */
+    contents: string[]
 };
 type Shop = { brand: string, shop: string, division?: string, report_flag?: number | string };
 type ColoredEvent = Calendar & {
@@ -56,7 +67,7 @@ type CalendarListItem = {
 };
 type CalendarList = CalendarListItem[][];
 type Response = { id: number, shop: string, event: string, date: string, count: number, category: string, url: string, note: string };
-type ModalList = { id: number, startDate: string, endDate: string, category: string, title: string, flag: number, shop: string, reserved: number, url: string, note: string };
+type ModalList = { id: number, startDate: string, endDate: string, category: string, title: string, flag: number, shop: string, reserved: number, url: string, note: string, contents?: string | null };
 type Customer = { register: string, reserve: string, shop: string, contract: string, section: string, second_reserve: string };
 
 const EMPTY_EVENT: ResponseChange = {
@@ -74,7 +85,8 @@ const EMPTY_EVENT: ResponseChange = {
     next: null,
     registered: null,
     note: '',
-    url: ''
+    url: '',
+    contents: []
 };
 
 /** 探客イベント（全店舗共通）の行。⚠️ 店舗名は khg のまま保存している */
@@ -117,6 +129,12 @@ const Company = () => {
     const [modalNote, setModalNote] = useState('');
     const [modalUrl, setModalUrl] = useState('');
     const [listShop, setListShop] = useState('');
+    /** v2.2.347 詳細の吹き出しで直しているイベントの内容 */
+    const [noteContents, setNoteContents] = useState<string[]>([]);
+    /** v2.2.347 社内キャンペーン（表示中の月。calendar_month の campaign）と、そのモーダル */
+    const [campaigns, setCampaigns] = useState<InternalCampaign[]>([]);
+    const [campaignDay, setCampaignDay] = useState('');
+    const contentsSuggest = useContentsSuggest(true);
 
     const [summary, setSummary] = useState(false);
     const [customer, setCustomer] = useState<Customer[]>([]);
@@ -138,6 +156,8 @@ const Company = () => {
     const thisMonth = `${year}/${String(month).padStart(2, '0')}`;
     const numberKey = ['reserved', 'new', 'next', 'registered'];
     const eventKey = ['title', 'startDate', 'endDate', 'note', 'url'];
+    /** 社内キャンペーンを保存したあと、その月を読み直す（⚠️ 予備で全件を読んでいるときは読み直さない＝② に届いていない） */
+    const reloadMonth = () => { if (!fallbackLoaded.current && targetMonth) void loadMonth(targetMonth); };
 
     useEffect(() => {
         setTargetMonth(thisMonth);
@@ -165,6 +185,7 @@ const Company = () => {
             setOriginalResponse(data.reserved ?? []);
             setCustomer(data.customer ?? []);
             setShopList([KHG_ROW, ...(data.shop ?? [])]);
+            setCampaigns(Array.isArray(data.campaign) ? data.campaign : []);
             setLoadError('');
             setLoading(false);
         } catch (e) {
@@ -377,7 +398,8 @@ const Company = () => {
         const hasInput =
             newEventData.title ||
             newEventData.startDate ||
-            newEventData.endDate;
+            newEventData.endDate ||
+            newEventData.contents.length > 0;
 
         if (hasInput) {
             const ok = window.confirm("登録途中のイベントがありますが閉じますか？");
@@ -438,6 +460,27 @@ const Company = () => {
         }
 
         setNewEventData(EMPTY_EVENT);
+        // ⚠️ v2.2.347 入れた内容を次の候補に出す
+        contentsSuggest.reload();
+    };
+
+    /**
+     * 登録済みのイベントの内容を直す（v2.2.347。詳細の吹き出しの TagListInput）。⚠️ 足す・消すたびにすぐ保存する（① の calendar_change）。
+     */
+    const saveContents = async (id: number, next: string[]) => {
+        const before = noteContents;
+        setNoteContents(next);
+        try {
+            const response = await apiClient.post('', { id, contents: next, request: 'calendar_change', roll: 'calendar_change', requestArray: ['contents'] });
+            setCalendar(response.data);
+            setModalOriginalList(response.data);
+            contentsSuggest.reload();
+        } catch (error) {
+            console.error('イベント内容の保存に失敗しました:', error);
+            // ⚠️ 保存できなかったので、吹き出しの札を元に戻す
+            setNoteContents(before);
+            alert('イベント内容を保存できませんでした。時間をおいてもう一度試してください。');
+        }
     };
 
     const changeEvent = async () => {
@@ -518,6 +561,38 @@ const Company = () => {
     const isThisMonth = targetMonth === thisMonth;
     /** 曜日の色（土＝青・日＝赤） */
     const dayClass = (weekday: number) => (weekday === 0 ? ' cal_sun' : weekday === 6 ? ' cal_sat' : '');
+    /** その月の i 日目（0 始まり）の 'YYYY-MM-DD' */
+    const dayKey = (i: number) => `${targetMonth.replace('/', '-')}-${String(i + 1).padStart(2, '0')}`;
+
+    /**
+     * v2.2.347 全体表示の「社内キャンペーン」の行（探客イベントの下）。⚠️ 並べ方は店舗の行と同じ（キャンペーンごとに段を分け、最初の日だけ名前を出す）。
+     * ⚠️ 押すと社内キャンペーンのモーダル（InternalCampaignModal）。⚠️ 予備（全件の読み込み）のときは ② に届いていないので空。
+     */
+    const campaignRow = (() => {
+        const order = campaigns.map(c => c.id);
+        return (
+            <tr className="cal_campaign_row" data-row="internal-campaign">
+                <td className="cal_list_shop">社内キャンペーン</td>
+                {[...Array(lastDay)].map((_, i) => {
+                    const d = dayKey(i);
+                    const todays = campaigns.filter(c => c.startDate <= d && c.endDate >= d);
+                    return (
+                        <td key={i} style={{ height: (order.length + 1) * 28 }} className={`cal_list_cell${dayClass((firstDay + i) % 7)}`}
+                            onClick={() => setCampaignDay(d)} aria-label={`${d} の社内キャンペーン`}>
+                            {todays.map(c => {
+                                const showTitle = i === 0 || c.startDate === d;
+                                return (
+                                    <div key={c.id} className={`cal_bar cal_bar_campaign${showTitle ? ' is_first' : ''}`} style={{ top: order.indexOf(c.id) * 28 + 6 }} title={c.title}>
+                                        {showTitle ? c.title : ''}
+                                    </div>
+                                );
+                            })}
+                        </td>
+                    );
+                })}
+            </tr>
+        );
+    })();
 
     return (
         <>
@@ -630,7 +705,8 @@ const Company = () => {
                                     }
 
                                     return (
-                                        <tr key={s.shop}>
+                                        <React.Fragment key={s.shop}>
+                                        <tr>
                                             <td className="cal_list_shop">{s.shop === 'khg' ? '探客イベント' : s.shop}</td>
                                             {[...Array(lastDay)].map((_, i) => {
                                                 const ev = targetEvent.find(t => t.date === i + 1);
@@ -655,6 +731,8 @@ const Company = () => {
                                                 );
                                             })}
                                         </tr>
+                                        {s.shop === 'khg' && campaignRow}
+                                        </React.Fragment>
                                     );
                                 })}
                                 {!loading && listShops.length === 0 && <tr><td className="cal_list_empty" colSpan={lastDay + 1}>店舗がありません</td></tr>}
@@ -723,6 +801,12 @@ const Company = () => {
                                         <th className='position-relative'>詳細
                                             <div className={`event_note ${showNote ? '' : 'd-none'}`}>
                                                 <div className="text-center mt-3 text-dark">イベント詳細</div>
+                                                {/* ⚠️ v2.2.347 イベント内容。⚠️ 足す・消すたびにすぐ保存（saveContents） */}
+                                                {showNote && (eventData.id ?? 0) > 0 && <div className="cal_note_contents">
+                                                    <div className="cal_note_label">イベント内容（プレゼントなど）</div>
+                                                    <TagListInput value={noteContents} onChange={(next) => void saveContents(eventData.id as number, next)}
+                                                        suggestions={contentsSuggest.suggestions} label="イベント内容" placeholder="例 Amazonギフトカード20,000円分" />
+                                                </div>}
                                                 <textarea className='target event_textarea' defaultValue={modalNote} placeholder='イベント詳細'
                                                     onChange={(e) => {
                                                         newEventData.id === 0 ?
@@ -790,7 +874,9 @@ const Company = () => {
                                                             id: m.id,
                                                             title: e.target.value
                                                         }))}
-                                                        onBlur={changeEvent} /> : m.title}</td>
+                                                        onBlur={changeEvent} /> : m.title}
+                                                        {/* ⚠️ v2.2.347 イベント内容（直すのは右の詳細の吹き出し） */}
+                                                        <TagChips items={parseContents(m.contents)} label="イベント内容" /></td>
                                                     <td>{m.title !== '常設EV・モデル見学' ? <input type="date" className='target calendar_date' defaultValue={m.startDate}
                                                         onChange={(e) => setEventData(prev => ({
                                                             ...prev,
@@ -855,6 +941,7 @@ const Company = () => {
                                                         }));
                                                         setModalNote(m.note);
                                                         setModalUrl(m.url);
+                                                        setNoteContents(parseContents(m.contents));
                                                         setShowNote(true);
                                                     }}><i className="fa-solid fa-magnifying-glass"></i>
                                                     </td>
@@ -881,21 +968,15 @@ const Company = () => {
                                                 ...prev,
                                                 endDate: e.target.value
                                             }))} /></td>
-                                        <td style={{ textAlign: targetShop ? 'center' : 'right' }} colSpan={4}>
-                                            <div className="d-flex align-items-center justify-content-center">
+                                        {/* ⚠️ v2.2.347 総新規・有効新規・次アポ・管理客・詳細の欄の代わりに、イベント内容（プレゼントなど）を入れる（2026-12-04 の指示） */}
+                                        <td colSpan={5}>
+                                            <TagListInput value={newEventData.contents} onChange={(next) => setNewEventData(prev => ({ ...prev, contents: next }))}
+                                                suggestions={contentsSuggest.suggestions} label="イベント内容" placeholder="イベント内容（例 Amazonギフトカード20,000円分）" />
+                                            <div className="d-flex align-items-center mt-2">
                                                 <input type="checkbox" value='' id='allShop' onChange={() => setAllShop(prev => !prev)} checked={allShop} />
                                                 <label htmlFor="allShop" className='ms-2'>全店舗へ展開</label>
                                             </div>
                                         </td>
-                                        <td className='text-center cal_link' onClick={() => {
-                                            setNewEventData(prev => ({
-                                                ...prev,
-                                                id: 0,
-                                            }));
-                                            setModalNote('');
-                                            setModalUrl('');
-                                            setShowNote(true);
-                                        }}><i className="fa-solid fa-magnifying-glass"></i></td>
                                         <td className='text-center'><button type="button" className="rk_btn" onClick={addEvent}><i className="fa-solid fa-file-pen"></i> 保存</button></td>
                                     </tr>}
                                 </tbody>
@@ -906,6 +987,9 @@ const Company = () => {
                     </div>
                 </Modal.Body>
             </Modal>
+            <InternalCampaignModal show={campaignDay !== ''} onHide={() => setCampaignDay('')} month={targetMonth} day={campaignDay}
+                campaigns={campaigns} suggestions={contentsSuggest.suggestions}
+                onSaved={() => { reloadMonth(); contentsSuggest.reload(); }} />
             <IceWorld shopList={shopList} editId={editId} showIceWorld={showIceWorld} setShowIceWorld={setShowIceWorld} />
         </>
     );
