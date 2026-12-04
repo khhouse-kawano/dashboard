@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
-import apiClient from '../../../utils/apiClient';
-import { filterReportShops, sortShops } from '../ambassador/useAmbassadorMaster';
-import type { MasterShop } from '../ambassador/useAmbassadorMaster';
-import { useNearBottom } from '../../../shared/hooks/useNearBottom';
+import apiClient from '../../utils/apiClient';
+import { filterReportShops, sortShops } from '../header/ambassador/useAmbassadorMaster';
+import type { MasterShop } from '../header/ambassador/useAmbassadorMaster';
+import { useNearBottom } from '../../shared/hooks/useNearBottom';
 
 /**
  * 集客イベントの広告費入力。
