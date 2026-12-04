@@ -237,7 +237,7 @@ import { runIeloveImport, runIeloveImportStatus } from '../features/realty/ielov
 import { runUsedQueueList, runUsedQueueMark } from '../features/callq/usedQueue';
 import { INQUIRY_CATEGORIES, MASTER_CATEGORIES, runPrivacyEraseInquiry, runPrivacyEraseMaster } from '../features/privacy';
 import type { AuthenticatedStaff } from '../types/staff';
-import { heartbeat, listAccessLog, openAccess } from '../features/accessLog';
+import { frequentScreens, heartbeat, listAccessLog, openAccess } from '../features/accessLog';
 import { createSharedReport, getSharedReport, listSharedReports, revokeSharedReport } from '../features/sharedReport';
 import type { GatewayContext, GatewayEntry, GatewayKey } from './types';
 import { gatewayKey } from './types';
@@ -3983,6 +3983,16 @@ register({
   phpSource: '（新規。PHP版なし）',
   auth: 'master',
   handler: async (ctx) => listAccessLog(ctx.body),
+});
+
+// ⚠️ v2.2.351 左のメニューの「よく使う画面」（GET。自分の直近90日の staff_access_log）。② だけ。
+//   ① の express_proxy.php の2つのリストと db.php の GET_ALLOWED_REQUESTS に入れてある
+register({
+  request: 'frequent_screens',
+  summary: 'ログインしている人がよく開く画面（直近90日の回数の多い順）',
+  phpSource: '（新規。PHP版なし）',
+  auth: 'staff',
+  handler: async (ctx) => frequentScreens(ctx.staff as AuthenticatedStaff),
 });
 
 /**

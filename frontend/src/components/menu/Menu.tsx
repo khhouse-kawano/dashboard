@@ -12,8 +12,9 @@ import MenuNav from './MenuNav';
 import { useMenuBadges } from './useMenuBadges';
 import { useMenuItems } from './useMenuItems';
 import { useMenuLayout } from './menuLayout';
-import { isMenuItemActive, menuPathOf } from './menuMatch';
+import { findMenuItem, isMenuItemActive, menuPathOf } from './menuMatch';
 import { useBookmarks } from './BookmarkProvider';
+import { useFrequentScreens } from './useFrequentScreens';
 import { MN_CSS } from './menuStyle';
 import { COMPETITOR_HEADING, SYSTEM_HEADING } from './menuDefaults';
 import { CATEGORY_MARK } from './categoryMark';
@@ -33,6 +34,7 @@ import { HEADER_SCREENS, canOpenScreen } from '../header/headerScreens';
  *   menuStyle.ts     … 見た目（紺の背景・白い文字）
  *   menuMatch.ts     … いまの URL がどの項目か（選ばれた表示・画面の上のラベル。v2.2.342）
  *   BookmarkProvider.tsx … ブックマーク（いちばん上の見出し「ブックマーク」・画面の上のラベルの☆。v2.2.342）
+ *   useFrequentScreens.ts … ブックマークの中の「よく使う画面」（直近90日によく開いた画面。v2.2.351）
  *   MenuPageLabel.tsx    … 画面の上のラベル「見出し　メニュー名」（App.tsx。v2.2.342）
  * ⚠️ App.tsx で PC 用（MenuShell の中）とスマホ用（.modal_menu_sp）の2か所に置く。スマホ用は sp（アイコンだけにしない）。
  * ⚠️ 見出しの開閉はユーザーごと（user_state の menu.headings。{ 事業: { 見出し: 開いているか } }）。
@@ -52,11 +54,14 @@ type Props = {
 /** はじめは閉じている見出し（v2.2.340。ヘッダーのメニューから移した見出し。2026-12-03 の指示） */
 const DEFAULT_CLOSED = [COMPETITOR_HEADING, SYSTEM_HEADING];
 
+/** よく使う画面の数（ブックマーク済みを外す前。v2.2.351） */
+const FREQUENT_TOP = 5;
+
 /** ヘッダーのメニューから移した画面（URL で引く）。⚠️ 見られる人を headerScreens.tsx の allow で確かめるため */
 const HEADER_SCREEN_BY_PATH = new Map(HEADER_SCREENS.filter((s) => s.path).map((s) => [s.path as string, s]));
 
 const Menu: React.FC<Props> = ({ reloadKey = 0, sp = false }) => {
-    const { authority, category, version, staffId } = useContext(AuthContext);
+    const { authority, category, version, staffId, token } = useContext(AuthContext);
     const location = useLocation();
     const navigate = useNavigate();
     const isSp = useIsSp();
@@ -94,6 +99,24 @@ const Menu: React.FC<Props> = ({ reloadKey = 0, sp = false }) => {
         [bookmarkPaths, items]
     );
 
+    /**
+     * ⚠️ v2.2.351 よく使う画面（2026-12-04 の指示）。
+     *   1. 直近90日によく開いた画面（useFrequentScreens。多い順）を、見られる項目（items）に当てはめる（トップ・メニューに無い画面は数えない。同じ項目は1回）
+     *   2. 上位5つを取る（⚠️ FREQUENT_TOP）
+     *   3. その中のブックマーク済みは出さない（⚠️ 下の順位から補わない。1つ登録済みなら4つ）
+     *   ⚠️ どの項目かは menuMatch.ts の findMenuItem（画面の上のラベルと同じ決まり）。⚠️ 記録の path には ? から後ろが無い。
+     */
+    const frequentPaths = useFrequentScreens(token);
+    const frequent = useMemo(() => {
+        const top: MenuDef[] = [];
+        for (const path of frequentPaths) {
+            const item = findMenuItem(items, path);
+            if (item !== undefined && !top.includes(item)) top.push(item);
+            if (top.length === FREQUENT_TOP) break;
+        }
+        return top.filter((i) => !bookmarkPaths.includes(i.path));
+    }, [frequentPaths, items, bookmarkPaths]);
+
     const badgesOf = useCallback((item: MenuDef): string[] => {
         if (category !== 'order') return [];
         if (item.key === 'list' && badgeCounts.sync > 0) return [`未同期 ${badgeCounts.sync}件`];
@@ -124,7 +147,7 @@ const Menu: React.FC<Props> = ({ reloadKey = 0, sp = false }) => {
                     </div>
                 )}
                 {!collapsed && <GuideSearch isSp={isSp} closeKey={`${menuPath}|${category}`} />}
-                <MenuNav items={items} bookmarks={bookmarks} collapsed={collapsed} isOpen={isOpen} onToggle={onToggle} isActive={isActive}
+                <MenuNav items={items} bookmarks={bookmarks} frequent={frequent} collapsed={collapsed} isOpen={isOpen} onToggle={onToggle} isActive={isActive}
                     badgesOf={badgesOf} onNavigate={onNavigate} isBookmarked={isBookmarked} onToggleBookmark={toggleBookmark} />
             </nav>
             <Estate estateId={estateId} setEstateId={setEstateId} />
