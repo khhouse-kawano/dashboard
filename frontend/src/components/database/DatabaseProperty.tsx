@@ -15,7 +15,7 @@ import { useNavigate } from 'react-router-dom';
 import { RankingStyle } from '../rankingUi';
 import { DBK_CSS } from './databaseListStyle';
 import { readListUrl, useListUrlSync, useOnListChange } from './listUrl';
-import { useDebounce } from './useDebounce';
+import { useDebounce } from '../../shared/hooks/useDebounce';
 
 /** v2.2.304 並べ替えの既定（PV の合計の多い順）。⚠️ ② の runPropertyPage と同じ。既定は URL に出さない */
 const DEFAULT_SORT = { key: 'pv_total', direction: 'desc' as const };

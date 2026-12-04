@@ -28,6 +28,7 @@ import TableCompetitorPdf from './TableCompetitorPdf';
 import TableShop from './TableShop';
 import TableTextarea from './TableTextarea';
 import TableCheckboxGroup from './TableCheckboxGroup';
+import SchoolDistrictField from './SchoolDistrictField';
 import FundingPlan from './FundingPlan';
 import CustomerPageviews from './CustomerPageviews';
 import { useIsSp } from '../../utils/isSp';
@@ -1333,8 +1334,11 @@ const InformationEdit = ({ id, token, onClose, authority }: Props) => {
                                                 defaultValue='土地の予算' moneyManYen={true} />
                                             万円
                                         </td>
-                                        {[...Array(6)].map((_, index) => <td key={index}></td>
-                                        )}
+                                        {/* ⚠️ v2.2.346 学校区（希望の小学校区・中学校区を3つずつ）。モーダルで入れ、保存はほかの項目とまとめて */}
+                                        <td style={labelStyle}>学校区</td>
+                                        <td style={valueStyle} colSpan={5}>
+                                            <SchoolDistrictField information={information} setInformation={setInformation} />
+                                        </td>
                                     </tr>
                                 </tbody>
                             </Table>

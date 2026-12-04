@@ -14,7 +14,7 @@ import AuthContext from '../../context/AuthContext';
 import { useSearchParams } from 'react-router-dom';
 import type { Row, StaffSetting } from '../realty/summary/kpi';
 import { useListUrlSync } from './listUrl';
-import { useDebounce } from './useDebounce';
+import { useDebounce } from '../../shared/hooks/useDebounce';
 import { filterAndSortLedgers, LEDGER_SORT_KEYS, type LedgerSortKey } from './brokerLedgerFilter';
 import { useNearBottom } from '../../shared/hooks/useNearBottom';
 
