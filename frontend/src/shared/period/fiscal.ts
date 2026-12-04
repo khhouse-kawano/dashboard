@@ -40,6 +40,19 @@ export const monthsBetween = (start: string, end: string): string[] => {
     return out;
 };
 
+/** 先月（'YYYY-MM'。v2.2.345）。⚠️ 1月なら前の年の12月 */
+export const lastMonthOf = (now: Date = new Date()): string => {
+    const d = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    return keyOf(d.getFullYear(), d.getMonth() + 1);
+};
+
+/**
+ * その月が入っている期の6月〜その月（v2.2.345。期のはじめから数字が出そろった月まで）。
+ * ⚠️ 5月を渡すと期の6月〜5月（まるごと1期）。
+ * @example fiscalToDate(lastMonthOf()) // 2026-12-04 に開けば { start: '2026-06', end: '2026-11' }
+ */
+export const fiscalToDate = (month: string): { start: string; end: string } => ({ start: fiscalRange(fiscalYearOf(month)).start, end: month });
+
 /** 期の一覧（Y の配列。順は問わない）の、いちばん古い期の6月〜いちばん新しい期の5月（v2.2.344。期間の選択肢に使う） */
 export const monthsOfFiscalYears = (years: number[]): string[] =>
     years.length === 0 ? [] : monthsBetween(fiscalRange(Math.min(...years)).start, fiscalRange(Math.max(...years)).end);

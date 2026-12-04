@@ -5,12 +5,14 @@
  * ⚠️ 数は ② の GET `marketing_quadrant`（backend-express/src/features/marketing/quadrant.ts）。画面は率と象限を決めるだけ。
  *   総反響・来場・次アポ・契約 … 4半期サマリーの反響実績報告と同じ数え方
  *   契約実績・予算             … 全社報告用フォーマット（4半期サマリーの契約実績報告）と同じ数え方
- *   来場目標                   … 月ごとに「その月の期の報告対象の営業数（在籍）× 4」を足したもの
+ *   来場目標                   … 月ごとに「その月の期の営業数（在籍・全社報告用フォーマットに出す・課長以外。v2.2.345）× 4」を足したもの
  * ⚠️ 率は 4半期サマリーと同じく**切り捨て**で表示する（分母0は null ＝「―」）。象限の判定は切り捨てる前の値で行う。
  *   来場率     ＝ 来場 ÷ 来場目標（横軸）
  *   目標達成率 ＝ 契約実績 ÷ 予算（縦軸）
  *   契約率     ＝ 契約 ÷ 来場（4半期サマリーと同じ）
  * ⚠️ 境目：相対評価は「全店舗の平均」（率が出る店舗の単純平均）、絶対評価は 100%。⚠️ 境目と同じ値は「上」。
+ * ⚠️ v2.2.345 危険の店舗の危険度（高・中・低）。充足率 ＝（来場率 ÷ 基準 ＋ 目標達成率 ÷ 基準）÷ 2 で分ける（RISK_LIMITS）。
+ *   ⚠️ 境目は評価ごとに違う（絶対評価は危険に入る店舗が多いので、一段下げて「高」を本当に遠い店舗だけにする）。2026-12-04 の指示でエージェントが決めた。
  * ─────────────────────────────────────────────
  */
 
@@ -34,6 +36,34 @@ export type ShopRow = QuadrantShopData & {
     achievementRate: number | null;
     contractRate: number | null;
     quadrant: QuadrantId | null;
+    /** 充足率（%。来場率と目標達成率が基準の何割かの平均）。⚠️ 危険の店舗だけ。ほかは null */
+    fulfillment: number | null;
+    /** 危険度。⚠️ 危険の店舗だけ。ほかは null */
+    risk: RiskLevel | null;
+};
+
+export type RiskLevel = 'high' | 'mid' | 'low';
+/** 危険度の名前と色（⚠️ 危険の赤 #dc2626 の濃い・薄い）。rank は並べ替え用（高が 1） */
+export const RISK_LEVELS: Record<RiskLevel, { rank: number; label: string; color: string }> = {
+    high: { rank: 1, label: '高', color: '#991b1b' },
+    mid: { rank: 2, label: '中', color: '#dc2626' },
+    low: { rank: 3, label: '低', color: '#f87171' },
+};
+export const RISK_ORDER: RiskLevel[] = ['high', 'mid', 'low'];
+/** 危険度の境目（充足率 %）。high 未満が「高」、mid 未満が「中」、それ以上が「低」 */
+export const RISK_LIMITS: Record<EvalMode, { high: number; mid: number }> = {
+    relative: { high: 60, mid: 80 },
+    absolute: { high: 50, mid: 70 },
+};
+
+/** 充足率（%）。⚠️ 基準が 0 のとき（平均が 0）は null */
+export const fulfillmentOf = (visitRate: number, achievementRate: number, t: Thresholds): number | null =>
+    (t.x > 0 && t.y > 0 ? ((visitRate / t.x + achievementRate / t.y) / 2) * 100 : null);
+
+export const riskOf = (fulfillment: number | null, mode: EvalMode): RiskLevel | null => {
+    if (fulfillment === null) return null;
+    const limit = RISK_LIMITS[mode];
+    return fulfillment < limit.high ? 'high' : fulfillment < limit.mid ? 'mid' : 'low';
 };
 
 export const DIVISION_LABEL: Record<MarketingDivision, string> = { order: '注文事業', spec: '建売分譲事業', all: '全体（注文・建売）' };
@@ -85,7 +115,13 @@ export const buildRows = (shops: QuadrantShopData[], mode: EvalMode): { rows: Sh
         contractRate: rateOf(s.contract, s.interview),
     }));
     const thresholds = thresholdsOf(base, mode);
-    return { rows: base.map(r => ({ ...r, quadrant: quadrantOf(r.visitRate, r.achievementRate, thresholds) })), thresholds };
+    const rows = base.map(r => {
+        const quadrant = quadrantOf(r.visitRate, r.achievementRate, thresholds);
+        // ⚠️ 危険なら visitRate・achievementRate は null ではない（quadrantOf が null を除く）
+        const fulfillment = quadrant === 'danger' ? fulfillmentOf(r.visitRate as number, r.achievementRate as number, thresholds) : null;
+        return { ...r, quadrant, fulfillment, risk: riskOf(fulfillment, mode) };
+    });
+    return { rows, thresholds };
 };
 
 type CountKey = 'register' | 'interview' | 'appointment' | 'contract' | 'actual' | 'budget' | 'visitGoal';
