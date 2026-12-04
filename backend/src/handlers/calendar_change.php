@@ -73,6 +73,11 @@ try {
             $sets[]   = "`{$column}` = ?";
             $params[] = (string)($data[$column] ?? '');
         }
+        // ⚠️ v2.2.347 イベント内容。⚠️ 空にしたときは NULL（文字列の列と違い、calendarContentsJson でそろえる）
+        if (in_array('contents', $targets, true)) {
+            $sets[]   = '`contents` = ?';
+            $params[] = calendarContentsJson($data['contents'] ?? null);
+        }
 
         // ⚠️ 変える列が無いのはエラーではない。⚠️ **そのまま一覧を返す**
         if ($sets !== []) {

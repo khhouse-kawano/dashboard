@@ -7,7 +7,7 @@
  * ⚠️⚠️ **旧API（`demand: 'calendar_add'`）からの移植**（2026-09-30 / v2.2.155）。
  *
  * ⚠️ 受け取るもの（Calendar.tsx の `newEventData` をそのまま）:
- *   shop / startDate / endDate / category / title / flag / note / url
+ *   shop / startDate / endDate / category / title / flag / note / url / contents（v2.2.347。イベント内容の配列）
  *   ⚠️ reserved / new / next / registered は ⚠️ **登録時は使わない**（あとで実績として入れる）。
  *
  * ⚠️⚠️ **登録後、イベントの一覧をそのまま返す。**
@@ -39,9 +39,10 @@ if ($title === '' || $startDate === '' || $endDate === '' || $shop === '') {
 }
 
 try {
+    // ⚠️ v2.2.347 イベント内容（contents。JSON の配列の文字列）も入れる。⚠️ 形は core/calendar.php の calendarContentsJson でそろえる
     $sql = 'INSERT INTO event_calendar
-                (startDate, endDate, category, title, shop, flag, `new`, reserved, registered, `next`, note, url)
-            VALUES (?, ?, ?, ?, ?, ?, 0, 0, 0, 0, ?, ?)';
+                (startDate, endDate, category, title, shop, flag, `new`, reserved, registered, `next`, note, url, contents)
+            VALUES (?, ?, ?, ?, ?, ?, 0, 0, 0, 0, ?, ?, ?)';
 
     $pdo->prepare($sql)->execute([
         $startDate,
@@ -53,6 +54,7 @@ try {
         (int)($data['flag'] ?? 1),
         (string)($data['note'] ?? ''),
         (string)($data['url'] ?? ''),
+        calendarContentsJson($data['contents'] ?? null),
     ]);
 
     echo json_encode(calendarEvents($pdo), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

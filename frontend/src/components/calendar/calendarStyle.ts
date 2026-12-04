@@ -73,6 +73,13 @@ export const CALENDAR_CSS = `
 .cal_bar { position: absolute; left: 0; width: 100%; height: 22px; line-height: 22px; background: #dbeafe; color: #1e3a8a; font-size: 11px; padding-left: 6px; white-space: nowrap; z-index: 1; }
 .cal_bar.is_first { border-left: 3px solid #2563eb; border-radius: 4px 0 0 4px; font-weight: 700; z-index: 2; overflow: visible; }
 .cal_list_empty { text-align: center; color: #6b7280; padding: 24px; }
+/* v2.2.347 社内キャンペーンの行（探客イベントの下）。店舗のイベントと見分けるため橙 */
+.cal_campaign_row > .cal_list_shop { color: #9a3412; }
+.cal_bar.cal_bar_campaign { background: #ffedd5; color: #9a3412; }
+.cal_bar.cal_bar_campaign.is_first { border-left-color: #ea580c; }
+/* v2.2.347 詳細の吹き出しの「イベント内容」 */
+.cal_note_contents { text-align: left; margin: 10px 12px 0; }
+.cal_note_label { font-size: 11px; font-weight: 700; color: #4b5563; margin-bottom: 4px; }
 
 /* モーダル（その日のイベント・反響集計） */
 .cal_modal_title { font-size: 14px; font-weight: 700; color: #1f2937; }
