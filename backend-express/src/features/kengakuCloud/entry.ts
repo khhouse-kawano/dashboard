@@ -130,6 +130,19 @@ export const readUrlParams = (body: Record<string, unknown>): string => {
 export const readLandingParams = (body: Record<string, unknown>): string =>
     clean(typeof body.landing_params === 'string' ? body.landing_params.trim().replace(/^\?/, '') : '', 2000);
 
+/**
+ * イベントの反響として event_db に入れるキャンペーン（v2.2.349。⚠️ 一時的な扱い。2026-12-04 の指示）。
+ *   キャンペーン名（見学クラウドの campaign）→ event_db.title（「YYYY-MM-DD_イベント名」。イベントのフォームの反響と同じ形）
+ * ⚠️ ここにあるキャンペーンの予約は inquiry_customer に入れない（反響一覧・顧客DB に出さない）。イベントの反響一覧で扱う。
+ * ⚠️ 終わったら行を消す（消すと今までどおり inquiry_customer に入る）。
+ */
+export const EVENT_DB_CAMPAIGNS: Record<string, string> = {
+    '【佐賀駅前交流広場】住まいるクリスマス スウィーツマルシェ': '2026-12-13_【佐賀駅前交流広場】住まいるクリスマス スウィーツマルシェ',
+};
+
+/** 受付日時（YYYY-MM-DD HH:MM:SS。日本時間） */
+const receivedAt = (t: ReturnType<typeof jstParts>): string => `${t.y}-${t.mo}-${t.d} ${t.h}:${t.mi}:${t.s}`;
+
 /** 予約日時の行（移植元のメールと同じ並び。空の項目は出さない） */
 const line = (label: string, value: string): string => (value === '' ? '' : `${label}：${value}\n`);
 
@@ -209,15 +222,30 @@ export const runKengakuCloudEntry = async (
     values.landing_params = landingParams !== '' ? landingParams : values.url_params;
 
     const columns = [...(NOT_NULL_COLUMNS as unknown as string[]), 'line_id', 'url_params', 'landing_params', 'awareness_media'];
+    const eventTitle = EVENT_DB_CAMPAIGNS[campaign];
 
     try {
-        await execute(
-            `INSERT INTO inquiry_customer (${columns.join(', ')})`
-            + ` VALUES (${columns.map(() => '?').join(', ')})`,
-            columns.map(c => values[c])
-        );
+        if (eventTitle !== undefined) {
+            // ⚠️ v2.2.349 イベントの反響として event_db へ（列はイベントのフォームの反響と同じ意味。予約日・時刻は date・time）
+            const ev: Record<string, string | null> = {
+                id, title: eventTitle, reserved_at: receivedAt(t), date: reservedDate || null, time: reservedTime || null,
+                name, kana, phone: mobile, mail, address: address || null, age: age || null, medium: medium || null,
+                question: (values.remarks as string) || null, shop: shop || null,
+            };
+            const keys = Object.keys(ev);
+            await execute(
+                `INSERT INTO event_db (${keys.map(k => `\`${k}\``).join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`,
+                keys.map(k => ev[k])
+            );
+        } else {
+            await execute(
+                `INSERT INTO inquiry_customer (${columns.join(', ')})`
+                + ` VALUES (${columns.map(() => '?').join(', ')})`,
+                columns.map(c => values[c])
+            );
+        }
     } catch (error) {
-        logger.error(`kengaku_cloud:entry: inquiry_customer への保存に失敗: ${(error as Error).message}`);
+        logger.error(`kengaku_cloud:entry: ${eventTitle !== undefined ? 'event_db' : 'inquiry_customer'} への保存に失敗: ${(error as Error).message}`);
         return { httpStatus: 500, body: { status: 'error', message: 'データ追加に失敗しました。' } };
     }
 

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Form from 'react-bootstrap/Form';
-import apiClient from '../../../utils/apiClient';
+import apiClient from '../../utils/apiClient';
+import { useListUrlSync } from '../database/listUrl';
 
 /**
  * 紹介キャンペーンサマリー（ヘッダー → 紹介キャンペーン → 紹介キャンペーンサマリー）。v2.2.192 新規。
@@ -74,6 +75,10 @@ const MONTHS = (() => {
     }
     return list;
 })();
+/** 期間のはじめ（v2.2.349）：今月の5か月前〜今月（2026-12-04 の指示）。⚠️ MONTHS は今月から新しい順 */
+const DEFAULT_START = MONTHS[5];
+const DEFAULT_END = MONTHS[0];
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 type SortKey = 'key' | 'inquiry' | 'meetingRate' | 'nextRate' | 'contract' | 'contractRate' | 'lagMedian';
 
@@ -243,19 +248,37 @@ const IntroductorySummary = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
-    /** ⚠️ 絞り込み。⚠️⚠️ **既定はすべて空＝全期間・全店舗・全エリア** */
-    const [startMonth, setStartMonth] = useState('');
-    const [endMonth, setEndMonth] = useState('');
-    const [targetShop, setTargetShop] = useState('');
-    const [targetArea, setTargetArea] = useState('');
+    /**
+     * ⚠️ 絞り込み。⚠️ v2.2.349 期間のはじめは今月の5か月前〜今月（以前は全期間）。紹介元・エリア・店舗は空（すべて）。
+     * ⚠️ 開いたときの URL の条件があればそれで開く（キーは ② に送る名前と同じ。既定と空は URL に出さない）。
+     *   ⚠️ 期間を「指定なし」にしたときは URL に空で残す（開き直しても全期間のまま）。
+     */
+    const [init] = useState(() => new URLSearchParams(window.location.search));
+    const url = (k: string) => init.get(k) ?? '';
+    const monthFromUrl = (k: string, fallback: string) => (init.has(k) && (init.get(k) === '' || MONTH_RE.test(url(k))) ? url(k) : fallback);
+    const [startMonth, setStartMonth] = useState(() => monthFromUrl('startMonth', DEFAULT_START));
+    const [endMonth, setEndMonth] = useState(() => monthFromUrl('endMonth', DEFAULT_END));
+    const [targetShop, setTargetShop] = useState(url('shop'));
+    const [targetArea, setTargetArea] = useState(url('area'));
     /** 紹介元（introduction_person_category。v2.2.220）。⚠️ 空＝すべて */
-    const [targetSource, setTargetSource] = useState('');
+    const [targetSource, setTargetSource] = useState(url('source'));
+    const urlParams = useMemo(() => {
+        const p: Record<string, string> = {};
+        if (startMonth !== DEFAULT_START) p.startMonth = startMonth;
+        if (endMonth !== DEFAULT_END) p.endMonth = endMonth;
+        if (targetShop) p.shop = targetShop;
+        if (targetArea) p.area = targetArea;
+        if (targetSource) p.source = targetSource;
+        return p;
+    }, [startMonth, endMonth, targetShop, targetArea, targetSource]);
+    useListUrlSync(urlParams, 1, 20, []);
 
     const fetchData = useCallback(async () => {
         setLoading(true);
         setError('');
         try {
-            const res = await apiClient.post('', {
+            // ⚠️ v2.2.349 GET（① の GET_ALLOWED_REQUESTS）。条件が変わるたびに読み直す
+            const res = await apiClient.get('', { params: {
                 request: 'introductory_summary',
                 startMonth,
                 endMonth,
@@ -263,7 +286,7 @@ const IntroductorySummary = () => {
                 area: targetArea,
                 // ⚠️ `category` という名前で送らないこと（② の振り分けのキーに入り、未登録扱いになる）
                 source: targetSource,
-            });
+            } });
             if (res.data?.status !== 'ok') {
                 setError(res.data?.message ?? '集計を取得できませんでした。');
                 return;
@@ -300,7 +323,7 @@ const IntroductorySummary = () => {
 
     const total = summary?.total;
     const unset = summary?.bySource.find(r => r.key === UNSET_SOURCE);
-    const filtered = startMonth !== '' || endMonth !== '' || targetShop !== '' || targetArea !== '' || targetSource !== '';
+    const filtered = startMonth !== DEFAULT_START || endMonth !== DEFAULT_END || targetShop !== '' || targetArea !== '' || targetSource !== '';
 
     /** KPI の1段。⚠️ 下の小さい数字は「前の段からの率」 */
     const Step = ({ label, count, base, baseLabel, main = false }: { label: string; count: number; base: number; baseLabel: string; main?: boolean }) => (
@@ -451,7 +474,7 @@ const IntroductorySummary = () => {
                         type="button"
                         className="ics_reset"
                         disabled={!filtered}
-                        onClick={() => { setStartMonth(''); setEndMonth(''); setTargetShop(''); setTargetArea(''); setTargetSource(''); }}
+                        onClick={() => { setStartMonth(DEFAULT_START); setEndMonth(DEFAULT_END); setTargetShop(''); setTargetArea(''); setTargetSource(''); }}
                     >
                         絞り込みを外す
                     </button>

@@ -32,6 +32,7 @@ import {
 import { runAmbassadorMaster } from '../features/ambassador/master';
 import {
   runInquiryIntroductoryList,
+  runInquiryIntroductoryPage,
   runInquiryIntroductorySync,
   runInquiryIntroductoryTag,
   runInquiryIntroductoryUpdate,
@@ -679,6 +680,19 @@ register({
 // ⚠️ 店舗・担当営業のマスタは `ambassador_master` を共用している。
 //   専用のものは作っていない（条件が同じため）。
 // ---------------------------------------------------------------------------
+
+// ⚠️ v2.2.349 反響一覧の1ページ（GET・30件ずつ・期間／未同期・店舗・検索で絞る）。① の express_proxy.php の2つのリストと db.php の GET_ALLOWED_REQUESTS に入れてある
+register({
+  request: 'inquiry_introductory_page',
+  summary: 'お友達紹介キャンペーンの反響一覧（1ページ分。from・to・filter・shop・keyword・offset・limit。GET）',
+  phpSource: '（新規。PHP版なし。予備は POST の inquiry_introductory の全件）',
+  auth: 'staff',
+  handler: async (ctx) => {
+    const result = await runInquiryIntroductoryPage(ctx.body as Record<string, unknown>);
+    if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+    return result.body;
+  },
+});
 
 register({
   request: 'inquiry_introductory',
