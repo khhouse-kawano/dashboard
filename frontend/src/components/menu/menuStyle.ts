@@ -47,8 +47,10 @@ span.mn_icon { display: inline-flex; align-items: center; justify-content: cente
 .mn_root .mn_item:hover .mn_star, .mn_root .mn_star:focus-visible, .mn_root .mn_star.is_marked { opacity: 1; }
 /* ⚠️ マウスの無い端末（スマホ）は見えない☆を押してしまうので出さない（登録は画面の上のラベルの☆で） */
 @media (hover: none) { .mn_root .mn_star:not(.is_marked) { display: none; } }
-.mn_bm_empty { padding: 4px 6px 6px; }
-.mn_bm_empty .hb_bubble { font-size: 10px; padding: 5px 8px; }
+/* ⚠️ v2.2.351 ブックマークの中の「よく使う画面」の小見出し（★とは別のアイコン。吹き出し mn_bm_empty はやめた） */
+.mn_sub { display: flex; align-items: center; gap: 6px; padding: 6px 8px 2px 12px; font-size: 9px; font-weight: 700; letter-spacing: .06em;
+          color: #94a3b8; white-space: nowrap; overflow: hidden; }
+.mn_sub_icon { font-size: 9px; color: #7dd3fc; }
 
 .mn_root.is_collapsed { padding: 8px 4px 24px; }
 .mn_root.is_collapsed .mn_item.category_menu { justify-content: center; padding: 9px 0; }

@@ -814,6 +814,8 @@ function expressProxyRequests(): array
         'inquiry_introductory_page',
         // ⚠️ v2.2.350 集客イベントの反響一覧（1ページ分。GET。② だけ）。⚠️ db.php の GET_ALLOWED_REQUESTS・expressProxyExclusive() にも入れてある
         'event_list_page',
+        // ⚠️ v2.2.351 左のメニューの「よく使う画面」（GET。② だけ）。⚠️ db.php の GET_ALLOWED_REQUESTS・expressProxyExclusive() にも入れてある
+        'frequent_screens',
 
         // -----------------------------------------------------------------
         // 2026-10-16 新規（v2.2.193）。重複反響サマリー（header/DuplicateInquirySummary.tsx）。
@@ -1278,6 +1280,8 @@ function expressProxyExclusive(): array
         'inquiry_introductory_page',
         // ⚠️ v2.2.350 集客イベントの反響一覧（1ページ分。② だけ）
         'event_list_page',
+        // ⚠️ v2.2.351 左のメニューの「よく使う画面」（② だけ）
+        'frequent_screens',
         // ⚠️ 2026-10-16 新規（v2.2.193）。重複反響サマリー。⚠️ 理由は上と同じ
         'duplicate_summary',
         // ⚠️ 2026-10-16 新規（v2.2.194）。業務ガイド。⚠️ 理由は上と同じ
