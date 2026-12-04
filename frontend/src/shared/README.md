@@ -36,7 +36,7 @@
 
 | ファイル | 何をするか | 使っている画面 |
 |---|---|---|
-| `period/fiscal.ts` | 月が入っている期（`fiscalYearOf`）・期の最初と最後の月（`fiscalRange`）・2つの月のあいだの月（`monthsBetween`）・期の一覧の最初〜最後の月（`monthsOfFiscalYears`。期間の選択肢。v2.2.344〜）・1年前の同じ月（`lastYearOf`）・URL（YYYYMM）や表示（YYYY/MM）との変換 | 全社報告用フォーマット・マーケティング用 |
+| `period/fiscal.ts` | 月が入っている期（`fiscalYearOf`）・期の最初と最後の月（`fiscalRange`）・2つの月のあいだの月（`monthsBetween`）・期の一覧の最初〜最後の月（`monthsOfFiscalYears`。期間の選択肢。v2.2.344〜）・1年前の同じ月（`lastYearOf`）・先月（`lastMonthOf`。v2.2.345〜）・その月の期の6月〜その月（`fiscalToDate`。v2.2.345〜）・URL（YYYYMM）や表示（YYYY/MM）との変換 | 全社報告用フォーマット・マーケティング用 |
 
 ## sort
 

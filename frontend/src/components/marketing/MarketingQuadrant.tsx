@@ -2,7 +2,6 @@ import React, { useCallback, useContext, useEffect, useMemo, useState } from 're
 import { useSearchParams } from 'react-router-dom';
 import AuthContext from '../../context/AuthContext';
 import { getYears } from '../../utils/getYears';
-import { thisYear } from '../../utils/thisYear';
 import { useGatewayGet } from '../../shared/hooks/useGatewayGet';
 import ControlCard from '../../shared/ui/ControlCard';
 import DataLoading from '../../shared/ui/DataLoading';
@@ -10,10 +9,10 @@ import MonthRangeSelect from '../../shared/ui/MonthRangeSelect';
 import SegmentToggle from '../../shared/ui/SegmentToggle';
 import QuadrantChart from '../../shared/chart/QuadrantChart';
 import type { QuadrantPoint } from '../../shared/chart/QuadrantChart';
-import { fiscalRange, fromParam, monthsOfFiscalYears, toParam, toSlash } from '../../shared/period/fiscal';
+import { fiscalToDate, fromParam, lastMonthOf, monthsOfFiscalYears, toParam, toSlash } from '../../shared/period/fiscal';
 import QuadrantTable from './QuadrantTable';
-import type { EvalMode, MarketingDivision, QuadrantId, QuadrantResponse, ShopRow } from './quadrantCalc';
-import { DIVISION_LABEL, QUADRANTS, QUADRANT_ORDER, buildRows, fmtRate, totalOf } from './quadrantCalc';
+import type { EvalMode, MarketingDivision, QuadrantId, QuadrantResponse, RiskLevel, ShopRow } from './quadrantCalc';
+import { DIVISION_LABEL, QUADRANTS, QUADRANT_ORDER, RISK_LEVELS, RISK_LIMITS, RISK_ORDER, buildRows, fmtRate, totalOf } from './quadrantCalc';
 
 /**
  * マーケティング用（店舗の4象限。v2.2.344 新規）。左のメニュー「数値管理 → マーケティング用」。Master のみ。
@@ -22,8 +21,11 @@ import { DIVISION_LABEL, QUADRANTS, QUADRANT_ORDER, buildRows, fmtRate, totalOf 
  * ⚠️ 横軸＝来場率（来場 ÷ 来場目標）、縦軸＝目標達成率（契約実績 ÷ 予算）。数え方は quadrantCalc.ts の先頭。
  * ⚠️ 数は ② の GET `marketing_quadrant`（事業部・期間が変わるたびに読む）。評価（相対・絶対）の切り替えは読み直さない（画面で判定し直す）。
  *   ⚠️ 予備（② に届かないときの全件読み込み）は無い（新しい画面のため。2026-12-04 の指示）。
- * ⚠️ 状態：事業部（注文・建売・全体。既定は注文）・期間（既定は今の期の6月〜5月）・評価（既定は相対）。
+ * ⚠️ 状態：事業部（注文・建売・全体。既定は注文）・期間（既定は今の期の6月〜先月）・評価（既定は相対）。
+ *   ⚠️ v2.2.345 期間の既定を「6月〜5月」から「6月〜先月」にした（まだ来ていない月の予算まで分母に入り、ほぼ全店舗の目標達成率が低く出るため。2026-12-04 の指示）。
+ *     ⚠️ 6月に開くと先月は5月なので、前の期の6月〜5月（まるごと1期）になる。
  *   ⚠️ URL にも出す（division・startMonth・endMonth・mode。既定の値は出さない。ほかのパラメータは残す）。
+ * ⚠️ v2.2.345 グラフの題を「店舗評価マトリクス」に。危険の店舗は危険度（高・中・低）で点の赤の濃さを変え、カードに内訳を出す（分け方は quadrantCalc.ts の RISK_LIMITS）。
  * ⚠️ 部品は共通（shared/）：操作カード・期間・切り替えボタン・4象限のグラフ・並べ替え。⚠️ BI の画面を足すときも同じ部品で組む。
  * ⚠️ 見た目は GoogleReview（KPI カード・注意書きの枠・表）。CSS はこのファイルの MQ_CSS（mq_ の接頭辞）。
  * ─────────────────────────────────────────────
@@ -39,12 +41,15 @@ const MODE_OPTIONS: { value: EvalMode; label: string; title: string }[] = [
 
 type Period = { start: string; end: string };
 
+/** 期間の既定：今の期の6月〜先月（v2.2.345） */
+const defaultPeriod = (): Period => fiscalToDate(lastMonthOf());
+
 /** 開いたときの URL から条件を読む（⚠️ 最初の1回だけ。おかしな値は既定に戻す） */
 const readUrl = (sp: URLSearchParams, months: string[]) => {
     const d = sp.get('division') as MarketingDivision | null;
     const start = fromParam(sp.get('startMonth'));
     const end = fromParam(sp.get('endMonth'));
-    const period: Period = start && end && months.includes(start) && months.includes(end) && start <= end ? { start, end } : fiscalRange(thisYear);
+    const period: Period = start && end && months.includes(start) && months.includes(end) && start <= end ? { start, end } : defaultPeriod();
     return {
         division: d && DIVISIONS.includes(d) ? d : DEFAULT_DIVISION,
         period,
@@ -68,7 +73,7 @@ const MarketingQuadrant = () => {
         const next = new URLSearchParams(searchParams);
         ['division', 'startMonth', 'endMonth', 'mode'].forEach(k => next.delete(k));
         if (division !== DEFAULT_DIVISION) next.set('division', division);
-        const def = fiscalRange(thisYear);
+        const def = defaultPeriod();
         if (period.start !== def.start || period.end !== def.end) {
             next.set('startMonth', toParam(period.start));
             next.set('endMonth', toParam(period.end));
@@ -91,7 +96,13 @@ const MarketingQuadrant = () => {
     const total = useMemo(() => totalOf(rows), [rows]);
     const points: QuadrantPoint[] = useMemo(() => rows
         .filter(r => r.quadrant !== null)
-        .map(r => ({ id: r.id, label: r.shop, x: r.visitRate as number, y: r.achievementRate as number, color: QUADRANTS[r.quadrant as QuadrantId].color })), [rows]);
+        .map(r => ({
+            id: r.id, label: r.shop, x: r.visitRate as number, y: r.achievementRate as number,
+            // ⚠️ 危険の店舗は危険度の赤（濃い＝高）
+            color: r.risk ? RISK_LEVELS[r.risk].color : QUADRANTS[r.quadrant as QuadrantId].color,
+        })), [rows]);
+    const riskCount = (level: RiskLevel) => byQuadrant.danger.filter(r => r.risk === level).length;
+    const riskLimit = RISK_LIMITS[mode];
     const rowById = useMemo(() => new Map(rows.map(r => [r.id, r])), [rows]);
 
     /** 点・行を選ぶ（⚠️ 表の行まで動かす） */
@@ -136,6 +147,13 @@ const MarketingQuadrant = () => {
                             <button key={q} type="button" className="mq_kpi_card mq_kpi_btn" style={{ borderTopColor: QUADRANTS[q].color }} onClick={() => jumpTo(q)}>
                                 <div className="mq_kpi_label">{QUADRANTS[q].rank}. {QUADRANTS[q].label}</div>
                                 <div className="mq_kpi_value" style={{ color: QUADRANTS[q].color }}>{byQuadrant[q].length}<span className="mq_kpi_unit">店舗</span></div>
+                                {q === 'danger' && (
+                                    <div className="mq_kpi_risk" aria-label="危険度の内訳">
+                                        {RISK_ORDER.map(level => (
+                                            <span key={level}><span className="mq_risk" style={{ background: RISK_LEVELS[level].color }}>{RISK_LEVELS[level].label}</span>{riskCount(level)}</span>
+                                        ))}
+                                    </div>
+                                )}
                             </button>
                         ))}
                         <div className="mq_kpi_card">
@@ -149,18 +167,21 @@ const MarketingQuadrant = () => {
                     </div>
 
                     <div className="mq_caution">
-                        横軸は<b>来場率</b>（来場 ÷ 来場目標。来場目標は、各月の報告対象の営業数（在籍）× {data.visitsPerStaffMonth} 件を期間の月だけ足したもの）、
+                        横軸は<b>来場率</b>（来場 ÷ 来場目標。来場目標は、各月の営業数（在籍・全社報告用フォーマットに出す人・課長を除く）× {data.visitsPerStaffMonth} 件を期間の月だけ足したもの）、
                         縦軸は<b>目標達成率</b>（契約実績 ÷ 予算。全社報告用フォーマットと同じ数え方）です。
                         {mode === 'relative' ? '点線は全店舗の平均です（率が出る店舗の単純平均）。' : '点線は 100%（目標どおり）です。'}
-                        点線と同じ値は「上」に入れます。点を押すと下の表のその店舗へ移ります。
+                        点線と同じ値は「上」に入れます。点を押すと下の表のその店舗へ移ります。<br />
+                        危険の店舗は<b>危険度</b>で分けます。充足率（来場率と目標達成率が、それぞれ基準の何割かの平均）が
+                        {riskLimit.high}% 未満は「高」、{riskLimit.mid}% 未満は「中」、それ以上は「低」です。
                     </div>
 
                     <div className="mq_card">
                         <div className="mq_card_title">
-                            来場率 × 目標達成率
-                            <span className="mq_card_note">{toSlash(period.start)}〜{toSlash(period.end)}・{points.length} 店舗</span>
+                            店舗評価マトリクス
+                            <span className="mq_card_note">横 来場率 × 縦 目標達成率・{toSlash(period.start)}〜{toSlash(period.end)}・{points.length} 店舗</span>
                             <span className="mq_legend">
-                                {QUADRANT_ORDER.map(q => <span key={q}><span className="mq_dot" style={{ background: QUADRANTS[q].color }} />{QUADRANTS[q].label}</span>)}
+                                {QUADRANT_ORDER.filter(q => q !== 'danger').map(q => <span key={q}><span className="mq_dot" style={{ background: QUADRANTS[q].color }} />{QUADRANTS[q].label}</span>)}
+                                {RISK_ORDER.map(level => <span key={level}><span className="mq_dot" style={{ background: RISK_LEVELS[level].color }} />危険・{RISK_LEVELS[level].label}</span>)}
                             </span>
                         </div>
                         <div className="mq_chart">
@@ -176,7 +197,7 @@ const MarketingQuadrant = () => {
                                     const r = rowById.get(p.id);
                                     if (!r) return p.label;
                                     return <>
-                                        <div style={{ fontWeight: 700 }}>{r.shop}<span style={{ color: QUADRANTS[r.quadrant as QuadrantId].color, marginLeft: 6 }}>{QUADRANTS[r.quadrant as QuadrantId].label}</span></div>
+                                        <div style={{ fontWeight: 700 }}>{r.shop}<span style={{ color: QUADRANTS[r.quadrant as QuadrantId].color, marginLeft: 6 }}>{QUADRANTS[r.quadrant as QuadrantId].label}{r.risk && `（危険度 ${RISK_LEVELS[r.risk].label}・充足率 ${fmtRate(r.fulfillment)}）`}</span></div>
                                         <div>来場率 {fmtRate(r.visitRate)}（来場 {r.interview.toLocaleString()} / 目標 {r.visitGoal.toLocaleString()}）</div>
                                         <div>目標達成率 {fmtRate(r.achievementRate)}（契約実績 {r.actual.toLocaleString()} / 予算 {r.budget.toLocaleString()}）</div>
                                     </>;
@@ -220,6 +241,8 @@ const MQ_CSS = `
 .mq_kpi_value { font-size: 20px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .mq_kpi_unit { font-size: 11px; font-weight: 600; color: #6b7280; margin-left: 3px; }
 .mq_kpi_pair { font-size: 12px; color: #374151; margin-top: 4px; line-height: 1.6; }
+.mq_kpi_risk { display: flex; gap: 8px; margin-top: 4px; font-size: 12px; font-weight: 700; color: #374151; font-variant-numeric: tabular-nums; }
+.mq_risk { display: inline-block; color: #fff; font-size: 10px; font-weight: 700; border-radius: 4px; padding: 0 5px; margin-right: 3px; line-height: 16px; }
 .mq_kpi_pair b { font-size: 15px; font-variant-numeric: tabular-nums; }
 
 .mq_caution { font-size: 11px; color: #92400e; line-height: 1.8; background: #fffbeb; border: 1px solid #fde68a;
@@ -252,6 +275,8 @@ const MQ_CSS = `
 .mq_td { border-bottom: 1px solid #f1f5f9; padding: 5px 10px; vertical-align: middle; white-space: nowrap; background: #fff; }
 .mq_num { text-align: right; font-variant-numeric: tabular-nums; }
 .mq_shop { font-weight: 700; font-size: 12px; }
+.mq_risk_after { margin-left: 6px; }
+.mq_risk_after > .mq_risk { margin-right: 0; }
 .mq_sub { display: block; font-size: 10px; font-weight: 500; color: #9ca3af; line-height: 1.2; }
 .mq_axis { font-weight: 700; color: #1e3a8a; }
 .mq_total > .mq_td { background: #f8fafc; font-weight: 700; }

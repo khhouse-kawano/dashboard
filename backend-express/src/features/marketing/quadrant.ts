@@ -4,7 +4,7 @@ import { anyMonthCondition, periodMonths } from '../../utils/period';
 import { ACHIEVEMENT_SQL, CONTRACT_KAERU_SQL, CONTRACT_SQL, SECTION_SQL, SHOP_SQL, STAFF_SQL } from '../company/queries';
 import { customerTrendSql } from '../customerTrend/queries';
 import type { QsAchievement, QsDivision, QsRow, QsShop, QsStaff } from '../quarterSummary/calc';
-import { buildScopes, contractStats, countKpi, countKpiSpec, staffCounts, ym } from '../quarterSummary/calc';
+import { buildScopes, contractStats, countKpi, countKpiSpec, ym } from '../quarterSummary/calc';
 
 /**
  * マーケティング用（v2.2.344。frontend/src/components/marketing/MarketingQuadrant.tsx）。GET `marketing_quadrant`。Master のみ。
@@ -15,7 +15,9 @@ import { buildScopes, contractStats, countKpi, countKpiSpec, staffCounts, ym } f
  * ⚠️ 数え方は 4半期サマリー（quarterSummary/calc.ts）と同じ関数を使う（数字を食い違わせない）。
  *   総反響・来場・次アポ・契約 … 反響実績報告と同じ（countKpi / countKpiSpec。期間でまとめて数える＝同じ人を二重に数えない）
  *   契約実績・予算             … 契約実績報告と同じ（contractStats。全社報告用フォーマットと同じ契約の数え方。建売は仲介も足す）
- *   来場目標                   … 月ごとに「その月の期の報告対象の営業数（staffCounts。report = 1・在籍）× 4」を足す
+ *   来場目標                   … 月ごとに「その月の期の営業数 × 4」を足す（営業数は visitStaffCounts）
+ *     ⚠️ v2.2.345 営業数は「在籍・全社報告用フォーマットに出す（report = 1）・課長以外（position <> '課長'）」の人数（2026-12-04 の指示）。
+ *       v2.2.344 は 4半期サマリーの staffCounts（課長も数える）だった。⚠️ 4半期サマリーの人数は変えていない。
  * ⚠️ 店舗は 4半期サマリーの店舗の行と同じ（FH は除く）。⚠️ 中古リノベは対象外（契約を粗利で数えるため）。
  * ⚠️ お客様の名前・連絡先は返さない（数字だけ）。
  * ─────────────────────────────────────────────
@@ -52,7 +54,15 @@ const str = (v: unknown): string => (v === null || v === undefined ? '' : String
 /** 月（'YYYY-MM'）の期（Y年5月期の Y。6月からは次の期） */
 const fiscalYearOf = (month: string): number => Number(month.slice(0, 4)) + (Number(month.slice(5, 7)) >= 6 ? 1 : 0);
 
-type Common = { shops: QsShop[]; sections: { name: string; division: string }[]; achievement: QsAchievement[]; staff: QsStaff[] };
+type VisitStaff = QsStaff & { position: string };
+type ScopeSet = ReturnType<typeof buildScopes>[number];
+type Common = { shops: QsShop[]; sections: { name: string; division: string }[]; achievement: QsAchievement[]; staff: VisitStaff[] };
+
+/** 来場目標の営業数（その期・在籍・report = 1・課長以外。氏名で重複を除く）。⚠️ 店舗の範囲（kind = 'shop'）だけ渡す */
+export const visitStaffCounts = (year: number, scopes: ScopeSet[], staffList: VisitStaff[]): Record<string, number> => {
+  const active = staffList.filter((st) => st.period === String(year) && Number(st.report) === 1 && st.status !== '退職' && st.position !== '課長');
+  return Object.fromEntries(scopes.map((scope) => [scope.id, new Set(active.filter((st) => scope.shops?.has(st.shop)).map((st) => st.name)).size]));
+};
 
 const shopsOfDivision = async (division: QsDivision, months: string[], common: Common): Promise<QuadrantShop[]> => {
   const scopes = buildScopes(division, common.shops, common.sections).filter((sc) => sc.kind === 'shop');
@@ -71,7 +81,7 @@ const shopsOfDivision = async (division: QsDivision, months: string[], common: C
 
   // 契約実績・予算・営業数は期ごとに数えて、期間の月だけを足す
   const contractByYear = new Map(years.map((y) => [y, contractStats(division, y, scopes, customers as QsRow[], common.achievement)]));
-  const staffByYear = new Map(years.map((y) => [y, staffCounts(division, y, scopes, common.staff, common.shops)]));
+  const staffByYear = new Map(years.map((y) => [y, visitStaffCounts(y, scopes, common.staff)]));
 
   return scopes.map((scope) => {
     const own = leads.filter((b) => scope.shops === null || scope.shops.has(str(b.shop)));
@@ -108,7 +118,7 @@ export const runMarketingQuadrant = async (body: Record<string, unknown>): Promi
     shops: shopRows.map((r) => ({ shop: str(r.shop), section: str(r.section), division: str(r.division) })),
     sections: sectionRows.map((r) => ({ name: str(r.name), division: str(r.division) })),
     achievement: achievementRows.map((r) => ({ category: str(r.category), name: str(r.name), period: str(r.period), value: str(r.value) })),
-    staff: staffRows.map((r) => ({ name: str(r.name), shop: str(r.shop), report: Number(r.report), status: str(r.status), period: str(r.period) })),
+    staff: staffRows.map((r) => ({ name: str(r.name), shop: str(r.shop), report: Number(r.report), status: str(r.status), period: str(r.period), position: str(r.position) })),
   };
   const lists = await Promise.all(divisions.map((d) => shopsOfDivision(d, months, common)));
   return {
