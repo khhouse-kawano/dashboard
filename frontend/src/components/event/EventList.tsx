@@ -651,6 +651,9 @@ const EventList = () => {
               ⚠️ この文字列の中にバッククォートを書かないこと。
             */}
             <style>{`
+                /* ⚠️ v2.2.351 幅は 100%。.content の幅（SearchBox.css）は「全体 − メニューの幅」だが、この画面はすでにメニューの右の枠の中に描かれるので、
+                   そのままだとメニューの幅を2回引いて右に大きな余白ができる。⚠️ .content より強くするため .content.ev_page にしている */
+                .content.ev_page { width: 100%; }
                 .ev_page { display: flex; flex-direction: column; color: #1f2937; }
                 .ev_page > * { flex-shrink: 0; }
                 .ev_page .ev_scroll { flex: 1 1 auto; min-height: 240px; height: auto; overflow: auto; background: #fff; border: 1px solid #e5e7eb;
