@@ -61,6 +61,8 @@ const GET_ALLOWED_REQUESTS = [
     'calendar_contents_suggest',
     // ⚠️ v2.2.349 紹介キャンペーンの反響一覧（1ページ分）・サマリー（② 専用。反響一覧の予備は POST の inquiry_introductory）
     'inquiry_introductory_page', 'introductory_summary',
+    // ⚠️ v2.2.350 集客イベントの反響一覧（1ページ分。② 専用。予備は POST の list / event の load）
+    'event_list_page',
     // ⚠️ v2.2.339 左のメニュー・ユーザーごとの画面の状態（② 専用。保存の user_state_save は POST なのでここには入れない）
     'menu_items', 'user_state',
     // ⚠️ v2.2.342 ブックマーク（② 専用。登録の bookmark_save は POST なのでここには入れない）

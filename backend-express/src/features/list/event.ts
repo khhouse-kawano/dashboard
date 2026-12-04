@@ -310,6 +310,96 @@ const runSyncShop = async (body: Record<string, unknown>): Promise<ListEventResu
   }
 };
 
+// ---------------------------------------------------------------------------
+// 一覧の1ページ（GET event_list_page。v2.2.350。画面は event/EventList.tsx の usePagedList）
+// ---------------------------------------------------------------------------
+
+const asText = (value: unknown): string =>
+  typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '';
+
+const toCount = (value: unknown): number => {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.trunc(n) : 0;
+};
+
+/**
+ * 来場予定時間の表記をそろえる SQL（⚠️ 画面の normalizeTime と同じ。末尾の「~」「〜」「～」を外す）。
+ * ⚠️ event_db.time は「10:00」と「10:00~」が混在している（v2.2.166）。
+ */
+const TIME_SQL = "TRIM(REGEXP_REPLACE(TRIM(COALESCE(`time`, '')), '[~〜～]+$', ''))";
+
+/** 一覧に出す列（⚠️ 表・編集のモーダル・同期で使うものだけ。⚠️ 表の列を足したらここにも足す） */
+const PAGE_COLUMNS = [
+  'no', 'id', '`date`', '`time`', 'name', 'kana', 'zip', 'address', 'street', 'phone', 'mail',
+  'age', 'adult', 'child', 'house', 'interview', 'request', 'medium', 'area', 'site', 'question',
+  'reserved_at', 'check_in_time', 'check_out_time', 'remarks', 'staff', 'title', 'shop', 'sync',
+].join(', ');
+
+/**
+ * 集客イベントの反響一覧の1ページ（GET event_list_page）。
+ *   title … イベント。shop … 店舗。date … 来場予定日（値そのまま）。time … 来場予定時間（TIME_SQL を通した値）
+ *   visited … '1' 来場済み（check_in_time が入っている）／'0' 未来場。offset・limit … usePagedList が送る（limit は 100 まで）
+ * 並び：新しい順（no の降順。⚠️ 今までの画面と同じ）
+ * 返す：{ status, rows, total, offset, all（全予約の数）,
+ *        offset 0 のときだけ events（イベント。新しい順）・shops・basis・staff・shopMaster }
+ *   basis … イベントを選んでいるときは、そのイベントの全予約の date・time・interview・request（⚠️ 集計表と日付・時間の選択肢は画面が作る。
+ *           ⚠️ 店舗・日付・時間・来場状況の絞り込みには影響されない）。選んでいないときは全予約の date・time の組
+ *   staff・shopMaster … 同期のモーダルの担当営業・担当店舗（⚠️ 今までの load と同じ表。絞り込みと並べ替えは画面）
+ */
+export const runListEventPage = async (body: Record<string, unknown>): Promise<ListEventResult> => {
+  const title = asText(body.title).trim();
+  const shop = asText(body.shop).trim();
+  const date = asText(body.date).trim();
+  const time = asText(body.time).trim();
+  const visited = asText(body.visited);
+  const offset = Math.max(0, toCount(body.offset));
+  const limit = Math.min(100, Math.max(1, toCount(body.limit) || 30));
+
+  const where: string[] = [];
+  const params: SqlParam[] = [];
+  if (title !== '') { where.push('title = ?'); params.push(title); }
+  if (shop !== '') { where.push('shop = ?'); params.push(shop); }
+  if (date !== '') { where.push("TRIM(COALESCE(`date`, '')) = ?"); params.push(date); }
+  if (time !== '') { where.push(`${TIME_SQL} = ?`); params.push(time); }
+  if (visited === '1') where.push("COALESCE(check_in_time, '') <> ''");
+  if (visited === '0') where.push("COALESCE(check_in_time, '') = ''");
+  const cond = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
+
+  const first = offset === 0;
+  const none = Promise.resolve([] as DynamicRow[]);
+  // ⚠️ LIMIT・OFFSET は上で整数にしたものを埋め込む（プレースホルダにすると mysql2 の execute で落ちることがある）
+  const [rows, countRows, allRows, events, shops, basis, staff, shopMaster] = await Promise.all([
+    query<DynamicRow>(`SELECT ${PAGE_COLUMNS} FROM event_db ${cond} ORDER BY no DESC LIMIT ${limit} OFFSET ${offset}`, params),
+    query<DynamicRow>(`SELECT COUNT(*) AS n FROM event_db ${cond}`, params),
+    query<DynamicRow>('SELECT COUNT(*) AS n FROM event_db'),
+    first
+      ? query<DynamicRow>("SELECT title FROM event_db WHERE COALESCE(title, '') <> '' GROUP BY title ORDER BY MAX(no) DESC")
+      : none,
+    first ? query<DynamicRow>("SELECT DISTINCT shop FROM event_db WHERE COALESCE(shop, '') <> '' ORDER BY shop") : none,
+    !first
+      ? none
+      : title !== ''
+        ? query<DynamicRow>('SELECT `date`, `time`, interview, request FROM event_db WHERE title = ?', [title])
+        : query<DynamicRow>('SELECT DISTINCT `date`, `time` FROM event_db'),
+    first ? query<DynamicRow>('SELECT name, shop, period, position, `rank` FROM staff_list WHERE `rank` = 1') : none,
+    first ? query<DynamicRow>('SELECT id, brand, shop, section, area, division, report_flag FROM shop_list') : none,
+  ]);
+
+  return {
+    httpStatus: 200,
+    body: {
+      status: 'ok',
+      rows,
+      total: toCount(countRows[0]?.n),
+      offset,
+      all: toCount(allRows[0]?.n),
+      ...(first
+        ? { events: events.map((r) => asText(r.title)), shops: shops.map((r) => asText(r.shop)), basis, staff, shopMaster }
+        : {}),
+    },
+  };
+};
+
 export const runListEvent = async (
   body: Record<string, unknown>
 ): Promise<ListEventResult> => {

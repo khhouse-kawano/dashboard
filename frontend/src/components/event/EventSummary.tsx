@@ -1,9 +1,9 @@
 import React, { useContext, useEffect, useMemo, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Table from 'react-bootstrap/Table';
-import apiClient from '../../../utils/apiClient';
-import AuthContext from '../../../context/AuthContext';
-import InformationEdit from '../../information/InformationEdit';
+import apiClient from '../../utils/apiClient';
+import AuthContext from '../../context/AuthContext';
+import InformationEdit from '../information/InformationEdit';
 
 /**
  * 集客サマリー。
