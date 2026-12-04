@@ -58,7 +58,12 @@ const shop: Omit<MenuDef, 'heading'> = { key: 'shop', label: '店舗別広告費
 const customer: Omit<MenuDef, 'heading'> = { key: 'customer', label: '販促媒体別広告費', path: '/customer', icon: 'fa-mobile-screen', sp: false };
 const budget: Omit<MenuDef, 'heading'> = { key: 'budget', label: '予算詳細', path: '/budget', icon: 'fa-money-check', sp: false, exact: false, authority: ADMIN, admin: true };
 const shopTrend: Omit<MenuDef, 'heading'> = { key: 'shopTrend', label: '店舗別反響推移', path: '/shopTrend', icon: 'fa-shop', sp: false };
-const customerTrend: Omit<MenuDef, 'heading'> = { key: 'customerTrend', label: '販促媒体別反響推移', path: '/customerTrend', icon: 'fa-chart-bar', sp: false };
+/**
+ * v2.2.344 マーケティング用（店舗の4象限。注文・建売。Master のみ）。⚠️ path に '/market' を含めない（マーケット情報が exact: false で一緒に選ばれる）。
+ * ⚠️ exact: false（URL に ?division=…&mode=… が付いても選ばれた表示にする）
+ */
+const marketing: Omit<MenuDef, 'heading'> = { key: 'marketing', label: 'マーケティング用', path: '/storeQuadrant', icon: 'fa-table-cells-large', sp: false, exact: false, authority: ['Master'], admin: true };
+const customerTrend: Omit<MenuDef, 'heading'> ={ key: 'customerTrend', label: '販促媒体別反響推移', path: '/customerTrend', icon: 'fa-chart-bar', sp: false };
 
 const under = (heading: string, items: Omit<MenuDef, 'heading'>[]): MenuDef[] => items.map((i) => ({ ...i, heading }));
 
@@ -136,7 +141,7 @@ const EVENTS = 'イベント管理';
 
 export const MENU_DEFAULTS: Record<MenuCategory, MenuDef[]> = {
     order: [
-        ...under(NUMBERS, [claudeAnalysis, company, teamSummary, rank, map, ...NUMBERS_MOVED, callStatusOf('/callStatusOrder'), ...NUMBERS_MOVED_TAIL]),
+        ...under(NUMBERS, [claudeAnalysis, company, teamSummary, marketing, rank, map, ...NUMBERS_MOVED, callStatusOf('/callStatusOrder'), ...NUMBERS_MOVED_TAIL]),
         ...under(CUSTOMERS, [list, database,
             { key: 'insideSales', label: 'ISカレンダー', path: '/insideSales', icon: 'fa-headset', exact: false, authority: ['insideSales', 'Master'], admin: true },
             ...CUSTOMERS_MOVED]),
@@ -152,7 +157,7 @@ export const MENU_DEFAULTS: Record<MenuCategory, MenuDef[]> = {
         ...tail(),
     ],
     spec: [
-        ...under(NUMBERS, [claudeAnalysis, company, teamSummary, rank, map, ...NUMBERS_MOVED, callStatusOf('/callStatusSpec'), ...NUMBERS_MOVED_TAIL]),
+        ...under(NUMBERS, [claudeAnalysis, company, teamSummary, marketing, rank, map, ...NUMBERS_MOVED, callStatusOf('/callStatusSpec'), ...NUMBERS_MOVED_TAIL]),
         ...under(CUSTOMERS, [list, database, { key: 'property', label: '物件DB', path: '/property', icon: 'fa-house', sp: false, exact: false }, ...CUSTOMERS_MOVED]),
         ...under(BUDGET, [shop, customer, budget]),
         ...under(KPI, [shopTrend, customerTrend]),

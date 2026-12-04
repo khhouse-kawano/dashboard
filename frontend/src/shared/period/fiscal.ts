@@ -40,6 +40,10 @@ export const monthsBetween = (start: string, end: string): string[] => {
     return out;
 };
 
+/** 期の一覧（Y の配列。順は問わない）の、いちばん古い期の6月〜いちばん新しい期の5月（v2.2.344。期間の選択肢に使う） */
+export const monthsOfFiscalYears = (years: number[]): string[] =>
+    years.length === 0 ? [] : monthsBetween(fiscalRange(Math.min(...years)).start, fiscalRange(Math.max(...years)).end);
+
 /** 1年前の同じ月 */
 export const lastYearOf = (month: string): string => {
     const [y, m] = month.split('-').map(Number);
