@@ -810,6 +810,8 @@ function expressProxyRequests(): array
         // ⚠️ `inquiry_introductory`（反響一覧）・`introductory`（GAS の受付）とは別物。
         // -----------------------------------------------------------------
         'introductory_summary',
+        // ⚠️ v2.2.349 紹介キャンペーンの反響一覧（1ページ分。GET。② だけ）。⚠️ db.php の GET_ALLOWED_REQUESTS・expressProxyExclusive() にも入れてある
+        'inquiry_introductory_page',
 
         // -----------------------------------------------------------------
         // 2026-10-16 新規（v2.2.193）。重複反響サマリー（header/DuplicateInquirySummary.tsx）。
@@ -1270,6 +1272,8 @@ function expressProxyExclusive(): array
         // ⚠️ 2026-10-15 新規（v2.2.192）。紹介キャンペーンサマリー。
         //   ⚠️ ① に PHP ハンドラが無いので、② が落ちたら 502 で止める（① の404より原因が分かる）。
         'introductory_summary',
+        // ⚠️ v2.2.349 紹介キャンペーンの反響一覧（1ページ分。② だけ）
+        'inquiry_introductory_page',
         // ⚠️ 2026-10-16 新規（v2.2.193）。重複反響サマリー。⚠️ 理由は上と同じ
         'duplicate_summary',
         // ⚠️ 2026-10-16 新規（v2.2.194）。業務ガイド。⚠️ 理由は上と同じ
