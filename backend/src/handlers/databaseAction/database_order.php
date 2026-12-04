@@ -64,6 +64,11 @@ $sql_customer = "SELECT
   COALESCE(show_dashboard, 0) AS trash,
   COALESCE(REPLACE(reserved_interview, '/', '-'), '') AS reserved_interview,
   COALESCE(full_address, '') AS full_address,
+  /*
+    ⚠️ v2.2.346 学校区の検索（DatabaseOrder.tsx の「学校区」）。6つの学校区を「|」でつなぐ。② の features/database/queries.ts と同じ1行。
+  */
+  CONCAT_WS('|', desired_elementary_school1, desired_elementary_school2, desired_elementary_school3,
+    desired_junior_high_school1, desired_junior_high_school2, desired_junior_high_school3) AS school,
   COALESCE(hp_campaign, '') AS hp_campaign,
   COALESCE(portal_site, '') AS portal_site,
   COALESCE(customer_contacts_mobile_phone_number, '') AS phone_number,

@@ -9,7 +9,7 @@ import CallStatusList from '../header/callStatus/CallStatusList';
 import LostStatusList from '../LostStatusList';
 import InformationEdit from '../information/InformationEdit';
 import { useIsSp } from '../../utils/isSp';
-import { useDebounce } from './useDebounce';
+import { useDebounce } from '../../shared/hooks/useDebounce';
 import apiClient from '../../utils/apiClient';
 import { safeParse, hotleadStyle, staffOptionsOf, decodeRows, hotleadActions } from './databaseUtils';
 import type { HotleadActions } from './databaseUtils';
@@ -74,6 +74,8 @@ interface CustomerItem extends Record<string, any> {
     mail?: string;
     full_address?: string;
     search_address?: string;
+    /** v2.2.346 学校区（希望の小学校区①〜③・中学校区①〜③を「|」でつないだもの。①② の両方の SQL が返す） */
+    school?: string;
     _cleanCustomer?: string;
     introduction_person_category?: string;
     k_snap?: boolean | number;
@@ -105,6 +107,16 @@ const strIncludes = (val: any, sub: string) => sub ? String(val ?? '').includes(
 const strIncludesCI = (val: any, sub: string) =>
     sub ? String(val ?? '').toLowerCase().includes(sub.toLowerCase()) : true;
 const arrIncludes = (arr: any, v: any) => v ? (Array.isArray(arr) ? arr.includes(v) : String(arr ?? '').includes(v)) : true;
+/** 空白（半角・全角）を消す */
+const noSpace = (v: string) => v.replace(/[\s　]+/g, '');
+/**
+ * 学校区の検索（v2.2.346）。6つの学校区のどれか1つに語を含むか（空白は除く。2つの学校区をまたいで一致させない）。
+ * ⚠️ ② の features/database/list.ts の schoolIncludes と同じ（② に届かないときの予備）。
+ */
+const schoolIncludes = (school: string | undefined, key: string) => {
+    const k = noSpace(key);
+    return k === '' || (school ?? '').split('|').some(v => noSpace(v).includes(k));
+};
 
 /**
  * 応答の顧客一覧を画面用にする（検索用の列を先に作っておく）。
@@ -186,6 +198,8 @@ const DatabaseOrder = ({ onReload }: Props) => {
     /** ⚠️ メールアドレス。⚠️ **大文字小文字を区別しない**（strIncludesCI） */
     const mailSearch = useDebounce(initUrl.get('mail'), 300);
     const familySearch = useDebounce(initUrl.get('familyName'), 300);
+    /** v2.2.346 学校区（希望の小学校区・中学校区のどれかに含む。schoolIncludes） */
+    const schoolSearch = useDebounce(initUrl.get('school'), 300);
     const isSp = useIsSp();
 
     /**
@@ -368,6 +382,7 @@ const DatabaseOrder = ({ onReload }: Props) => {
                 && ((phoneSearch.debouncedValue || nameSearch.debouncedValue) ? strIncludes(item.phone_number, formattedNumber) : true)
                 && (formattedAddress ? strIncludes(item.full_address, formattedAddress) : true)
                 && (addressSearch.debouncedValue ? strIncludes(item.search_address, addressSearch.debouncedValue) : true)
+                && schoolIncludes(item.school, schoolSearch.debouncedValue)
                 // ⚠️ メールだけ大文字小文字を区別しない（strIncludesCI）
                 && (mailSearch.debouncedValue ? strIncludesCI(item.mail, mailSearch.debouncedValue) : true)
                 && (filteredFamilyID ? filteredFamilyID.has(item.id) : true)
@@ -390,7 +405,7 @@ const DatabaseOrder = ({ onReload }: Props) => {
         selectedRank, selectedMedium, selectedStatus, nameSearch.debouncedValue,
         staffSearch.debouncedValue, phoneSearch.debouncedValue, callStatus, addressSearch.debouncedValue,
         // ⚠️⚠️ **入れ忘れると、入力しても一覧が絞り込まれない**
-        mailSearch.debouncedValue,
+        mailSearch.debouncedValue, schoolSearch.debouncedValue,
         familySearch.debouncedValue, selectedIntroductory, trash, familyIdSet, familyNames, familyStatus,
         snapStatus, searchedEvent, hotleadStatus, hotleadList
     ]);
@@ -403,6 +418,7 @@ const DatabaseOrder = ({ onReload }: Props) => {
         hotlead: hotleadStatus, family: familyStatus ? '1' : '', snap: snapStatus ? '1' : '', event: searchedEvent,
         name: nameSearch.debouncedValue, staffText: staffSearch.debouncedValue, phone: phoneSearch.debouncedValue,
         mail: mailSearch.debouncedValue, address: addressSearch.debouncedValue, familyName: familySearch.debouncedValue,
+        school: schoolSearch.debouncedValue,
         record: recordSearch,
         // ⚠️ v2.2.306 検索語があるときだけ。既定（すべて含む）は出さない（② には下の GET で毎回送る）
         recordMode: recordSearch ? recordMatchParam(recordMatch) : '',
@@ -410,7 +426,7 @@ const DatabaseOrder = ({ onReload }: Props) => {
         trash, selectedShop, selectedStaff, selectedRegister, selectedReserve, selectedRank, selectedMedium, selectedIntroductory,
         selectedStatus, callStatus, hotleadStatus, familyStatus, snapStatus, searchedEvent, nameSearch.debouncedValue,
         staffSearch.debouncedValue, phoneSearch.debouncedValue, mailSearch.debouncedValue, addressSearch.debouncedValue,
-        familySearch.debouncedValue, recordSearch, recordMatch,
+        familySearch.debouncedValue, schoolSearch.debouncedValue, recordSearch, recordMatch,
     ]);
 
     /**
@@ -760,6 +776,11 @@ const DatabaseOrder = ({ onReload }: Props) => {
                         <div className="m-1">
                             <input className="target" placeholder='住所で検索'
                                 value={addressSearch.inputValue} onChange={addressSearch.onChange} />
+                        </div>
+                        <div className="m-1">
+                            {/* ⚠️ v2.2.346 住所の隣（場所の欄をまとめる）。希望の小学校区・中学校区のどれかに含む顧客 */}
+                            <input className="target" placeholder='学校区で検索' aria-label='学校区で検索'
+                                value={schoolSearch.inputValue} onChange={schoolSearch.onChange} />
                         </div>
                         <div className="m-1">
                             <input className="target" placeholder='家族名で検索'
