@@ -39,6 +39,8 @@ export const TS_CSS = `
 .ts_table tr.ts_total > td { background: #f1f5f9; font-weight: 700; border-bottom: 2px solid #e2e8f0; }
 .ts_table td.ts_group { border-left: 2px solid #e5e7eb; }
 .ts_table td.ts_zero { color: #cbd5e1; }
+/* v2.2.348 昨対（販促媒体ごと）。数の下に小さく */
+.ts_table .ts_last { display: block; font-size: 10px; font-weight: 500; color: #9ca3af; line-height: 1.2; }
 .ts_table tr.ts_best > td { background: #eff6ff; }
 /* 並べ替えの見出し（v2.2.333）。⇅ は薄く、並べ替えている列は ▲▼ を青で */
 .ts_sort { background: none; border: none; padding: 2px 4px; margin: -2px -4px; border-radius: 6px; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }

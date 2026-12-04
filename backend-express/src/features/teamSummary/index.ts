@@ -16,6 +16,7 @@ import { fixedBands, PERSONA_KEYS, PERSONA_LABEL, personaOf, UNKNOWN } from './p
  * ─────────────────────────────────────────────
  *   team_summary_options  … 課（section_list）・店舗（shop_list の事業・report_flag = 1）・今の期（6月〜翌5月）
  *   team_summary_medium   … 販促媒体ごと：総反響・来場・次アポ・契約と率（実績日起算・分母は総反響）＋単価（反響日起算。顧客分析と同じ）
+ *                           ＋ v2.2.348 昨対 last（前の年の同じ月の 総反響・来場・次アポ・契約。同じ数え方）
  *   team_summary_campaign … キャンペーン（hp_campaign）ごと：総反響・来場・次アポ・契約と率（実績日起算）
  *   team_summary_monthly  … 月ごと：総反響・来場・次アポ（実績日起算）・契約と契約目標と達成率（全社報告用フォーマットと同じ）
  *   team_summary_staff    … 担当者ごと・月ごと：来場・次アポ・契約（interview_sheet の日付）。⚠️ v2.2.334 出す人は staff_list の名簿（loadRoster）
@@ -171,11 +172,22 @@ export const runTeamSummaryOptions = async (body: Body): Promise<Result> => {
   });
 };
 
+/** 前の年の同じ月（v2.2.348 昨対）。⚠️ 期間・店舗の条件は同じで、月だけ12か月前にずらす */
+const lastYearCtx = (c: Ctx): Ctx => {
+  const months = c.months.map((m) => `${Number(m.slice(0, 4)) - 1}${m.slice(4)}`);
+  const set = new Set(months);
+  const shift = (ym: string) => `${Number(ym.slice(0, 4)) - 1}${ym.slice(4)}`;
+  return { ...c, months, inPeriod: (m) => set.has(m), from: shift(c.from), to: shift(c.to) };
+};
+
 export const runTeamSummaryMedium = async (body: Body): Promise<Result> => {
   const c = await contextOf(body);
   if ('httpStatus' in c) return c;
-  const [customers, ad] = await Promise.all([
+  const last = lastYearCtx(c);
+  const [customers, lastCustomers, ad] = await Promise.all([
     loadCustomers(c, false, true),
+    // ⚠️ v2.2.348 昨対：前の年の同じ月を、同じ数え方（実績日起算）で数える
+    loadCustomers(last, false, true),
     runAdspend({
       division: c.division === 'spec' ? 'kaeru' : 'order', from: c.from, to: c.to,
       ...(c.shop ? { shop: c.shop } : c.section ? { section: c.section } : {}),
@@ -183,6 +195,8 @@ export const runTeamSummaryMedium = async (body: Body): Promise<Result> => {
   ]);
   const byMedium = new Map<string, Row[]>();
   for (const b of customers) byMedium.set(b.medium_row, [...(byMedium.get(b.medium_row) ?? []), b]);
+  const lastByMedium = new Map<string, Row[]>();
+  for (const b of lastCustomers) lastByMedium.set(b.medium_row, [...(lastByMedium.get(b.medium_row) ?? []), b]);
   const unit = (r: Record<string, unknown> | undefined, key: string): number | null => {
     const v = r?.[key];
     return typeof v === 'number' ? v : null;
@@ -196,6 +210,8 @@ export const runTeamSummaryMedium = async (body: Body): Promise<Result> => {
     return {
       medium: isTotal ? '合計' : r.medium,
       ...withRates(kpi),
+      // ⚠️ v2.2.348 昨対（前の年の同じ月の 総反響・来場・次アポ・契約）。⚠️ 媒体の行の並びは今年の顧客分析のまま
+      last: countAll(c.division, isTotal ? lastCustomers : lastByMedium.get(r.medium) ?? [], last.inPeriod),
       adSpend: r.adSpend,
       leadUnit: unit(r, 'leadUnitPrice'),
       interviewUnit: unit(r, 'visitsUnitPrice'),

@@ -110,6 +110,8 @@ const MarketingQuadrant = () => {
         setSelectedId(id);
         window.setTimeout(() => document.getElementById(`mq-row-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0);
     }, []);
+    /** v2.2.348 店舗名から開くチームサマリー（同じ期間・その店舗の事業） */
+    const teamSummaryLink = (r: ShopRow) => `/teamSummary?${new URLSearchParams({ division: r.division, shop: r.shop, from: period.start, to: period.end })}`;
     const jumpTo = (q: QuadrantId) => document.querySelector(`[data-quadrant="${q}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
     if (!isMaster) {
@@ -207,12 +209,12 @@ const MarketingQuadrant = () => {
 
                     <div className="mq_grid">
                         {QUADRANT_ORDER.map(q => (
-                            <QuadrantTable key={q} quadrant={q} rows={byQuadrant[q]} showDivision={division === 'all'} selectedId={selectedId} onSelect={select} />
+                            <QuadrantTable key={q} quadrant={q} rows={byQuadrant[q]} showDivision={division === 'all'} selectedId={selectedId} onSelect={select} linkOf={teamSummaryLink} />
                         ))}
                     </div>
                     {byQuadrant.none.length > 0 && (
                         <div className="mt-3">
-                            <QuadrantTable quadrant={null} rows={byQuadrant.none} showDivision={division === 'all'} selectedId={selectedId} onSelect={select} />
+                            <QuadrantTable quadrant={null} rows={byQuadrant.none} showDivision={division === 'all'} selectedId={selectedId} onSelect={select} linkOf={teamSummaryLink} />
                         </div>
                     )}
 
@@ -275,6 +277,8 @@ const MQ_CSS = `
 .mq_td { border-bottom: 1px solid #f1f5f9; padding: 5px 10px; vertical-align: middle; white-space: nowrap; background: #fff; }
 .mq_num { text-align: right; font-variant-numeric: tabular-nums; }
 .mq_shop { font-weight: 700; font-size: 12px; }
+.mq_shop_link { color: #1d4ed8; text-decoration: none; }
+.mq_shop_link:hover { text-decoration: underline; }
 .mq_risk_after { margin-left: 6px; }
 .mq_risk_after > .mq_risk { margin-right: 0; }
 .mq_sub { display: block; font-size: 10px; font-weight: 500; color: #9ca3af; line-height: 1.2; }

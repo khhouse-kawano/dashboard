@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import apiClient from '../../utils/apiClient';
 import TagListInput, { TagChips } from '../../shared/ui/TagListInput';
+import { contentIconOf } from '../../shared/ui/contentIcons';
 import { CALENDAR_CSS } from './calendarStyle';
 import { parseContents } from './calendarContents';
 
@@ -91,7 +92,7 @@ const InternalCampaignModal: React.FC<Props> = ({ show, onHide, month, day, camp
                                     <td>{c.title}</td>
                                     <td>{c.startDate}</td>
                                     <td>{c.endDate}</td>
-                                    <td><TagChips items={parseContents(c.contents)} label="キャンペーンの内容" /></td>
+                                    <td><TagChips items={parseContents(c.contents)} label="キャンペーンの内容" iconOf={contentIconOf} /></td>
                                     <td className="text-center cal_link" onClick={() => { setDraft({ id: c.id, startDate: c.startDate, endDate: c.endDate, title: c.title, contents: parseContents(c.contents) }); setMessage(null); }}>
                                         <i className="fa-solid fa-pen"></i> 変更
                                     </td>
@@ -112,7 +113,7 @@ const InternalCampaignModal: React.FC<Props> = ({ show, onHide, month, day, camp
                         <input type="date" className="target calendar_date" aria-label="終了日" value={draft.endDate}
                             onChange={(e) => setDraft(d => ({ ...d, endDate: e.target.value }))} />
                         <div style={{ flex: '1 1 320px' }}>
-                            <TagListInput value={draft.contents} onChange={(next) => setDraft(d => ({ ...d, contents: next }))} suggestions={suggestions}
+                            <TagListInput value={draft.contents} onChange={(next) => setDraft(d => ({ ...d, contents: next }))} suggestions={suggestions} iconOf={contentIconOf}
                                 label="キャンペーンの内容" placeholder="例 Amazonギフトカード20,000円分" />
                         </div>
                     </div>
