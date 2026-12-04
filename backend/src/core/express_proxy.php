@@ -465,6 +465,8 @@ function expressProxyRequests(): array
         'inside_week',
         // ⚠️ v2.2.337: 4半期サマリー（GET。② だけ。features/quarterSummary/）。⚠️ db.php の GET_ALLOWED_REQUESTS にも入れてある
         'quarter_summary',
+        // ⚠️ v2.2.344: マーケティング用（GET。② だけ。features/marketing/quadrant.ts）。⚠️ db.php の GET_ALLOWED_REQUESTS にも入れてある
+        'marketing_quadrant',
         // ⚠️ v2.2.339: 左のメニュー（GET）・ユーザーごとの画面の状態（GET・保存は POST）。② だけ。⚠️ GET の2つは db.php の GET_ALLOWED_REQUESTS にも入れてある
         'menu_items',
         'user_state',
@@ -1084,6 +1086,8 @@ function expressProxyExclusive(): array
         'inside_week',
         // ⚠️ v2.2.337: 4半期サマリー（GET。② だけ）
         'quarter_summary',
+        // ⚠️ v2.2.344: マーケティング用（② だけ）
+        'marketing_quadrant',
         // ⚠️ v2.2.339: 左のメニュー・ユーザーごとの画面の状態（② だけ）
         'menu_items',
         'user_state',

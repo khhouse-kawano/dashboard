@@ -55,6 +55,8 @@ export const GUIDE_SCREENS: Record<string, GuideScreen> = {
     'チームサマリー（注文・建売）': { route: '/teamSummary', divisions: ['order', 'spec'] },
     // ⚠️ v2.2.239。メニューの名前は「今日の架電キュー」。⚠️ 不動産企画係の記事の「今日の架電キュー」にボタンが付かないよう、名前に（中古リノベ）を付けている
     '今日の架電キュー（中古リノベ）': { route: '/usedCallQueue', divisions: ['used'] },
+    // ⚠️ v2.2.344 店舗の4象限。注文・建売。Master のみ・PC
+    'マーケティング用': { route: '/storeQuadrant', divisions: ['order', 'spec'], authority: ['Master'], pcOnly: true },
     '反響一覧': {
         route: { order: '/list', spec: '/list', used: '/list?shop=renove' },
     },

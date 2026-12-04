@@ -149,7 +149,7 @@ export const contractStats = (division: QsDivision, year: number, scopes: ScopeS
 };
 
 /** 反響の KPI（注文）。⚠️ CustomerTrendOrder.tsx の getValue と同じ。⚠️ 期間でまとめて数える（同じ人を二重に数えない） */
-const countKpi = (leads: QsRow[], months: Set<string>): QsKpi => {
+export const countKpi = (leads: QsRow[], months: Set<string>): QsKpi => {
     const inP = (v: unknown) => months.has(ym(v));
     const k: QsKpi = { register: 0, interview: 0, appointment: 0, contract: 0 };
     for (const b of leads) {
@@ -170,7 +170,7 @@ const countKpi = (leads: QsRow[], months: Set<string>): QsKpi => {
 };
 
 /** 反響の KPI（建売）。⚠️ CustomerTrendKaeru.tsx の getValue と同じ（段の日付のいちばん古い月。空なら先の段のいちばん古い月） */
-const countKpiSpec = (leads: QsRow[], months: Set<string>): QsKpi => {
+export const countKpiSpec = (leads: QsRow[], months: Set<string>): QsKpi => {
     const oldest = (b: QsRow, keys: string[]): string => keys.map(key => ym(b[key])).filter(v => v !== '').sort()[0] ?? '';
     const reached = (b: QsRow, keys: string[], higher: string[] = []): boolean => {
         const own = oldest(b, keys);

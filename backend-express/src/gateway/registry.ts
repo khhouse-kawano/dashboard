@@ -56,6 +56,7 @@ import { runCustomerTrend } from '../features/customerTrend';
 import { runShop, runShopPeriod } from '../features/shop';
 import { runInside, runInsideWeek } from '../features/inside';
 import { runQuarterSummary } from '../features/quarterSummary';
+import { runMarketingQuadrant } from '../features/marketing/quadrant';
 import { runMenuItems } from '../features/menuItems';
 import { runUserState, runUserStateSave } from '../features/userState';
 import { runBookmarks, runBookmarkSave } from '../features/bookmarks';
@@ -2443,6 +2444,19 @@ register({
   auth: 'staff',
   handler: async (ctx) => {
     const result = await runQuarterSummary(ctx.body as Record<string, unknown>);
+    if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+    return result.body;
+  },
+});
+
+// ⚠️ v2.2.344 マーケティング用（GET。② だけ。Master のみ。features/marketing/quadrant.ts。予備は無い）
+register({
+  request: 'marketing_quadrant',
+  summary: 'マーケティング用：店舗ごとの総反響・来場・次アポ・契約・契約実績・予算・来場目標（division=order/spec/all・startMonth/endMonth=YYYYMM）',
+  phpSource: '（新規。PHP版なし）',
+  auth: 'master',
+  handler: async (ctx) => {
+    const result = await runMarketingQuadrant(ctx.body as Record<string, unknown>);
     if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
     return result.body;
   },
