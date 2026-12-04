@@ -10,6 +10,7 @@
  *   反響 … CustomerTrendOrder.tsx / CustomerTrendKaeru.tsx の getValue と同じ（countKpi / countKpiSpec）
  *   営業人数 … その期（period）の report = 1・在籍。課・全店舗は氏名で重複を除く
  * ⚠️ 月は 'YYYY-MM'（日付の '/' を '-' にした先頭7文字）。
+ * ⚠️ v2.2.344 マーケティング用（features/marketing/quadrant.ts）も contractStats・staffCounts・countKpi・countKpiSpec を使う（同じ数え方にするため）。
  * ⚠️ 返すのは月ごとの数だけ。合計の列・差異・昨対比・契約予定の当月より前／後の切り替えは画面が作る（今月で変わるため）。
  * ─────────────────────────────────────────────
  */
@@ -149,7 +150,7 @@ export const contractStats = (division: QsDivision, year: number, scopes: ScopeS
 };
 
 /** 反響の KPI（注文）。⚠️ CustomerTrendOrder.tsx の getValue と同じ。⚠️ 期間でまとめて数える（同じ人を二重に数えない） */
-const countKpi = (leads: QsRow[], months: Set<string>): QsKpi => {
+export const countKpi = (leads: QsRow[], months: Set<string>): QsKpi => {
     const inP = (v: unknown) => months.has(ym(v));
     const k: QsKpi = { register: 0, interview: 0, appointment: 0, contract: 0 };
     for (const b of leads) {
@@ -170,7 +171,7 @@ const countKpi = (leads: QsRow[], months: Set<string>): QsKpi => {
 };
 
 /** 反響の KPI（建売）。⚠️ CustomerTrendKaeru.tsx の getValue と同じ（段の日付のいちばん古い月。空なら先の段のいちばん古い月） */
-const countKpiSpec = (leads: QsRow[], months: Set<string>): QsKpi => {
+export const countKpiSpec = (leads: QsRow[], months: Set<string>): QsKpi => {
     const oldest = (b: QsRow, keys: string[]): string => keys.map(key => ym(b[key])).filter(v => v !== '').sort()[0] ?? '';
     const reached = (b: QsRow, keys: string[], higher: string[] = []): boolean => {
         const own = oldest(b, keys);

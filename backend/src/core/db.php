@@ -55,6 +55,8 @@ const GET_ALLOWED_REQUESTS = [
     'inside_week',
     // ⚠️ v2.2.337 4半期サマリー（② 専用。予備は POST の company・customerTrend）
     'quarter_summary',
+    // ⚠️ v2.2.344 マーケティング用（② 専用。Master のみ。予備は無い）
+    'marketing_quadrant',
     // ⚠️ v2.2.339 左のメニュー・ユーザーごとの画面の状態（② 専用。保存の user_state_save は POST なのでここには入れない）
     'menu_items', 'user_state',
     // ⚠️ v2.2.342 ブックマーク（② 専用。登録の bookmark_save は POST なのでここには入れない）
