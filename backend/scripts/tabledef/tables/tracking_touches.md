@@ -10,6 +10,7 @@ source: 改修
 反響とは inquiry_customer.landing_params の khg_vid（無ければ gclid などのクリックID）で結ぶ。外部キーは無い。
 ⚠️ 整理の処理（maintenance.ts）は、この表は消さない。
 ⚠️ IP は保存しない（ip_hash だけ）。⚠️ v2.2.338 から IP で推定した国・都道府県（geo_country・geo_pref）を残す。
+⚠️ v2.2.355 チームサマリーの Meta 広告（features/teamSummary/meta.ts）が、サイト・期間ごとに広告ID（utm_content）別の着地を数える。そのための索引 idx_tracking_touches_site_content（site_id, created_at, utm_content）を足した（表の行を読まずに数えられる）。
 
 ## 列
 - id: 連番

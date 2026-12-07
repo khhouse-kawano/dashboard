@@ -146,6 +146,7 @@ import { runCompetitorCardsPage, runCompetitorSummaryPage } from '../features/co
 import {
   runTeamSummaryCampaign, runTeamSummaryMedium, runTeamSummaryMonthly, runTeamSummaryOptions, runTeamSummaryPersona, runTeamSummaryStaff,
 } from '../features/teamSummary';
+import { runTeamSummaryMeta } from '../features/teamSummary/meta';
 import {
   runInquiryUpdateBeforeSurvey,
   runInquiryUpdateDuplicate,
@@ -192,6 +193,7 @@ import { issueFormToken } from '../features/beforeSurvey/guard';
 import { runSurveyCustomers, runSurveyLink, runSurveyStaff } from '../features/survey/staff';
 import { runSurveyPublicAfter, runSurveyPublicBefore, runSurveyPublicMaster, runSurveyPublicStaff } from '../features/survey/public';
 import { runMemberEntry } from '../features/memberEntry/entry';
+import { runMemberAddressBackfill } from '../features/memberEntry/addressBackfill';
 import { runHousingBazarEntry } from '../features/housingBazar/entry';
 import { runKagosumaEntry } from '../features/kagosuma/entry';
 import { runTochishinchakuEntry } from '../features/tochishinchaku/entry';
@@ -3251,6 +3253,21 @@ register({
     return result.body;
   },
 });
+/**
+ * ⚠️ v2.2.355 会員登録のお客様の住所に建物名を足す（GAS MEMBERaddressBackfill。1回きりの補完）。合い言葉は member_entry と同じ。
+ *   ⚠️ ② だけ（① に PHP 版は無い）。dry_run '1' で件数だけを返す。
+ */
+register({
+  request: 'member_address_backfill',
+  summary: '【書き込み・合い言葉】会員登録のお客様の住所（master_data.full_address・inquiry_customer.building）に建物名を足す',
+  phpSource: '（新規。PHP版なし）',
+  auth: 'none',
+  handler: async (ctx) => {
+    const result = await runMemberAddressBackfill(ctx.body as Record<string, unknown>);
+    if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+    return result.body;
+  },
+});
 
 /**
  * ⚠️⚠️ **ハウジングバザールの問い合わせの取り込み。書き込み口である。**（v2.2.210）
@@ -3625,6 +3642,8 @@ const TEAM_SUMMARY: [string, string, (body: Record<string, unknown>) => Promise<
   ['team_summary_monthly', 'チームサマリー：月ごとの実績と契約目標・達成率', runTeamSummaryMonthly],
   ['team_summary_staff', 'チームサマリー：担当者ごと・月ごとの来場・次アポ・契約（商談記録）', runTeamSummaryStaff],
   ['team_summary_persona', 'チームサマリー：ペルソナ（年代・総予算・年収・重視項目）ごとの歩留まり', runTeamSummaryPersona],
+  // ⚠️ v2.2.355 Meta 広告（課・店舗の広告セットを店舗名で LIKE。features/teamSummary/meta.ts）
+  ['team_summary_meta', 'チームサマリー：Meta 広告の費用・表示・クリック・着地・CV（広告ごと）', runTeamSummaryMeta],
 ];
 for (const [request, summary, run] of TEAM_SUMMARY) {
   register({

@@ -23,6 +23,9 @@ import MapPhaseToggle from '../../shared/map/MapPhaseToggle';
 import { PHASES, useLeadMapPoints } from '../../shared/map/leadMapApi';
 import type { MapPhase } from '../../shared/map/leadMapApi';
 import { useInView } from '../../shared/hooks/useInView';
+import { useGatewayGet } from '../../shared/hooks/useGatewayGet';
+import MetaAdsTable from '../../shared/meta/MetaAdsTable';
+import type { MetaAdRow, MetaStatus } from '../../shared/meta/MetaAdsTable';
 
 /**
  * チームサマリー（v2.2.332。注文・建売。メニュー「チームサマリー」・/teamSummary）。
@@ -40,12 +43,16 @@ import { useInView } from '../../shared/hooks/useInView';
  * ⚠️ v2.2.348 販促媒体ごとに昨対（前の年の同じ月の数と増減）。URL の division（order・spec）で事業を決められる（マーケティング用の表の店舗名から開くとき。無ければログインの事業）。
  * ⚠️ v2.2.352 ⑤ の下に反響MAP（shared/map/LeadMap.tsx。反響MAP の画面と同じ部品）。課・店舗・期間・事業は上の条件のまま、数え方は実績日起算（上の表と同じ件数）。
  *   ⚠️ 見えるまで読まない（useInView）。総反響・来場・契約のボタン（MapPhaseToggle）を押すと GET を送り直す。フェーズは URL の mapPhase（既定の来場は出さない）。
+ * ⚠️ v2.2.355 反響MAP の下に Meta 広告（shared/meta/MetaAdsTable.tsx。アクセス解析の詳細と同じ表）。② の team_summary_meta を useGatewayGet で読む。
+ *   課・店舗・期間は上の条件のまま（期間の初期値も上と同じ）。見えるまで読まない（useInView）。
  * ─────────────────────────────────────────────
  */
 
 type Options = { sections: string[]; shops: { shop: string; section: string }[]; term: { from: string; to: string } };
 type MediumRow = KpiRow & { medium: string; last?: Record<string, number>; adSpend: number; leadUnit: number | null; interviewUnit: number | null; appointmentUnit: number | null; contractUnit: number | null };
 type CampaignRow = KpiRow & { campaign: string };
+/** v2.2.355 Meta 広告（② team_summary_meta。features/teamSummary/meta.ts） */
+type MetaData = { ads: MetaAdRow[]; meta: MetaStatus; period: { start: string; end: string }; targets: { shop: string; words: string[] }[] };
 
 /** 部品へのリンク（v2.2.333）。⚠️ id は下の部品の枠の id と同じにする */
 const SECTIONS = [
@@ -54,6 +61,7 @@ const SECTIONS = [
     { id: 'ts_campaign', label: 'キャンペーンごと' },
     { id: 'ts_staff', label: '担当者ごと' },
     { id: 'ts_map', label: '反響MAP' },
+    { id: 'ts_meta', label: 'Meta 広告' },
     { id: 'ts_persona', label: '顧客ペルソナ' },
 ] as const;
 
@@ -136,6 +144,11 @@ const TeamSummary: React.FC = () => {
     const mapSeen = useInView(mapBoxRef, { root: scrollRef, active: aboveLoaded });
     const teamMap = useLeadMapPoints(useMemo(() => ({ ...base, phase: mapPhase, basis: 'actual' }), [base, mapPhase]), { enabled: mapSeen });
 
+    // ⚠️ v2.2.355 Meta 広告も見えるまで読まない（着地・CV の計算に数秒かかる）。期間・課・店舗は上の条件のまま
+    const metaBoxRef = useRef<HTMLDivElement>(null);
+    const metaSeen = useInView(metaBoxRef, { root: scrollRef, active: aboveLoaded });
+    const meta = useGatewayGet<MetaData>('team_summary_meta', base, { enabled: metaSeen });
+
     const [active, setActive] = useState<string>(SECTIONS[0].id);
     const onScroll = useCallback(() => {
         const box = scrollRef.current;
@@ -215,7 +228,7 @@ const TeamSummary: React.FC = () => {
                         <div className="ts_card" id="ts_medium">
                             <div className="ts_card_head">
                                 <span className="ts_card_title">販促媒体ごと</span>
-                                <span className="ts_note">件数と率は実績日起算（率の分母は総反響）。件数の下は前の年の同じ月の数と増減。来場・次アポ・率の右の矢印は前の年より良い（緑の⇧）・悪い（赤の⇩）。広告費と単価は反響日起算（「顧客分析」と同じ）{division === 'spec' ? '。建売の次アポ単価は「顧客分析」に次アポが無いため出しません' : ''}</span>
+                                <span className="ts_note">件数と率は実績日起算（率の分母は総反響）。件数の下は前の年の同じ月の数と、その差（件数）。件数と率の右の矢印は前の年より良い（緑の上向き）・悪い（赤の下向き）。件数は実数の差、率は率の差で比べます。広告費と単価は反響日起算（「顧客分析」と同じ）{division === 'spec' ? '。建売の次アポ単価は「顧客分析」に次アポが無いため出しません' : ''}</span>
                             </div>
                             <KpiTable nameKey="medium" nameLabel="販促媒体" columns={MEDIUM_COLUMNS} rows={medium.data?.rows ?? null} loading={medium.loading} error={medium.error} pinFirst lastKey="last" />
                         </div>
@@ -258,6 +271,21 @@ const TeamSummary: React.FC = () => {
                             </div>
                             <LeadMap data={teamMap.data} loading={teamMap.loading} error={teamMap.error} phase={mapPhase} height={520}
                                 toolbar={<MapPhaseToggle value={mapPhase} onChange={setMapPhase} labels={MAP_LABELS} />} />
+                        </div>
+
+                        <div className="ts_card" id="ts_meta" ref={metaBoxRef}>
+                            <div className="ts_card_head">
+                                <span className="ts_card_title">Meta 広告</span>
+                                {meta.data && <span className="ts_badge">{meta.data.period.start.replace(/-/g, '/')}〜{meta.data.period.end.replace(/-/g, '/')}</span>}
+                                <span className="ts_note">選んだ課・店舗の広告セット（広告セットの名前に店舗名{division === 'spec' ? '・係の市の名前' : ''}を含むもの）を集計します。全体はブランドの広告すべて。「アクセス解析」の詳細と同じ数え方です</span>
+                            </div>
+                            {meta.data && meta.data.targets.length > 0 && (
+                                <div className="ts_note ts_meta_targets">
+                                    突き合わせ：{meta.data.targets.map((t) => `${t.shop}（${t.words.length > 0 ? t.words.join('・') : '対象なし'}）`).join('、')}
+                                </div>
+                            )}
+                            <MetaAdsTable ads={meta.data?.ads ?? null} showMeta status={meta.data?.meta} loading={meta.loading || !metaSeen} error={meta.error}
+                                maxHeight={520} emptyText="この期間・この課や店舗に、費用・表示のある Meta 広告はありません。" />
                         </div>
 
                         <div id="ts_persona">
