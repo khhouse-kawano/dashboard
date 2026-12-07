@@ -1,3 +1,58 @@
+# プロジェクトの全体像（新しいセッションで最初に読む）
+⚠️ 2026-12-07 から、改修（版）ごとにセッションを変える。前のセッションの記憶は無い前提で、ここと `DRAFT.md`・直近の `docs/deploy-v*.md` を読んでから始める。
+
+## 構成
+| 場所 | 何か | 技術 |
+|---|---|---|
+| `frontend/` | 画面（社内ダッシュボード） | React 18・TypeScript・react-scripts（CRA）・react-bootstrap・react-router-dom 7・recharts／chart.js・@react-google-maps/api |
+| `backend/` | **①** レンタルサーバー（Xserver）の PHP。入口 `/dashboard/api/gateway/`。古い処理（POST）と ② への中継（`src/core/express_proxy.php`） | PHP・MariaDB（本番は MySQL 互換） |
+| `backend-express/` | **②** VPS の Express。入口 `/api/gateway`。`src/gateway/registry.ts` に `register({ request, category?, auth, handler })` で処理を登録し、中身は `src/features/<機能>/` | Node・Express 5・TypeScript・mysql2・zod・tsx |
+| `backend/scripts/` | update_log などの SQL（`sql/`）・業務ガイドの原稿（`guide/`）・テーブル定義書（`tabledef/`）・メニュー（`menu/`） | Node スクリプト |
+| `docs/` | 版ごとのデプロイ手順書 `deploy-v2.2.XXX.md`（2日たったら `docs/oldDocument/`） | Markdown |
+| `bk/` | エージェントの使い捨てのテスト・作業スクリプト（**コミットしない**） | |
+
+- 画面の部品：`frontend/src/components/<画面>/`。2つ以上の画面で使うものは `frontend/src/shared/`（一覧は `shared/README.md`）。左のメニューは `components/menu/menuDefaults.ts`。
+- 通信は `frontend/src/utils/apiClient.ts`（接続先とトークンを自動で付ける）。GET は `shared/hooks/useGatewayGet.ts`、一覧のページ送りは `shared/hooks/usePagedList.ts`。
+
+## 起動・ビルド・テスト（ローカル）
+- コンテナ：`docker compose up -d`（`php-web` ＝ ① `localhost:8080`、`express-api` ＝ ② `localhost:3001`、`mariadb-db` ＝ DB `localhost:3307`・DB名 `local_db`）
+  - ② にライブラリを足したあとは `docker compose up -d --build -V express-api`（node_modules が古いままになる）
+- 画面：`cd frontend` で `npm start`。⚠️ エージェントは **ポート 3100** で立てる（3000 は利用者が使う）。本番用は `npm run build`
+- 型チェック：画面 `cd frontend` → `npx tsc --noEmit -p tsconfig.json`／② `cd backend-express` → `npm run typecheck`
+- PHP の文法：`MSYS_NO_PATHCONV=1 docker exec dashboard-php-web-1 php -l /var/www/html/core/express_proxy.php`（コンテナの中では `backend/src/` が `/var/www/html/` になる）
+- テスト：決まったテストの仕組みは無い。`bk/` に Node のスクリプトを書き、**① を通して**（`localhost:8080`）API を確かめ、Playwright で画面を確かめる（Active users の小窓は隠す）。
+- DB に SQL を流す：下の「版を上げるとき」のコマンド（`--default-character-set=utf8mb4` を必ず付ける）
+
+## 命名・やらないこと
+- 版のブランチ名＝`frontend/src/utils/version.ts` の `newVersion`（例 `v2.2.352`）。update_log の SQL は `backend/scripts/sql/<日付>_update_log_<版>.sql`。
+- コンポーネント専用の CSS はクラス名に接頭辞（例 `ev_`・`ts_`・`mn_`）を付けて `<style>` で持つ。
+- ② の新しい request 名は snake_case（例 `event_list_page`・`frequent_screens`）。事業は本文の `category` ではなく `division` などで受ける（`category` はゲートウェイの鍵に入り、「ループ検知」の 502 になる）。
+- コミットメッセージは英語。末尾に共著の行。commit と push は別のコマンド。push はブランチまで（マージは利用者が GitHub の PR で行う）。
+- やらないこと：
+  - `.env`・認証情報のファイルを読む／書く
+  - 報告済みの版のブランチに直しを足す（直しは次の版）。版は1つずつ（並行で積まない）
+  - 画面の URL を2段にする（`/a/b` は再読み込みで真っ白になる）
+  - ① の確認の SQL で `information_schema` を使う（① では権限エラー #1044）
+  - `bk/`・`DRAFT*.md`・`-H`・`backend-express/imp_tmp.ts` などの作業ファイルをコミットする
+
+## 用語
+- **①**：レンタルサーバー（PHP・本番の DB）。**②**：VPS（Express）。手順書では毎回どちらか書く。
+- **事業**：`order` 注文営業（表 `master_data`）・`spec` 建売営業（`master_data_kaeru`。「Kaeru」）・`used` 中古リノベ（`master_data_resale`。「Resale」）。`staff.shop` は店舗ではなく事業の区分。
+- **総反響・来場・次アポ・契約**：KPI。**実績日起算**＝それぞれの日付の月で数える（`backend-express/src/features/teamSummary/kpi.ts`）。**反響日起算**＝反響日の月で数える。
+- **GET 化**：全件をブラウザへ送るのをやめ、② で絞り込み・ページ分けする（下の「画面を GET 化するとき」）。
+- **予備（fallback）**：② に届かないときに今までの POST（①）で読むこと。
+- **業務ガイド**：現場向けの説明記事（表 `guide_article`）。**テーブル定義書**：表 `table_definition`。
+
+## 今までの重要な設計判断
+- 新しい処理は ② に作り、① は中継だけにする（PHP→② へ順に移行中）。② に作った request は ① の許可リスト（`express_proxy.php` の2つ・GET は `db.php` の `GET_ALLOWED_REQUESTS`）に入れる。
+- 読み込みは GET、書き込みは POST。手本は `landAcquisition/landApi.ts`・`database/DatabaseKaeru.tsx`。
+- ① を通ると本文の `{}` が `[]` になる。形を保ちたい JSON は文字列で送り ② で parse する。
+- ① は `SQL_SAFE_UPDATES` が有効。キー以外の WHERE の UPDATE は `SET SQL_SAFE_UPDATES=0/1` で挟む。
+- ② に新しい環境変数を足したら、`docker-compose.prod.yml` の `environment:` にも足す。
+- DB の日付は文字列が多い（`YYYY-MM-DD` と `YYYY/MM/DD` が混在）。月は「`-` を `/` にした先頭7文字」で比べる。ローカルの DB の時計は UTC、画面の日付は日本時間。
+- 期間の選択肢は新しい順（降順）。
+- ユーザーごとの画面の状態は `user_state`（`shared/userState/`）。
+
 # ワークフローと改修ルール
 - 指示書は `DRAFT.md`（リポジトリ直下）。「**要件読んで**」と言われたら `DRAFT.md` を読み、そこに書かれた内容を今回の依頼として扱うこと。
   - ⚠️ 2026-12-03 から。以前の指示書 `ReadMeClaude.md` は使わない（「指示書読んで」と言われたときも `DRAFT.md` を読む）。
@@ -95,6 +150,17 @@ MSYS_NO_PATHCONV=1 docker exec dashboard-mariadb-db-1 sh -c 'mariadb --default-c
 - ⚠️ 夜間モードのあいだは、設定ファイルの書き換え・`git push`・削除など確認が要る操作がすべて断られる。**解除も自分ではできない**（設定ファイルの書き換えが断られる）。解除は利用者が `~/.claude/settings.json` から2つを消す（または確認が出る状態で頼まれたときに戻す）。
 - ⚠️ 夜間モードは全部のセッションに効く。朝には必ず解除する。
 - 夜間モードと `/away`（離席モード）は一緒に使う。`/away` は進め方の決まり、夜間モードは確認の画面で止まらないための設定。
+- ⚠️ 夜間モード中に断られやすいもの（実際に断られた例）と、その回り方：
+  - `;`・`&&` でつないだコマンドやシェル変数 → 1回に1つのコマンドで実行する。込み入った処理は `bk/` に Node のスクリプトを書いて `node bk/xxx.cjs` で動かす
+  - Docker Desktop の起動（`Start-Process`）→ できない。Docker が止まっていたら利用者に起動を頼む（確かめるのは `docker ps`）
+  - 一時フォルダ（`C:\Users\SHINJI~1\...`）の読み取り → `git status` などで結果を確かめ直す
+- セッションを始めたら、夜間モードが残っていないかを `~/.claude/settings.json` で確かめ、残っていれば利用者に伝える（自分では消せない）。
+
+## デプロイ手順書（docs/deploy-v2.2.XXX.md）
+- 版ごとに毎回書く（頼まれるのを待たない）。形は直前の版の手順書に合わせる。
+- 何が変わるか（①②・SQL・PHP・画面のどれか）の表、実行の順序、各手順の【① SQL】【② VPS】などの見出し、終わったあとの動作確認、ローカルで確かめたこと、次の版でやること、最後に「## 学ぶべき知識（この版の作業から）」（Docker・Linux・Express・SQL・React を3つずつ、その版の作業に結びつけて）。
+- ② の手順は `git fetch --depth 1 origin production` → `git checkout FETCH_HEAD` → `dcp build express-api` → `dcp up -d express-api`（`git pull`・`docker compose -f` は使わない）。
+- ① の動作確認は `https://khg-marketing.info/dashboard/api/gateway/?request=...` にトークン無しで送り、401 なら届いている。
 
 # セキュリティと禁止事項
 - `.env` やクレデンシャル（パスワードやAPIキー等）が含まれるファイルは、いかなる理由があっても読み書きしないこと。

@@ -18,6 +18,11 @@ import type { Params } from './teamSummaryApi';
 import type { KpiRow } from './teamSummaryRules';
 import { currentTerm, monthLabel, monthOptions } from './teamSummaryRules';
 import { TS_CSS } from './teamSummaryStyle';
+import LeadMap from '../../shared/map/LeadMap';
+import MapPhaseToggle from '../../shared/map/MapPhaseToggle';
+import { PHASES, useLeadMapPoints } from '../../shared/map/leadMapApi';
+import type { MapPhase } from '../../shared/map/leadMapApi';
+import { useInView } from '../../shared/hooks/useInView';
 
 /**
  * チームサマリー（v2.2.332。注文・建売。メニュー「チームサマリー」・/teamSummary）。
@@ -33,6 +38,8 @@ import { TS_CSS } from './teamSummaryStyle';
  * ⚠️ v2.2.333 タイトル・操作部分・部品へのリンクは固定し、その下（ts_scroll）だけがスクロールする。
  * ⚠️ 数え方は ② の features/teamSummary/。画面では数えない。
  * ⚠️ v2.2.348 販促媒体ごとに昨対（前の年の同じ月の数と増減）。URL の division（order・spec）で事業を決められる（マーケティング用の表の店舗名から開くとき。無ければログインの事業）。
+ * ⚠️ v2.2.352 ⑤ の下に反響MAP（shared/map/LeadMap.tsx。反響MAP の画面と同じ部品）。課・店舗・期間・事業は上の条件のまま、数え方は実績日起算（上の表と同じ件数）。
+ *   ⚠️ 見えるまで読まない（useInView）。総反響・来場・契約のボタン（MapPhaseToggle）を押すと GET を送り直す。フェーズは URL の mapPhase（既定の来場は出さない）。
  * ─────────────────────────────────────────────
  */
 
@@ -46,8 +53,12 @@ const SECTIONS = [
     { id: 'ts_monthly', label: '月ごとの実績と達成率' },
     { id: 'ts_campaign', label: 'キャンペーンごと' },
     { id: 'ts_staff', label: '担当者ごと' },
+    { id: 'ts_map', label: '反響MAP' },
     { id: 'ts_persona', label: '顧客ペルソナ' },
 ] as const;
+
+/** 反響MAP のボタンの名前（v2.2.352。上の表の列と同じ名前） */
+const MAP_LABELS: Record<MapPhase, string> = { lead: '総反響', interview: '来場', contract: '契約' };
 
 const MEDIUM_COLUMNS: Column[] = [
     ...KPI_COLUMNS,
@@ -76,6 +87,7 @@ const TeamSummary: React.FC = () => {
     const [persona, setPersona] = useState<PersonaFilters>(() =>
         Object.fromEntries(PERSONA_FILTER_KEYS.map((k) => [k, url(k)])) as PersonaFilters);
     const [staffAll, setStaffAll] = useState(false);
+    const [mapPhase, setMapPhase] = useState<MapPhase>(PHASES.includes(url('mapPhase') as MapPhase) ? url('mapPhase') as MapPhase : 'interview');
 
     const options = useTeamSummaryPart<Options>('team_summary_options', useMemo(() => ({ division }), [division]));
     const sections = options.data?.sections ?? [];
@@ -99,8 +111,9 @@ const TeamSummary: React.FC = () => {
         if (from !== term.from) p.from = from;
         if (to !== term.to) p.to = to;
         PERSONA_FILTER_KEYS.forEach((k) => { if (persona[k]) p[k] = persona[k]; });
+        if (mapPhase !== 'interview') p.mapPhase = mapPhase;
         return p;
-    }, [division, loginDivision, section, shop, from, to, persona, term]);
+    }, [division, loginDivision, section, shop, from, to, persona, term, mapPhase]);
     useListUrlSync(listParams, 1, 20, []);
 
     const medium = useTeamSummaryPart<{ rows: MediumRow[] }>('team_summary_medium', base);
@@ -115,6 +128,14 @@ const TeamSummary: React.FC = () => {
      * 今見えている部品のリンクに色を付ける（枠の上の端から 40px 以内に入った最後の部品）。
      */
     const scrollRef = useRef<HTMLDivElement>(null);
+
+    // ⚠️ v2.2.352 反響MAP は見えるまで読まない（画面を開く速さを落とさない）。
+    //   ⚠️ 上の部品が読み込み中のあいだは高さが小さく地図の枠が見えてしまうので、上が読み終わってから見張る
+    const mapBoxRef = useRef<HTMLDivElement>(null);
+    const aboveLoaded = !medium.loading && !monthly.loading && !campaign.loading && !(showStaff && staff.loading);
+    const mapSeen = useInView(mapBoxRef, { root: scrollRef, active: aboveLoaded });
+    const teamMap = useLeadMapPoints(useMemo(() => ({ ...base, phase: mapPhase, basis: 'actual' }), [base, mapPhase]), { enabled: mapSeen });
+
     const [active, setActive] = useState<string>(SECTIONS[0].id);
     const onScroll = useCallback(() => {
         const box = scrollRef.current;
@@ -228,6 +249,15 @@ const TeamSummary: React.FC = () => {
                                         <button type="button" className="rk_btn rk_btn_ghost" onClick={() => setStaffAll(true)}>全体で表示する</button>
                                     </div>
                                 )}
+                        </div>
+
+                        <div className="ts_card" id="ts_map" ref={mapBoxRef}>
+                            <div className="ts_card_head">
+                                <span className="ts_card_title">反響MAP</span>
+                                <span className="ts_note">上の表と同じ数え方（実績日起算）で、選んだ課・店舗・期間のお客様を地図に出します。ボタンで総反響・来場・契約を切り替えます。住所の位置が分からないお客様は地図に出ません（件数とエリア別集計には入ります）</span>
+                            </div>
+                            <LeadMap data={teamMap.data} loading={teamMap.loading} error={teamMap.error} phase={mapPhase} height={520}
+                                toolbar={<MapPhaseToggle value={mapPhase} onChange={setMapPhase} labels={MAP_LABELS} />} />
                         </div>
 
                         <div id="ts_persona">

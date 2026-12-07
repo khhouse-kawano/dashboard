@@ -66,6 +66,7 @@ import { runDatabase } from '../features/database';
 import { runDatabaseList, type DatabaseListParams } from '../features/database/list';
 import { runCustomer, runCustomerPeriod } from '../features/customer';
 import { runMap } from '../features/map';
+import { runMapOptions, runMapPoints } from '../features/map/points';
 import type { MapCategory } from '../features/map/queries';
 import { runSatbaseImport, runSatbaseList, runSatbaseUpdate } from '../features/satbase';
 import { runSatbasePage } from '../features/satbasePage';
@@ -2789,6 +2790,26 @@ for (const category of mapCategories) {
     auth: 'staff',
     handler: async (ctx) => {
       const result = await runMap(category);
+      if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+      return result.body;
+    },
+  });
+}
+
+// ⚠️ v2.2.352 反響MAP の GET（features/map/points.ts）。座標とエリア別の件数だけを返す。事業は division（本文の category は使わない）
+//   ① の express_proxy.php の2つのリストと db.php の GET_ALLOWED_REQUESTS に入れてある。⚠️ 予備は上の POST `map`
+const MAP_GET: [string, string, (body: Record<string, unknown>) => Promise<{ httpStatus: number; body: Record<string, unknown> }>][] = [
+  ['map_points', '反響MAP：条件に合うお客様の座標・エリア別の件数（反響日起算／実績日起算）', runMapPoints],
+  ['map_options', '反響MAP：販促媒体・店舗の選択肢', runMapOptions],
+];
+for (const [request, summary, run] of MAP_GET) {
+  register({
+    request,
+    summary,
+    phpSource: '（新規。PHP版なし）',
+    auth: 'staff',
+    handler: async (ctx) => {
+      const result = await run(ctx.body as Record<string, unknown>);
       if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
       return result.body;
     },

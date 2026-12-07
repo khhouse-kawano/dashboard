@@ -59,7 +59,8 @@ const monthsOf = (from: string, to: string): string[] | null => {
   return out;
 };
 
-interface Ctx {
+/** ⚠️ v2.2.352 反響MAP（features/map/points.ts）も使う */
+export interface Ctx {
   division: Division;
   months: string[];
   inPeriod: (m: string) => boolean;
@@ -77,8 +78,8 @@ const loadShops = async (division: Division) =>
   (await query<DynamicRow>('SELECT shop, section FROM shop_list WHERE division = ? AND report_flag = 1 AND shop <> \'\'', [DIVISION_NAME[division]]))
     .map((r) => ({ shop: text(r.shop), section: text(r.section) }));
 
-/** 引数を読む（⚠️ 課・店舗は一覧にあるものだけ） */
-const contextOf = async (body: Body): Promise<Ctx | Result> => {
+/** 引数を読む（⚠️ 課・店舗は一覧にあるものだけ）。⚠️ v2.2.352 反響MAP も使う */
+export const contextOf =async (body: Body): Promise<Ctx | Result> => {
   const division = text(body.division) === 'spec' ? 'spec' : text(body.division) === 'order' || text(body.division) === '' ? 'order' : null;
   if (division === null) return bad('事業の指定が正しくありません');
   const term = currentTerm();
@@ -109,7 +110,7 @@ const PERSONA_COLUMNS = `
   COALESCE(m.customized_input_01JSE7DKY5RYY3T8T8NVR1AJMN, '') AS priority`;
 
 /** ⚠️ 列の意味は customerTrend/queries.ts と同じ（同じ列が事業で別の意味を持つ） */
-const CUSTOMER_COLUMNS: Record<Division, string> = {
+export const CUSTOMER_COLUMNS: Record<Division, string> = {
   order: `
     COALESCE(m.in_charge_store, '') AS shop,
     COALESCE(m.hp_campaign, '') AS hp_campaign,
@@ -133,7 +134,7 @@ const CUSTOMER_COLUMNS: Record<Division, string> = {
     COALESCE(m.step_migration_item_01JV6AVXQMJY6XR4STWCHNKVE0, '') AS contract_broker,
     COALESCE(m.status, '') AS status`,
 };
-const TABLE: Record<Division, string> = { order: 'master_data', spec: 'master_data_kaeru' };
+export const TABLE: Record<Division, string> = { order: 'master_data', spec: 'master_data_kaeru' };
 
 /**
  * 期間に日付のどれかが入る顧客（⚠️ 反響推移と同じ。注文・建売とも show_dashboard = 1。建売の「重複を含める」は使わない）。
