@@ -24,7 +24,9 @@ export const TS_CSS = `
 .ts_badge { font-size: 10px; color: #475569; background: #f1f5f9; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
 .ts_placeholder { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 18px; font-size: 12px; color: #6b7280;
                   background: #f8fafc; border: 1px dashed #e5e7eb; border-radius: 10px; }
-.ts_error { font-size: 12px; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 10px 12px; }
+/* v2.2.355 Meta 広告：店舗と広告セット名の突き合わせ */
+.ts_meta_targets { display: block; margin-bottom: 6px; line-height: 1.6; }
+.ts_error {font-size: 12px; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 10px 12px; }
 
 /* 表。⚠️ 見出しを固定し、表だけがスクロールする */
 .ts_table_wrap { border: 1px solid #e5e7eb; border-radius: 10px; overflow: auto; max-height: 520px; }
@@ -41,10 +43,12 @@ export const TS_CSS = `
 .ts_table td.ts_zero { color: #cbd5e1; }
 /* v2.2.348 昨対（販促媒体ごと）。数の下に小さく */
 .ts_table .ts_last { display: block; font-size: 10px; font-weight: 500; color: #9ca3af; line-height: 1.2; }
-/* v2.2.353 歩留まりの昨対の矢印（良い＝緑の上向き・悪い＝赤の下向き）。v2.2.354 来場・次アポにも。⇧ ⇩ の文字を太く大きめに */
-.ts_table .ts_trend { margin-left: 4px; font-size: 15px; font-weight: 700; line-height: 1; vertical-align: -1px; }
-.ts_table .ts_trend.is_up { color: #16a34a; }
-.ts_table .ts_trend.is_down { color: #dc2626; }
+/* v2.2.353 歩留まりの昨対の矢印（良い＝緑の上向き・悪い＝赤の下向き）。v2.2.354 来場・次アポにも。
+   v2.2.355 塗りつぶしの SVG。⚠️ 面が大きいので文字の緑・赤（#16a34a・#dc2626）より一段淡い 500 の色にする（トンマナ） */
+.ts_table .ts_trend { display: inline-flex; margin-left: 4px; line-height: 1; vertical-align: -1px; }
+.ts_table .ts_trend svg { fill: currentColor; }
+.ts_table .ts_trend.is_up { color: #22c55e; }
+.ts_table .ts_trend.is_down { color: #ef4444; }
 .ts_table tr.ts_best > td { background: #eff6ff; }
 /* 並べ替えの見出し（v2.2.333）。⇅ は薄く、並べ替えている列は ▲▼ を青で */
 .ts_sort { background: none; border: none; padding: 2px 4px; margin: -2px -4px; border-radius: 6px; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }

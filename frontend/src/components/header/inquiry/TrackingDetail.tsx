@@ -1,6 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Modal } from 'react-bootstrap';
 import apiClient from '../../../utils/apiClient';
+import MetaAdsTable, { pct } from '../../../shared/meta/MetaAdsTable';
+import type { MetaAdRow } from '../../../shared/meta/MetaAdsTable';
 
 /**
  * アクセス解析の詳細（v2.2.203 新規）。TrackingSettings.tsx のサマリーで、着地ページ・流入元を押すと開く（size="lg"）。
@@ -11,7 +13,7 @@ import apiClient from '../../../utils/apiClient';
  *   ⚠️ 完了ページで数えるサイトは、CV の一覧に CV の種類と時刻も出す。
  * ⚠️ PV は訪問（30分以内の移動はまとめて1件）。⚠️ 着地ページでは、ページの閲覧の記録（v2.2.203〜）から閲覧回数と前後のページも出す。
  * ⚠️ Meta 広告の数字は ② が取り込んだもの（features/metaAds/）。⚠️ Meta のクリックとこちらの着地は一致しない。
- * ⚠️ 広告の画像の URL は数日で期限が切れる（② が取り込むたびに新しくする）。読めないときは隠す（場所は空けておく）。
+ * ⚠️ v2.2.355 Meta 広告の表は shared/meta/MetaAdsTable.tsx（チームサマリーと共通。見出しを押すと並べ替え、もう一度押すと逆の順）。
  * ⚠️ CV の一覧は個人情報を出さない（日付・反響媒体・キャンペーン・店舗だけ）。
  * ⚠️ アクセス解析（全画面モーダル）の上に重ねるので、後ろを暗くする幕を z-index 1055 に上げる（AmbassadorList.tsx の歩留まりと同じ）。
  * ⚠️ 見た目は GoogleReview.tsx に合わせる（接頭辞 td_）。
@@ -21,10 +23,6 @@ import apiClient from '../../../utils/apiClient';
 export type DetailAxis = 'landing' | 'source';
 
 interface Bucket { key: string; visits: number; ad: number; cv: number }
-interface AdRow {
-    adId: string; name: string; campaign: string; adset: string; status: string; thumbnail: string; meta: boolean;
-    impressions: number; clicks: number; spend: number; landings: number; cv: number;
-}
 interface CvRow { day: string; time: string; kind: string; medium: string; campaign: string; shop: string; source: string; landingUrl: string; adId: string }
 /** 期間（'YYYY-MM-DD'。⚠️ TrackingSettings.tsx の TrackingPeriod と同じ形） */
 export interface DetailPeriod { start: string; end: string }
@@ -38,25 +36,20 @@ interface Detail {
     hours: { hour: number; visits: number }[];
     breakdown: Bucket[];
     devices: Bucket[];
-    ads: AdRow[];
+    ads: MetaAdRow[];
     cvList: CvRow[];
     pageFlow: { views: number; visitors: number; next: Flow[]; prev: Flow[] } | null;
     meta: { configured: boolean; ready: boolean; isMetaSource: boolean };
 }
 
-const yen = (n: number): string => `${Math.round(n).toLocaleString()}円`;
-const pct = (a: number, b: number): string => (b > 0 ? `${((a / b) * 100).toFixed(1)}%` : '—');
 const readable = (url: string): string => {
     if (url === '') return '（不明）';
     try { return decodeURI(url.replace(/^https?:\/\//, '')); } catch { return url.replace(/^https?:\/\//, ''); }
 };
 
-type AdSortKey = 'spend' | 'impressions' | 'clicks' | 'landings' | 'cv' | 'cpa';
-
 const TrackingDetail: React.FC<{ siteId: number; axis: DetailAxis; value: string; period: DetailPeriod; onClose: () => void }> = ({ siteId, axis, value, period, onClose }) => {
     const [data, setData] = useState<Detail | null>(null);
     const [error, setError] = useState('');
-    const [adSort, setAdSort] = useState<AdSortKey>('spend');
 
     useEffect(() => {
         let alive = true;
@@ -71,24 +64,11 @@ const TrackingDetail: React.FC<{ siteId: number; axis: DetailAxis; value: string
         return () => { alive = false; };
     }, [siteId, axis, value, period.start, period.end]);
 
-    const ads = useMemo(() => {
-        const list = [...(data?.ads ?? [])];
-        const cpa = (a: AdRow): number => (a.cv > 0 ? a.spend / a.cv : Number.POSITIVE_INFINITY);
-        return list.sort((a, b) => (adSort === 'cpa' ? cpa(a) - cpa(b) : b[adSort] - a[adSort]));
-    }, [data, adSort]);
-
     const maxDaily = Math.max(1, ...(data?.daily ?? []).map((d) => d.visits));
     /** v2.2.287 CV の種類がある（完了ページで数えるサイト） */
     const hasKind = (data?.cvList ?? []).some((c) => c.kind !== '');
     const maxHour = Math.max(1, ...(data?.hours ?? []).map((h) => h.visits));
     const showMeta = data !== null && (data.meta.isMetaSource || data.ads.some((a) => a.meta));
-    const metaTotal = ads.filter((a) => a.meta).reduce((t, a) => ({ spend: t.spend + a.spend, imp: t.imp + a.impressions, clicks: t.clicks + a.clicks, cv: t.cv + a.cv }), { spend: 0, imp: 0, clicks: 0, cv: 0 });
-
-    const AdHead = ({ label, k }: { label: string; k: AdSortKey }) => (
-        <th className="td_th td_num td_sort" onClick={() => setAdSort(k)} title="クリックで並べ替え">
-            {label}<span className={`td_sort_icon${adSort === k ? ' is_active' : ''}`}>{adSort === k ? (k === 'cpa' ? '▲' : '▼') : '⇅'}</span>
-        </th>
-    );
 
     return (
         <Modal show onHide={onClose} size="lg" centered scrollable backdropClassName="td_backdrop" contentClassName="td_content">
@@ -147,58 +127,10 @@ const TrackingDetail: React.FC<{ siteId: number; axis: DetailAxis; value: string
                             <BucketTable rows={data.breakdown} label={axis === 'landing' ? '流入元' : '着地ページ'} url={axis === 'source'} />
                         </section>
 
-                        {(showMeta || ads.length > 0) && (
+                        {(showMeta || data.ads.length > 0) && (
                             <section className="td_section">
                                 <h6 className="td_h">{showMeta ? 'Meta 広告' : '広告別（utm_content）'}</h6>
-                                {showMeta && !data.meta.configured && <div className="td_note">※ Meta 広告のトークンが設定されていないため、表示回数・費用はありません。</div>}
-                                {showMeta && data.meta.configured && !data.meta.ready && <div className="td_note">※ Meta 広告の表がまだありません（データベースの準備が必要です）。</div>}
-                                {showMeta && metaTotal.spend > 0 && (
-                                    <div className="td_meta_sum">
-                                        費用 <b>{yen(metaTotal.spend)}</b>・表示 <b>{metaTotal.imp.toLocaleString()}</b>・クリック <b>{metaTotal.clicks.toLocaleString()}</b>（CTR {pct(metaTotal.clicks, metaTotal.imp)}）・CV <b>{metaTotal.cv}</b>・CPA <b>{metaTotal.cv > 0 ? yen(metaTotal.spend / metaTotal.cv) : '—'}</b>
-                                    </div>
-                                )}
-                                <div className="td_table_wrap">
-                                    <table className="td_table">
-                                        <thead>
-                                            <tr>
-                                                <th className="td_th">広告</th>
-                                                <AdHead label="費用" k="spend" />
-                                                <AdHead label="表示" k="impressions" />
-                                                <AdHead label="クリック" k="clicks" />
-                                                <th className="td_th td_num">CTR</th>
-                                                <AdHead label="着地" k="landings" />
-                                                <AdHead label="CV" k="cv" />
-                                                <AdHead label="CPA" k="cpa" />
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {ads.length === 0 ? (
-                                                <tr><td className="td_td td_empty" colSpan={8}>この期間に費用・表示・着地のある広告はありません。</td></tr>
-                                            ) : ads.map((a) => (
-                                                <tr key={a.adId}>
-                                                    <td className="td_td">
-                                                        <div className="td_ad">
-                                                            {a.thumbnail ? <img className="td_thumb" src={a.thumbnail} alt="" loading="lazy" referrerPolicy="no-referrer"
-                                                                    onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} /> : <div className="td_thumb td_thumb_none" />}
-                                                            <div>
-                                                                <div className="td_ad_name">{a.name || a.adId}</div>
-                                                                <div className="td_sub">{a.campaign}{a.adset && ` ／ ${a.adset}`}{a.status && a.status !== 'ACTIVE' && <span className="td_status">{a.status === 'PAUSED' ? '停止中' : a.status}</span>}</div>
-                                                            </div>
-                                                        </div>
-                                                    </td>
-                                                    <td className="td_td td_num">{a.meta ? yen(a.spend) : '—'}</td>
-                                                    <td className="td_td td_num">{a.meta ? a.impressions.toLocaleString() : '—'}</td>
-                                                    <td className="td_td td_num">{a.meta ? a.clicks.toLocaleString() : '—'}</td>
-                                                    <td className="td_td td_num">{a.meta ? pct(a.clicks, a.impressions) : '—'}</td>
-                                                    <td className="td_td td_num">{a.landings.toLocaleString()}</td>
-                                                    <td className="td_td td_num">{a.cv > 0 ? <b>{a.cv}</b> : 0}</td>
-                                                    <td className="td_td td_num">{a.meta && a.cv > 0 ? yen(a.spend / a.cv) : '—'}</td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
-                                <div className="td_note">※ 費用・表示・クリックは Meta の数字、着地・CV はサイトの記録です。広告ブロッカーや表示前の離脱があるため、クリックと着地は一致しません。</div>
+                                <MetaAdsTable ads={data.ads} showMeta={showMeta} status={data.meta} />
                             </section>
                         )}
 
@@ -332,10 +264,6 @@ const CSS = `
 .td_table_wrap { border: 1px solid #e5e7eb; border-radius: 10px; overflow: auto; background: #fff; max-height: 280px; }
 .td_table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; }
 .td_th { position: sticky; top: 0; z-index: 1; background: #f8fafc; border-bottom: 1px solid #e5e7eb; padding: 7px 10px; font-weight: 700; font-size: 11px; color: #4b5563; white-space: nowrap; }
-.td_sort { cursor: pointer; user-select: none; }
-.td_sort:hover { background: #eef2f7; }
-.td_sort_icon { margin-left: 4px; font-size: 10px; color: #cbd5e1; }
-.td_sort_icon.is_active { color: #2563eb; }
 .td_td { border-bottom: 1px solid #f1f5f9; padding: 7px 10px; vertical-align: middle; }
 .td_num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .td_date { white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -343,11 +271,6 @@ const CSS = `
 .td_link { color: #1d4ed8; text-decoration: none; }
 .td_link:hover { text-decoration: underline; }
 .td_empty { color: #9ca3af; text-align: center; padding: 16px; }
-.td_ad { display: flex; gap: 8px; align-items: center; min-width: 200px; }
-.td_thumb { width: 40px; height: 40px; border-radius: 6px; object-fit: cover; flex-shrink: 0; background: #f3f4f6; border: 1px solid #e5e7eb; }
-.td_ad_name { font-weight: 700; font-size: 12px; }
-.td_status { margin-left: 6px; font-size: 10px; color: #6b7280; background: #f3f4f6; border-radius: 999px; padding: 1px 6px; }
-.td_meta_sum { font-size: 12px; background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 8px; padding: 6px 10px; }
 `;
 
 export default TrackingDetail;

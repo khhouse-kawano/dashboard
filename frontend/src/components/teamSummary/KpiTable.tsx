@@ -8,15 +8,16 @@ import { fmtNum, fmtPct, fmtYen, useSortable } from './teamSummaryRules';
  * ⚠️ 読み込み中は表の場所に DataLoading を出す（真っ白で待たせない）。
  * ⚠️ v2.2.348 lastKey を渡すと、数の列の下に前の年の数と増減を出す（販促媒体ごとの昨対。行の r[lastKey] に同じキーの数がある）。
  * ⚠️ v2.2.353 率の列（歩留まり）も、前の年より良ければ右に緑の上向き矢印、悪ければ赤の下向き矢印。下に前の年の率と差（pt）。
- * ⚠️ v2.2.354 数の列のうち trend の列（来場・次アポ）にも、前の年より多ければ緑の ⇧、少なければ赤の ⇩。矢印は ⇧ ⇩ の文字（太く見せる。2026-12-07 の指示）。
+ * ⚠️ v2.2.355 数の列（総反響・来場・次アポ・契約）は、率ではなく実数の差で比べる（矢印の向きも下の「昨年 ○・±○」も）。
+ * ⚠️ v2.2.354 数の列のうち trend の列（v2.2.355 から総反響〜契約の4列）にも、前の年より多ければ緑の上向き、少なければ赤の下向き。v2.2.355 から矢印は塗りつぶし（SVG。TrendArrow）。
  */
 export type Column = { key: string; label: string; kind: 'num' | 'pct' | 'yen'; group?: boolean; title?: string; trend?: boolean };
 
 export const KPI_COLUMNS: Column[] = [
-    { key: 'register', label: '総反響', kind: 'num' },
+    { key: 'register', label: '総反響', kind: 'num', trend: true },
     { key: 'interview', label: '来場', kind: 'num', trend: true },
     { key: 'appointment', label: '次アポ', kind: 'num', trend: true },
-    { key: 'contract', label: '契約', kind: 'num' },
+    { key: 'contract', label: '契約', kind: 'num', trend: true },
     { key: 'interviewRate', label: '来場率', kind: 'pct', group: true, title: '来場 ÷ 総反響' },
     { key: 'appointmentRate', label: '次アポ率', kind: 'pct', title: '次アポ ÷ 総反響' },
     { key: 'contractRate', label: '契約率', kind: 'pct', title: '契約 ÷ 総反響' },
@@ -41,12 +42,15 @@ const cell = (c: Column, v: unknown): string => {
     const n = typeof v === 'number' ? v : null;
     return c.kind === 'pct' ? fmtPct(n) : c.kind === 'yen' ? fmtYen(n) : fmtNum(n);
 };
-/** 昨対の一言（例「昨年 120・+8%」）。⚠️ 前の年が 0 のときは増減を出さない */
+/**
+ * 昨対の一言（例「昨年 120・+8」）。
+ * ⚠️ v2.2.355 実数（総反響〜契約）は率ではなく実数の差で出す（2026-12-07 の指示。以前は「+8%」）。差が 0 のときは「±0」。
+ */
 export const lastYearText = (now: unknown, last: unknown): string | null => {
     if (typeof last !== 'number') return null;
-    if (typeof now !== 'number' || last === 0) return `昨年 ${last.toLocaleString()}`;
-    const pct = Math.round(((now - last) / last) * 100);
-    return `昨年 ${last.toLocaleString()}・${pct > 0 ? '+' : ''}${pct}%`;
+    if (typeof now !== 'number') return `昨年 ${last.toLocaleString()}`;
+    const diff = now - last;
+    return `昨年 ${last.toLocaleString()}・${diff > 0 ? '+' : diff < 0 ? '' : '±'}${diff.toLocaleString()}`;
 };
 
 /**
@@ -67,7 +71,7 @@ export const lastYearRate = (now: unknown, last: unknown): { text: string; dir: 
 
 type Trend = { dir: 'up' | 'down' | null; title: string };
 
-/** 数の昨対の向き（v2.2.354。来場・次アポ）。多ければ up、少なければ down。⚠️ 前の年が 0 でも今年が多ければ up */
+/** 数の昨対の向き（v2.2.354。v2.2.355 から総反響〜契約の4列）。実数の差で、多ければ up、少なければ down。⚠️ 前の年が 0 でも今年が多ければ up */
 export const lastYearCount = (now: unknown, last: unknown): Trend | null => {
     if (typeof now !== 'number' || typeof last !== 'number') return null;
     const diff = now - last;
@@ -77,9 +81,16 @@ export const lastYearCount = (now: unknown, last: unknown): Trend | null => {
     };
 };
 
-/** 昨対の矢印（v2.2.354 から ⇧ ⇩ の文字。良い＝緑・悪い＝赤） */
+/**
+ * 昨対の矢印（良い＝緑・悪い＝赤）。⚠️ v2.2.355 塗りつぶしの矢印（軸のある形の SVG。2026-12-07 の指示）。
+ *   ⚠️ 並べ替えの ▲▼ と見分けられるよう三角だけにしない。⚠️ 色は塗りの面が大きいので文字の色より一段淡く（teamSummaryStyle.ts）。
+ */
 const TrendArrow: React.FC<{ dir: 'up' | 'down' | null | undefined }> = ({ dir }) => (dir ? (
-    <span className={`ts_trend is_${dir}`} role="img" aria-label={dir === 'up' ? '昨年より良い' : '昨年より悪い'}>{dir === 'up' ? '⇧' : '⇩'}</span>
+    <span className={`ts_trend is_${dir}`} role="img" aria-label={dir === 'up' ? '昨年より良い' : '昨年より悪い'}>
+        <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+            <path d={dir === 'up' ? 'M6 0.5 11.5 6.5H8V11.5H4V6.5H0.5Z' : 'M6 11.5 11.5 5.5H8V0.5H4V5.5H0.5Z'} />
+        </svg>
+    </span>
 ) : null);
 
 /** 0件は薄く（数字があるところに目が行くように） */
