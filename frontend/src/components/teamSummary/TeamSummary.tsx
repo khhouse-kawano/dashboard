@@ -26,6 +26,8 @@ import { useInView } from '../../shared/hooks/useInView';
 import { useGatewayGet } from '../../shared/hooks/useGatewayGet';
 import MetaAdsTable from '../../shared/meta/MetaAdsTable';
 import type { MetaAdRow, MetaStatus } from '../../shared/meta/MetaAdsTable';
+import MarketInfo from './MarketInfo';
+import type { MarketInfoData } from './MarketInfo';
 
 /**
  * チームサマリー（v2.2.332。注文・建売。メニュー「チームサマリー」・/teamSummary）。
@@ -45,6 +47,8 @@ import type { MetaAdRow, MetaStatus } from '../../shared/meta/MetaAdsTable';
  *   ⚠️ 見えるまで読まない（useInView）。総反響・来場・契約のボタン（MapPhaseToggle）を押すと GET を送り直す。フェーズは URL の mapPhase（既定の来場は出さない）。
  * ⚠️ v2.2.355 反響MAP の下に Meta 広告（shared/meta/MetaAdsTable.tsx。アクセス解析の詳細と同じ表）。② の team_summary_meta を useGatewayGet で読む。
  *   課・店舗・期間は上の条件のまま（期間の初期値も上と同じ）。見えるまで読まない（useInView）。
+ * ⚠️ v2.2.356 反響MAP の下に市況情報（MarketInfo.tsx。② の team_summary_market）。商圏（表 trade_area）の市町村ごとのエリア全体と自社の数。
+ *   課・店舗・期間は上の条件のまま。見えるまで読まない（useInView）。
  * ─────────────────────────────────────────────
  */
 
@@ -61,6 +65,7 @@ const SECTIONS = [
     { id: 'ts_campaign', label: 'キャンペーンごと' },
     { id: 'ts_staff', label: '担当者ごと' },
     { id: 'ts_map', label: '反響MAP' },
+    { id: 'ts_market', label: '市況情報' },
     { id: 'ts_meta', label: 'Meta 広告' },
     { id: 'ts_persona', label: '顧客ペルソナ' },
 ] as const;
@@ -148,6 +153,11 @@ const TeamSummary: React.FC = () => {
     const metaBoxRef = useRef<HTMLDivElement>(null);
     const metaSeen = useInView(metaBoxRef, { root: scrollRef, active: aboveLoaded });
     const meta = useGatewayGet<MetaData>('team_summary_meta', base, { enabled: metaSeen });
+
+    // ⚠️ v2.2.356 市況情報も見えるまで読まない。期間・課・店舗は上の条件のまま
+    const marketBoxRef = useRef<HTMLDivElement>(null);
+    const marketSeen = useInView(marketBoxRef, { root: scrollRef, active: aboveLoaded });
+    const market = useGatewayGet<MarketInfoData>('team_summary_market', base, { enabled: marketSeen });
 
     const [active, setActive] = useState<string>(SECTIONS[0].id);
     const onScroll = useCallback(() => {
@@ -271,6 +281,15 @@ const TeamSummary: React.FC = () => {
                             </div>
                             <LeadMap data={teamMap.data} loading={teamMap.loading} error={teamMap.error} phase={mapPhase} height={520}
                                 toolbar={<MapPhaseToggle value={mapPhase} onChange={setMapPhase} labels={MAP_LABELS} />} />
+                        </div>
+
+                        <div className="ts_card" id="ts_market" ref={marketBoxRef}>
+                            <div className="ts_card_head">
+                                <span className="ts_card_title">市況情報</span>
+                                <span className="ts_badge">{periodText}</span>
+                                <span className="ts_note">選んだ課・店舗の商圏の市町村ごとに、エリア全体（統計の人口・世帯数・着工）と自社（選んだ店舗のお客様の総反響・来場・契約〈上の表と同じ数え方〉と着工）を並べます。市町村はお客様の住所で分けます。見る範囲や表の行を押すと、その市町村だけを見られます</span>
+                            </div>
+                            <MarketInfo data={market.data} loading={market.loading || !marketSeen} error={market.error} shopLabel={scope} />
                         </div>
 
                         <div className="ts_card" id="ts_meta" ref={metaBoxRef}>

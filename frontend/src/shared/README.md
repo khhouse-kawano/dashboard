@@ -11,10 +11,10 @@
 | ファイル | 何をするか | 使っている画面 |
 |---|---|---|
 | `hooks/useNearBottom.ts` | スクロールが下の端に近づいたら続きを読む（表の枠／画面全体） | 媒介獲得台帳・SatBaseサマリー・仕入案件一覧・業者マスタ・イベント広告費・ISカレンダー・売り反響・買い反響 |
-| `hooks/useGatewayGet.ts` | ② の GET を1本送って結果を持つ（条件が変わったら読み直す・古い応答で上書きしない）。`fallback` を渡すと、② に届かないときに今までの POST などで読む（`via` でどちらか分かる）（v2.2.336〜） | ISカレンダー・4半期サマリー・マーケティング用・反響MAP・チームサマリーの反響MAP・チームサマリーの Meta 広告 |
+| `hooks/useGatewayGet.ts` | ② の GET を1本送って結果を持つ（条件が変わったら読み直す・古い応答で上書きしない）。`fallback` を渡すと、② に届かないときに今までの POST などで読む（`via` でどちらか分かる）（v2.2.336〜） | ISカレンダー・4半期サマリー・マーケティング用・反響MAP・チームサマリーの反響MAP・チームサマリーの Meta 広告・チームサマリーの市況情報 |
 | `hooks/useDebounce.ts` | 入力欄の値を、打ち終わって少し待ってから確定させる（`inputValue` は欄に、`debouncedValue` は絞り込み・通信に使う）。1文字ごとに読みに行かない。v2.2.346 で database/useDebounce.ts から移した（あちらは渡し直しているだけ） | 顧客DB（注文・建売・中古・仲介業者・物件）・SatBaseデータベース・仕入案件一覧・業者マスタ |
-| `hooks/useInView.ts` | 要素が画面に見えたら true（一度見えたら true のまま）。スクロールの枠の中なら `root` にその枠を渡す。`active` が false のあいだは見張らない（上の部品の読み込み中など）。見えるまで読み込まないときに使う（v2.2.352〜） | チームサマリーの反響MAP・Meta 広告 |
-| `hooks/useSortable.ts` | 見出しを押して表を並べ替える（同じ列でもう一度押すと逆・空は最後・先頭の合計の行を固定できる）。v2.2.344 で teamSummary/teamSummaryRules.ts から移した（あちらは渡し直しているだけ） | チームサマリー・マーケティング用・Meta 広告の表（meta/MetaAdsTable.tsx）・アクセス記録（画面ごと・担当者ごと） |
+| `hooks/useInView.ts` | 要素が画面に見えたら true（一度見えたら true のまま）。スクロールの枠の中なら `root` にその枠を渡す。`active` が false のあいだは見張らない（上の部品の読み込み中など）。見えるまで読み込まないときに使う（v2.2.352〜） | チームサマリーの反響MAP・Meta 広告・市況情報 |
+| `hooks/useSortable.ts` | 見出しを押して表を並べ替える（同じ列でもう一度押すと逆・空は最後・先頭の合計の行を固定できる）。v2.2.344 で teamSummary/teamSummaryRules.ts から移した（あちらは渡し直しているだけ） | チームサマリー・マーケティング用・Meta 広告の表（meta/MetaAdsTable.tsx）・アクセス記録（画面ごと・担当者ごと）・チームサマリーの市況情報 |
 
 ## chart
 
@@ -42,6 +42,18 @@
 | `map/MapPhaseToggle.tsx` | 総反響（全反響）・来場・契約のアイコンつきの切り替え（ピンと同じ色）。名前は呼ぶ側が渡す | 反響MAP・チームサマリー |
 | `map/leadMapApi.ts` | `useLeadMapPoints`（map_points を読む。`basis=actual` で実績日起算）・型・フェーズの色とアイコン・予備（POST map を1回読んで ② と同じ判定をする `filterMapRows`） | 反響MAP・チームサマリー |
 | `map/leadMapStyle.ts` | 上の部品の CSS（接頭辞 `lm_`。`useOnceStyle` で1回だけ入れる） | ― |
+
+## market
+
+市況（e-Stat の人口・世帯・着工）のグラフと定数（v2.2.356〜。components/market から移した）。
+
+| ファイル | 何をするか | 使っている画面 |
+|---|---|---|
+| `market/chartTheme.ts` | chart.js の共通の色・軸・凡例の設定（v2.2.356 で components/market から移した） | マーケット情報・チームサマリーの市況情報 |
+| `market/marketData.ts` | 5歳階級（`AGE_BANDS`・`ageBandLabel`）・世帯の家族類型（`HOUSEHOLD_TYPES`・グループと内訳の名前）・住宅の種類（`HOUSE_KINDS`）と、人口ピラミッド・世帯の内訳の行を作る `toPyramid`・`toHouseholds` | マーケット情報・チームサマリーの市況情報 |
+| `market/ChartBlock.tsx` | 見出しつきのグラフの枠 | マーケット情報・チームサマリーの市況情報 |
+| `market/PopulationPyramid.tsx` | 人口ピラミッド（男女・5歳階級）。`height` を変えられる | マーケット情報・チームサマリーの市況情報 |
+| `market/HouseholdBreakdown.tsx` | 世帯の家族類型のグラフと11行の表（接頭辞 `hb_`） | マーケット情報・チームサマリーの市況情報 |
 
 ## meta
 
@@ -80,8 +92,8 @@ Meta 広告（自社）の成果（v2.2.355〜）。
 
 | ファイル | 何をするか | 使っている画面 |
 |---|---|---|
-| `ui/DataLoading.tsx` | 「データ取得中」の表示（文字・表の行・枠） | 全社報告用フォーマット・ISカレンダー・4半期サマリー・マーケティング用・Meta 広告の表・アクセス記録 |
-| `ui/SortableTh.tsx` | 押すと並べ替える表の見出し（th）。並べ替えていない列は薄い ⇅、並べ替えている列は青の ▲▼。Enter・スペースでも押せる。見た目は呼ぶ側の th のクラスのまま（v2.2.355〜） | Meta 広告の表・アクセス記録 |
+| `ui/DataLoading.tsx` | 「データ取得中」の表示（文字・表の行・枠） | 全社報告用フォーマット・ISカレンダー・4半期サマリー・マーケティング用・Meta 広告の表・アクセス記録・マーケット情報・チームサマリーの市況情報 |
+| `ui/SortableTh.tsx` | 押すと並べ替える表の見出し（th）。並べ替えていない列は薄い ⇅、並べ替えている列は青の ▲▼。Enter・スペースでも押せる。見た目は呼ぶ側の th のクラスのまま（v2.2.355〜） | Meta 広告の表・アクセス記録・チームサマリーの市況情報 |
 | `ui/ControlCard.tsx` | 画面の上のタイトルと操作カード（顧客DB と同じ見た目。中は `<div className="m-1"><select className="target">`・`rk_btn`）。⚠️ 右端は Active users の小窓に隠れるので、件数などはタイトルの右（`extra`）に出す（v2.2.336〜）。v2.2.342〜 `title` は省略できる（メニューにある画面は共通のラベルが名前を出すので付けない） | ISカレンダー・4半期サマリー・インサイドセールス・マーケティング用・反響MAP |
 | `ui/PageLabel.tsx` | 画面の上の「見出し　メニュー名」と★（v2.2.342〜）。中身は menu/MenuPageLabel.tsx が menu_item から決める | 全画面（App.tsx） |
 | `ui/BookmarkStar.tsx` | ブックマークの★ボタン（登録済みは塗り・未登録は線。`tone` は light／dark） | 画面のラベル・左のメニュー |
@@ -90,5 +102,5 @@ Meta 広告（自社）の成果（v2.2.355〜）。
 | `ui/MonthRangeSelect.tsx` | 期間（開始月〜終了月）の2つの選択。新しい順・開始より前の終了は選べない。操作カード（rk_bar・dbk_bar）の中に置く（v2.2.343〜） | 全社報告用フォーマット・マーケティング用・反響MAP |
 | `ui/TagListInput.tsx` | 言葉を1つずつ「追加」してリストにする入力（候補つき・↑↓と Enter・札の「削除」）。`TagChips` は札を見せるだけ（v2.2.347〜）。`iconOf` で札の頭にアイコン（v2.2.348〜） | カレンダー（イベント内容・社内キャンペーン） |
 | `ui/contentIcons.ts` | イベント内容の言葉 → Font Awesome のアイコン（ギフト・抽選・お菓子・車…。当たらなければ星）。`contentIconOf` を `iconOf` に渡す（v2.2.348〜） | カレンダー（イベント内容・社内キャンペーン） |
-| `ui/SegmentToggle.tsx` | 2〜3択の切り替えボタン（選んでいるのは rk_btn、ほかは rk_btn_ghost。aria-pressed）。操作カードの中に置く（v2.2.344〜） | マーケティング用（相対評価／絶対評価） |
+| `ui/SegmentToggle.tsx` | 2〜3択の切り替えボタン（選んでいるのは rk_btn、ほかは rk_btn_ghost。aria-pressed）。操作カードの中に置く（v2.2.344〜） | マーケティング用（相対評価／絶対評価）・チームサマリーの市況情報 |
 | `ui/useOnceStyle.ts` | コンポーネントの CSS を `<head>` に1回だけ入れる（同じ部品を何個も出すとき用） | 上の4つ |
