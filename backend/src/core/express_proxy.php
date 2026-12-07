@@ -465,6 +465,8 @@ function expressProxyRequests(): array
         'team_summary_persona',
         // ⚠️ v2.2.355: チームサマリーの Meta 広告（GET。② だけ。features/teamSummary/meta.ts）
         'team_summary_meta',
+        // ⚠️ v2.2.356: チームサマリーの市況情報（GET。② だけ。features/teamSummary/market.ts）
+        'team_summary_market',
         // ⚠️ v2.2.336: ISカレンダーの1週間分（GET。② だけ。features/inside.ts）。⚠️ db.php の GET_ALLOWED_REQUESTS にも入れてある
         'inside_week',
         // ⚠️ v2.2.337: 4半期サマリー（GET。② だけ。features/quarterSummary/）。⚠️ db.php の GET_ALLOWED_REQUESTS にも入れてある
@@ -1102,6 +1104,8 @@ function expressProxyExclusive(): array
         'team_summary_persona',
         // ⚠️ v2.2.355: チームサマリーの Meta 広告（GET。② だけ。features/teamSummary/meta.ts）
         'team_summary_meta',
+        // ⚠️ v2.2.356: チームサマリーの市況情報（GET。② だけ）
+        'team_summary_market',
         // ⚠️ v2.2.336: ISカレンダーの1週間分（GET。② だけ）
         'inside_week',
         // ⚠️ v2.2.337: 4半期サマリー（GET。② だけ）

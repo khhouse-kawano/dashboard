@@ -139,13 +139,14 @@ export const TABLE: Record<Division, string> = { order: 'master_data', spec: 'ma
 /**
  * 期間に日付のどれかが入る顧客（⚠️ 反響推移と同じ。注文・建売とも show_dashboard = 1。建売の「重複を含める」は使わない）。
  * withMedium … 販促媒体の行の名前（顧客分析と同じ）も付ける
+ * extra … ほかに読む列（v2.2.356 市況情報 market.ts が住所を読む。例 "COALESCE(m.full_address, '') AS address"）
  */
-const loadCustomers = async (c: Ctx, withPersona: boolean, withMedium: boolean): Promise<Row[]> => {
+export const loadCustomers = async (c: Ctx, withPersona: boolean, withMedium: boolean, extra = ''): Promise<Row[]> => {
   const dateCond = anyMonthCondition(customerTrendSql(c.division).dateColumns.map((col) => `m.${col}`), c.months);
   const shopCond = c.shops === null ? '' : c.shops.length === 0 ? ' AND 1 = 0' : ` AND m.in_charge_store IN (${c.shops.map(() => '?').join(', ')})`;
   const medium = withMedium ? `, ${(await resolveTrendMedium(c.division === 'spec' ? 'kaeru' : 'order', false)).sql} AS medium_row` : '';
   const rows = await query<DynamicRow>(
-    `SELECT ${CUSTOMER_COLUMNS[c.division]}${withPersona ? `, ${PERSONA_COLUMNS}` : ''}${medium}
+    `SELECT ${CUSTOMER_COLUMNS[c.division]}${withPersona ? `, ${PERSONA_COLUMNS}` : ''}${medium}${extra ? `, ${extra}` : ''}
        FROM ${TABLE[c.division]} m
       WHERE m.show_dashboard = 1 AND ${dateCond.sql}${shopCond}`,
     [...dateCond.params, ...(c.shops ?? [])]

@@ -4,6 +4,8 @@ import { isMetaConfigured } from '../metaAds/importer';
 import { attributeConversions, touchedKeys } from '../tracking/conversions';
 import { contextOf } from './index';
 import type { Ctx } from './index';
+// ⚠️ v2.2.356 係の市は表 trade_area から読む（市況情報と同じ表。tradeArea.ts）
+import { loadTradeAreas } from './tradeArea';
 
 /**
  * チームサマリーの Meta 広告（v2.2.355。request team_summary_meta）。画面は shared/meta/MetaAdsTable.tsx（アクセス解析の詳細と同じ表）。
@@ -29,25 +31,18 @@ type Result = { httpStatus: number; body: Record<string, unknown> };
 /** shop_list.brand → meta_ad_items.brand */
 const BRAND_TO_META: Record<string, string> = { KH: 'kh', DJH: 'djh', なごみ: 'nagomi', PGH: 'pg', PG: 'pg', JH: 'jh', '2L': '2l', KHF: 'khf' };
 
-/** 建売の係ごとの市（2026-12-07 の指示。⚠️ 姶良市は 1係・2係の共通エリア） */
-const SPEC_AREAS: Record<string, string[]> = {
-  鹿児島1係: ['鹿児島市', '指宿市', '南さつま市', '姶良市'],
-  鹿児島2係: ['薩摩川内市', '出水市', '日置市', 'いちき串木野', '姶良市'],
-  鹿児島3係: ['曽於市', '霧島市', '鹿屋市', '都城市', '北諸県郡'],
-};
-
 /** 1つの店舗の突き合わせ（words が null ならブランドの広告すべて） */
 interface MetaTarget { shop: string; brand: string; words: string[] | null }
 
 const escapeLike = (s: string): string => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 /** 店舗 → 広告セット名に含まれていればよい言葉 */
-const targetOf = (division: Ctx['division'], shop: string, shopBrand: string): MetaTarget | null => {
+const targetOf = (division: Ctx['division'], shop: string, shopBrand: string, specAreas: Record<string, { areas: string[] }>): MetaTarget | null => {
   const brand = BRAND_TO_META[shopBrand];
   if (!brand) return null;
   const name = shop.startsWith(shopBrand) ? shop.slice(shopBrand.length) : shop;
   if (division === 'spec') {
-    if (SPEC_AREAS[name]) return { shop, brand, words: SPEC_AREAS[name] };
+    if (specAreas[name]) return { shop, brand, words: specAreas[name].areas };
     const base = name.replace(/係$/, '');
     return base === name || base === '' ? { shop, brand, words: [] } : { shop, brand, words: [base] };
   }
@@ -93,9 +88,10 @@ export const runTeamSummaryMeta = async (body: Record<string, unknown>): Promise
     [c.division === 'spec' ? '建売分譲事業' : '注文事業']
   );
   const brandOf = new Map(shopRows.map((r) => [String(r.shop), String(r.brand ?? '')]));
+  const specAreas = c.division === 'spec' && c.shops !== null ? await loadTradeAreas('spec') : {};
   const targets: MetaTarget[] = c.shops === null
     ? [...new Set(shopRows.map((r) => BRAND_TO_META[String(r.brand ?? '')]).filter(Boolean))].map((brand) => ({ shop: '', brand, words: null }))
-    : c.shops.map((s) => targetOf(c.division, s, brandOf.get(s) ?? '')).filter((t): t is MetaTarget => t !== null);
+    : c.shops.map((s) => targetOf(c.division, s, brandOf.get(s) ?? '', specAreas)).filter((t): t is MetaTarget => t !== null);
 
   const conds: string[] = [];
   const params: string[] = [];

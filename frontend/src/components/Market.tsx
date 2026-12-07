@@ -5,6 +5,15 @@ import MarketTable from './market/MarketTable';
 import { useMarketData } from './market/useMarketData';
 import { useMarketSummary } from './market/useMarketSummary';
 import type { MarketFilter, MarketRow } from './market/types';
+import DataLoading from '../shared/ui/DataLoading';
+
+/** 注意書き・警告・エラーの枠（v2.2.356。GoogleReview.tsx の注意書きと同じ見た目。接頭辞 mk_ は market/MarketTable.tsx と共通） */
+const MARKET_CSS = `
+.mk_note { font-size: 11px; color: #4b5563; background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 10px; padding: 8px 12px; margin-bottom: 12px; line-height: 1.7; }
+.mk_note b { color: #1f2937; }
+.mk_warn { font-size: 11px; color: #92400e; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 6px 10px; margin-bottom: 12px; }
+.mk_error { font-size: 13px; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 8px 12px; margin: 16px 0; }
+`;
 
 /**
  * 市況分析。
@@ -59,6 +68,8 @@ const Market: React.FC = () => {
   }, [data, filter.pref, filter.periodType]);
 
   const { rows } = useMarketSummary(data, filter);
+  const periods = data?.master.periods ?? [];
+  const monthRange = periods.length === 0 ? '—' : `${periods[0].replace('-', '/')}〜${periods[periods.length - 1].replace('-', '/')}`;
 
   // 絞り込みが変わって選択中の行が消えたら、モーダルを閉じる
   const selectedKey = selected?.key ?? null;
@@ -80,31 +91,27 @@ const Market: React.FC = () => {
           <MarketFilterBar master={data.master} filter={filter} onChange={setFilter} />
         )}
 
-        <div className="mb-4" style={{ fontSize: '11px' }}>
-          ※反響数、来場数、契約数は自社CRM（master_data / master_data_kaeru）より取得<br />
-          ※KHGの着工棟数は注文住宅⇒「受注完工【KHG】」、建売住宅⇒「かえるホーム工程表」より取得<br />
-          ※エリアごとの着工棟数、人口、世帯数はe-Statのデータベースより取得<br />
-          ※<strong>月次</strong>は2025/01〜2026/06。反響〜契約とエリア着工が両方そろうのはこの期間です<br />
-          ※<strong>年次</strong>は2011〜2024年。エリア着工とKHG着工のシェア推移を長期で見る用途です。
-          自社CRMの反響は2025年以降が大半のため、年次では反響・来場・契約の列がほぼ0になります<br />
-          ※<strong>人口・世帯数は経年比較の対象外</strong>です。期間を変えても同じ値を表示します
+        {/* ⚠️ v2.2.356 注意書きを枠に入れた（GoogleReview.tsx の注意書きの見た目。接頭辞 mk_）。月次の範囲は統計から出す */}
+        <style>{MARKET_CSS}</style>
+        <div className="mk_note">
+          <div>・<b>自社</b>の反響数・来場数・契約数は顧客台帳（注文・建売）から、着工棟数は注文住宅＝「受注完工【KHG】」、建売住宅＝「かえるホーム工程表」から数えています。</div>
+          <div>・<b>エリア全体（統計）</b>の着工棟数・人口・世帯数は e-Stat（政府の統計）の数です。</div>
+          <div>・<b>月次</b>は {monthRange}。反響〜契約とエリア全体の着工が両方そろうのはこの期間です。</div>
+          <div>・<b>年次</b>は2011〜2024年。エリア全体と自社の着工のシェアの推移を長く見る用です。自社の反響は2025年以降が大半のため、年次では反響・来場・契約の列がほぼ0になります。</div>
+          <div>・<b>人口・世帯数は経年比較の対象外</b>です。期間を変えても同じ値を表示します。</div>
         </div>
 
         {filter.periodType === 'year' && (
-          <div className="alert alert-warning py-2 mb-3" role="status" style={{ fontSize: '11px' }}>
+          <div className="mk_warn" role="status">
             年次表示です。反響・来場・契約はCRMに2025年以降のデータしか無いため、ほぼ0になります。
             着工棟数とKHGシェアの推移をご覧ください。
           </div>
         )}
 
-        {loading && (
-          <p className="text-center my-5" style={{ fontSize: '13px' }}>
-            <i className="fa-solid fa-rotate spinning me-2" />市況データを読み込んでいます...
-          </p>
-        )}
+        {loading && <DataLoading variant="block" label="市況データを読み込んでいます…" />}
 
         {error !== null && (
-          <div className="alert alert-danger my-4" role="alert" style={{ fontSize: '13px' }}>
+          <div className="mk_error" role="alert">
             {error}
           </div>
         )}

@@ -8,64 +8,15 @@
 import { useMemo } from 'react';
 import {
   AGE_BANDS,
-  ageBandLabel,
+  HOUSEHOLD_TYPES,
   type Gender,
   type MarketData,
   type MarketFilter,
   type MarketRow,
 } from './types';
-
-/** 住宅の建て方。「賃貸」は長屋建と共同住宅の合算。 */
-const HOUSE_KINDS = [
-  { label: '総数', types: ['総数'] },
-  { label: '一戸建', types: ['一戸建'] },
-  { label: '賃貸', types: ['長屋建', '共同住宅'] },
-] as const;
-
-/**
- * 家族類型を3つにまとめる。
- *
- * 元データは11区分あるが、11系列のグラフは色で見分けられない。
- * 「単身 / 夫婦のみ / 夫婦＋子」の3つに畳んでグラフにし、
- * 11区分の内訳は表で見せる。
- */
-const HOUSEHOLD_GROUPS = [
-  {
-    key: 'single' as const,
-    label: '単身',
-    members: ['one_person_under30', 'one_person_30_64', 'one_person_over65'] as const,
-  },
-  {
-    key: 'couple' as const,
-    label: '夫婦のみ',
-    members: ['wife_husband', 'wife_husband_over65'] as const,
-  },
-  {
-    key: 'withChild' as const,
-    label: '夫婦＋子',
-    members: [
-      'wife_husband_child_under3', 'wife_husband_child_3_5', 'wife_husband_child_6_9',
-      'wife_husband_child_10_17', 'wife_husband_child_18_24', 'wife_husband_child_over25',
-    ] as const,
-  },
-] as const;
-
-/** 表で見せる11区分のラベル */
-export const HOUSEHOLD_DETAIL_LABELS = {
-  one_person_under30: '30歳未満 単身',
-  one_person_30_64: '30〜64歳 単身',
-  one_person_over65: '65歳以上 単身',
-  wife_husband: '夫婦のみ',
-  wife_husband_over65: '夫婦のみ（65歳以上）',
-  wife_husband_child_under3: '夫婦＋子（0〜2歳）',
-  wife_husband_child_3_5: '夫婦＋子（3〜5歳）',
-  wife_husband_child_6_9: '夫婦＋子（6〜9歳）',
-  wife_husband_child_10_17: '夫婦＋子（10〜17歳）',
-  wife_husband_child_18_24: '夫婦＋子（18〜24歳）',
-  wife_husband_child_over25: '夫婦＋子（25歳以上）',
-} as const;
-
-export type HouseholdDetailKey = keyof typeof HOUSEHOLD_DETAIL_LABELS;
+// ⚠️ v2.2.356 建て方・家族類型のまとめ方・ピラミッドの形は shared/market/marketData.ts（チームサマリーの市況情報と同じ）
+import { HOUSE_KINDS, toHouseholds, toPyramid } from '../../shared/market/marketData';
+import type { HouseholdDetailRow, HouseholdGroupRow, HouseholdType, PyramidRow } from '../../shared/market/marketData';
 
 export type MarketDetail = {
   /** 反響〜契約の推移。注文と建売で別系列 */
@@ -79,11 +30,11 @@ export type MarketDetail = {
   /** KHGシェアの推移。分母が0の期間は null にして線を切る */
   shareTrend: { period: string; order: number | null; spec: number | null }[];
   /** 人口ピラミッド。男は負値にして左へ伸ばす */
-  pyramid: { age: string; male: number; female: number; total: number }[];
+  pyramid: PyramidRow[];
   /** 世帯構成（3グループ × 建て方） */
-  householdGroups: { kind: string; single: number; couple: number; withChild: number }[];
+  householdGroups: HouseholdGroupRow[];
   /** 世帯構成の内訳表（11区分 × 建て方） */
-  householdDetail: { key: HouseholdDetailKey; label: string; values: Record<string, number> }[];
+  householdDetail: HouseholdDetailRow[];
 };
 
 export const useMarketDetail = (
@@ -222,16 +173,12 @@ export const useMarketDetail = (
 
     const male = findPopulation('男');
     const female = findPopulation('女');
-    const total = findPopulation('計');
 
-    // 上が高齢になるよう逆順にする（人口ピラミッドの慣習）
-    const pyramid = [...AGE_BANDS].reverse().map((band) => ({
-      age: ageBandLabel(band),
-      // 男を負値にして中央から左へ伸ばす。表示時に絶対値へ戻す。
-      male: -(male?.[band] ?? 0),
-      female: female?.[band] ?? 0,
-      total: total?.[band] ?? 0,
-    }));
+    // 上が高齢・男は負値（toPyramid。チームサマリーの市況情報と同じ形）
+    const pyramid = toPyramid(
+      AGE_BANDS.map((band) => male?.[band] ?? 0),
+      AGE_BANDS.map((band) => female?.[band] ?? 0)
+    );
 
     // ---- 世帯構成 ----
     // 県全域行（area='-'）があるのでそれをそのまま使う。
@@ -251,32 +198,15 @@ export const useMarketDetail = (
         return types.includes(record.type);
       });
 
-    const householdGroups = HOUSE_KINDS.map((kind) => {
-      const records = breakdownFor(kind.types);
-      const sum = (members: readonly string[]) =>
-        records.reduce(
-          (acc, record) =>
-            acc + members.reduce((inner, key) => inner + ((record as unknown as Record<string, number>)[key] ?? 0), 0),
-          0
-        );
-      return {
-        kind: kind.label,
-        single: sum(HOUSEHOLD_GROUPS[0].members),
-        couple: sum(HOUSEHOLD_GROUPS[1].members),
-        withChild: sum(HOUSEHOLD_GROUPS[2].members),
-      };
-    });
-
-    const householdDetail = (Object.keys(HOUSEHOLD_DETAIL_LABELS) as HouseholdDetailKey[]).map((key) => {
-      const values: Record<string, number> = {};
-      for (const kind of HOUSE_KINDS) {
-        values[kind.label] = breakdownFor(kind.types).reduce(
-          (acc, record) => acc + ((record as unknown as Record<string, number>)[key] ?? 0),
-          0
-        );
-      }
-      return { key, label: HOUSEHOLD_DETAIL_LABELS[key], values };
-    });
+    // 住宅の種類ごとに家族類型を足し上げてから、3グループと11区分にする（toHouseholds）
+    const byType: Record<string, Partial<Record<HouseholdType, number>>> = {};
+    for (const type of HOUSE_KINDS.flatMap((kind) => kind.types)) {
+      const records = breakdownFor([type]);
+      byType[type] = Object.fromEntries(
+        HOUSEHOLD_TYPES.map((key) => [key, records.reduce((acc, record) => acc + (record[key] ?? 0), 0)])
+      );
+    }
+    const { groups: householdGroups, detail: householdDetail } = toHouseholds(byType);
 
     return {
       funnelTrend: [...funnelByPeriod.values()],
@@ -287,6 +217,3 @@ export const useMarketDetail = (
       householdDetail,
     };
   }, [data, filter.periodType, filter.section, filter.shop, row]);
-
-export const HOUSE_KIND_LABELS = HOUSE_KINDS.map((k) => k.label);
-export { HOUSEHOLD_GROUPS };

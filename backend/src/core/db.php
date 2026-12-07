@@ -53,6 +53,8 @@ const GET_ALLOWED_REQUESTS = [
     'team_summary_options', 'team_summary_medium', 'team_summary_campaign', 'team_summary_monthly', 'team_summary_staff', 'team_summary_persona',
     // ⚠️ v2.2.355 チームサマリーの Meta 広告（② 専用）
     'team_summary_meta',
+    // ⚠️ v2.2.356 チームサマリーの市況情報（② 専用）
+    'team_summary_market',
     // ⚠️ v2.2.336 ISカレンダーの1週間分（② 専用。予備は POST の inside:list）
     'inside_week',
     // ⚠️ v2.2.337 4半期サマリー（② 専用。予備は POST の company・customerTrend）
