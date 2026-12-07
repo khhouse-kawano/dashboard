@@ -22,9 +22,11 @@ import type { MapCategory } from './queries';
  *                 actual（チームサマリー。order・spec だけ）… 実績日起算（teamSummary/kpi.ts の counts）。lead＝総反響・interview＝来場・contract＝契約
  *   from・to      'YYYY-MM'（どちらも省略可。basis=actual は省略で今の期）
  *   medium・brand・shop・contractType・incomeFrom・incomeTo（basis=register）／section・shop（basis=actual）
+ * 応答：{ status, total, points: [lat, lng][], areas: { name, count }[], center?: [lat, lng] }
+ *   ⚠️ center は shop を指定し、shop_list にその店舗の座標（lat・lng）があるときだけ（v2.2.353〜。地図をその位置から開く）
  *
  * ⚠️⚠️ basis=register の絞り込みは、v2.2.351 まで画面（Map*.tsx）が行っていたものをそのまま写している。
- *   ⚠️ 画面の予備（② に届かないとき。frontend/src/shared/map/leadMapFilter.ts）も同じ判定。片方だけ直さないこと。
+ *   ⚠️ 画面の予備（② に届かないとき。frontend/src/shared/map/leadMapApi.ts の filterMapRows）も同じ判定。片方だけ直さないこと。
  *   ⚠️ 「lead」は「来場にも契約にも進んでいない反響だけ」（ボタンの名前は全反響。2026-12-07 に今のままと決定）。
  * ⚠️ 期間は反響日の「-」を「/」にした先頭7文字で比べる（v2.2.351 までは日付で比べていた）。
  *   ⚠️ 期間を選んだら、反響日が 'YYYY/MM' の形でない行（空・NULL・取り込みの見出しの「反響日時」など）は入れない。
@@ -50,7 +52,7 @@ const categoryOf = (v: unknown): MapCategory | null => {
 };
 
 // ---------------------------------------------------------------------------
-// 判定（⚠️ 画面の予備 leadMapFilter.ts と同じ）
+// 判定（⚠️ 画面の予備 leadMapApi.ts の filterMapRows と同じ）
 // ---------------------------------------------------------------------------
 
 const isTruthy = (val: string | undefined) => {
@@ -182,14 +184,39 @@ const pointsByActual = async (category: MapCategory, body: Body): Promise<Result
   return { httpStatus: 200, body: summarize(rows) };
 };
 
-export const runMapPoints = async (body: Body): Promise<Result> => {
-  const category = categoryOf(body.division);
-  if (category === null) return bad('事業の指定が正しくありません');
-  if (!PHASES.includes(text(body.phase) as MapPhase)) return bad('フェーズの指定が正しくありません');
+/**
+ * 店舗の位置（shop_list.lat・lng。v2.2.353〜）。座標が無い店舗・読めなかったときは null。
+ * ⚠️ 読めなくても地図は出す（① の SQL で列を足す前に ② が上がっても止めない）。
+ */
+const shopCenter = async (shop: string): Promise<[number, number] | null> => {
+  try {
+    const rows = await query<DynamicRow>(
+      'SELECT lat, lng FROM shop_list WHERE shop = ? AND lat IS NOT NULL AND lng IS NOT NULL LIMIT 1', [shop]);
+    if (rows.length === 0) return null;
+    const lat = Number(rows[0].lat);
+    const lng = Number(rows[0].lng);
+    return Number.isNaN(lat) || Number.isNaN(lng) ? null : [lat, lng];
+  } catch (e) {
+    console.error('[map_points] 店舗の位置を読めませんでした:', e);
+    return null;
+  }
+};
+
+const pointsOf = async (category: MapCategory, body: Body): Promise<Result> => {
   const basis = text(body.basis) || 'register';
   if (basis === 'register') return pointsByRegister(category, body);
   if (basis === 'actual') return pointsByActual(category, body);
   return bad('数え方の指定が正しくありません');
+};
+
+export const runMapPoints = async (body: Body): Promise<Result> => {
+  const category = categoryOf(body.division);
+  if (category === null) return bad('事業の指定が正しくありません');
+  if (!PHASES.includes(text(body.phase) as MapPhase)) return bad('フェーズの指定が正しくありません');
+  const shop = text(body.shop);
+  const [result, center] = await Promise.all([pointsOf(category, body), shop ? shopCenter(shop) : Promise.resolve(null)]);
+  // ⚠️ 店舗を選んでいて、その店舗に座標があれば center（画面は地図をそこへ移す）
+  return result.httpStatus === 200 && center ? { ...result, body: { ...result.body, center } } : result;
 };
 
 // ---------------------------------------------------------------------------

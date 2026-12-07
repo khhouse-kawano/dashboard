@@ -7,6 +7,7 @@ import { fmtNum, fmtPct, fmtYen, useSortable } from './teamSummaryRules';
  * ⚠️ 見出しを押すと並べ替える（もう一度押すと逆）。先頭の行が合計のときは pinFirst で固定する。
  * ⚠️ 読み込み中は表の場所に DataLoading を出す（真っ白で待たせない）。
  * ⚠️ v2.2.348 lastKey を渡すと、数の列の下に前の年の数と増減を出す（販促媒体ごとの昨対。行の r[lastKey] に同じキーの数がある）。
+ * ⚠️ v2.2.353 率の列（歩留まり）も、前の年より良ければ右に緑の上向き矢印、悪ければ赤の下向き矢印。下に前の年の率と差（pt）。
  */
 export type Column = { key: string; label: string; kind: 'num' | 'pct' | 'yen'; group?: boolean; title?: string };
 
@@ -45,6 +46,22 @@ export const lastYearText = (now: unknown, last: unknown): string | null => {
     if (typeof now !== 'number' || last === 0) return `昨年 ${last.toLocaleString()}`;
     const pct = Math.round(((now - last) / last) * 100);
     return `昨年 ${last.toLocaleString()}・${pct > 0 ? '+' : ''}${pct}%`;
+};
+
+/**
+ * 歩留まり（率）の昨対（v2.2.353）。前の年より良ければ up、悪ければ down、同じ・どちらかが出ないときは矢印なし。
+ * ⚠️ 率は ② が小数1桁に丸めた値（ratesOf）。差は pt（ポイント）で出す。
+ */
+export const lastYearRate = (now: unknown, last: unknown): { text: string; dir: 'up' | 'down' | null; title: string } | null => {
+    if (typeof last !== 'number') return null;
+    if (typeof now !== 'number') return { text: `昨年 ${fmtPct(last)}`, dir: null, title: '' };
+    const diff = Math.round((now - last) * 10) / 10;
+    const pt = `${diff > 0 ? '+' : ''}${diff.toFixed(1)}pt`;
+    return {
+        text: `昨年 ${fmtPct(last)}・${pt}`,
+        dir: diff > 0 ? 'up' : diff < 0 ? 'down' : null,
+        title: `昨年 ${fmtPct(last)} → 今年 ${fmtPct(now)}（${pt}）`,
+    };
 };
 
 /** 0件は薄く（数字があるところに目が行くように） */
@@ -88,11 +105,18 @@ const KpiTable: React.FC<Props> = ({ nameKey, nameLabel, columns, rows, loading,
                         <tr key={`${String(r[nameKey])}-${i}`} className={pinFirst && i === 0 ? 'ts_total' : best !== undefined && r[nameKey] === best ? 'ts_best' : ''}>
                             <td title={String(r[nameKey])}>{String(r[nameKey])}{best !== undefined && r[nameKey] === best && <span className="ts_badge ms-1">契約率トップ</span>}</td>
                             {columns.map((c) => {
-                                const lastText = lastKey && c.kind === 'num' ? lastYearText(r[c.key], (r[lastKey] as Record<string, unknown> | undefined)?.[c.key]) : null;
+                                const lastVal = lastKey ? (r[lastKey] as Record<string, unknown> | undefined)?.[c.key] : undefined;
+                                const lastText = lastKey && c.kind === 'num' ? lastYearText(r[c.key], lastVal) : null;
+                                const lastRate = lastKey && c.kind === 'pct' ? lastYearRate(r[c.key], lastVal) : null;
                                 return (
-                                    <td key={c.key} className={cellClass(c, r[c.key])}>
+                                    <td key={c.key} className={cellClass(c, r[c.key])} title={lastRate?.title || undefined}>
                                         {cell(c, r[c.key])}
+                                        {lastRate?.dir && (
+                                            <i className={`fa-solid ${lastRate.dir === 'up' ? 'fa-arrow-up' : 'fa-arrow-down'} ts_trend is_${lastRate.dir}`}
+                                                role="img" aria-label={lastRate.dir === 'up' ? '昨年より良い' : '昨年より悪い'} />
+                                        )}
                                         {lastText && <span className="ts_last">{lastText}</span>}
+                                        {lastRate && <span className="ts_last">{lastRate.text}</span>}
                                     </td>
                                 );
                             })}

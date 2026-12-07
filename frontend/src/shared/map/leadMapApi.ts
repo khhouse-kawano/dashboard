@@ -22,7 +22,8 @@ import type { GatewayParams } from '../hooks/useGatewayGet';
 export type MapPhase = 'lead' | 'interview' | 'contract';
 export type MapDivision = 'order' | 'spec' | 'used';
 export type MapArea = { name: string; count: number };
-export type MapPoints = { status: 'ok'; total: number; points: [number, number][]; areas: MapArea[] };
+/** ⚠️ center：shop を指定し、その店舗に座標があるときだけ（v2.2.353〜。地図をそこから開く）。予備（filterMapRows）には無い */
+export type MapPoints = { status: 'ok'; total: number; points: [number, number][]; areas: MapArea[]; center?: [number, number] };
 
 /** フェーズの色（ピン・クラスター・ボタンの丸）。⚠️ v2.2.351 までの地図と同じ（緑・青・赤） */
 export const PHASE_COLORS: Record<MapPhase, { fill: string; border: string }> = {

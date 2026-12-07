@@ -215,7 +215,7 @@ const TeamSummary: React.FC = () => {
                         <div className="ts_card" id="ts_medium">
                             <div className="ts_card_head">
                                 <span className="ts_card_title">販促媒体ごと</span>
-                                <span className="ts_note">件数と率は実績日起算（率の分母は総反響）。件数の下は前の年の同じ月の数と増減。広告費と単価は反響日起算（「顧客分析」と同じ）{division === 'spec' ? '。建売の次アポ単価は「顧客分析」に次アポが無いため出しません' : ''}</span>
+                                <span className="ts_note">件数と率は実績日起算（率の分母は総反響）。件数の下は前の年の同じ月の数と増減。率の右の矢印は前の年より良い（緑の上向き）・悪い（赤の下向き）。広告費と単価は反響日起算（「顧客分析」と同じ）{division === 'spec' ? '。建売の次アポ単価は「顧客分析」に次アポが無いため出しません' : ''}</span>
                             </div>
                             <KpiTable nameKey="medium" nameLabel="販促媒体" columns={MEDIUM_COLUMNS} rows={medium.data?.rows ?? null} loading={medium.loading} error={medium.error} pinFirst lastKey="last" />
                         </div>
