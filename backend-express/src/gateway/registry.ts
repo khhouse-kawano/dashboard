@@ -147,6 +147,7 @@ import {
   runTeamSummaryCampaign, runTeamSummaryMedium, runTeamSummaryMonthly, runTeamSummaryOptions, runTeamSummaryPersona, runTeamSummaryStaff,
 } from '../features/teamSummary';
 import { runTeamSummaryMeta } from '../features/teamSummary/meta';
+import { runTeamSummaryMarket } from '../features/teamSummary/market';
 import {
   runInquiryUpdateBeforeSurvey,
   runInquiryUpdateDuplicate,
@@ -3644,6 +3645,7 @@ const TEAM_SUMMARY: [string, string, (body: Record<string, unknown>) => Promise<
   ['team_summary_persona', 'チームサマリー：ペルソナ（年代・総予算・年収・重視項目）ごとの歩留まり', runTeamSummaryPersona],
   // ⚠️ v2.2.355 Meta 広告（課・店舗の広告セットを店舗名で LIKE。features/teamSummary/meta.ts）
   ['team_summary_meta', 'チームサマリー：Meta 広告の費用・表示・クリック・着地・CV（広告ごと）', runTeamSummaryMeta],
+  ['team_summary_market', 'チームサマリー：市況情報（商圏の市町村ごとの人口・世帯・着工と自社の反響・来場・契約・着工）', runTeamSummaryMarket],
 ];
 for (const [request, summary, run] of TEAM_SUMMARY) {
   register({

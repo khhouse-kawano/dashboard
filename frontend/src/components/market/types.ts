@@ -5,23 +5,15 @@
  * 受け取った直後に api.ts で数値へ寄せるため、ここでの型は変換後の形とする。
  */
 
+// ⚠️ v2.2.356 5歳階級・世帯の家族類型は shared/market/marketData.ts へ移した（チームサマリーの市況情報と同じものを使う）
+import { AGE_BANDS, ageBandLabel, HOUSEHOLD_TYPES } from '../../shared/market/marketData';
+import type { AgeBand, HouseholdType } from '../../shared/market/marketData';
+
+export { AGE_BANDS, ageBandLabel, HOUSEHOLD_TYPES };
+export type { AgeBand, HouseholdType };
+
 /** 一覧の1行を成す集計単位 */
 export type AreaScope = 'pref' | 'area';
-
-/** 5歳階級の人口列。表示順に並べる。 */
-export const AGE_BANDS = [
-  'age_0_4', 'age_5_9', 'age_10_14', 'age_15_19', 'age_20_24',
-  'age_25_29', 'age_30_34', 'age_35_39', 'age_40_44', 'age_45_49',
-  'age_50_54', 'age_55_59', 'age_60_64', 'age_65_69', 'age_70_74',
-  'age_75_79', 'age_80_84', 'age_85_89', 'age_90_94', 'age_95_99',
-  'age_100_',
-] as const;
-
-export type AgeBand = (typeof AGE_BANDS)[number];
-
-/** 「0~4」のような表示用ラベル */
-export const ageBandLabel = (band: AgeBand): string =>
-  band === 'age_100_' ? '100~' : band.replace('age_', '').replace('_', '~');
 
 export type Gender = '計' | '男' | '女';
 
@@ -57,16 +49,6 @@ export type Households = {
   more_two_people: number;
   live_together: number;
 };
-
-/** 世帯数内訳の家族類型。円グラフの系列と対応する。 */
-export const HOUSEHOLD_TYPES = [
-  'one_person_under30', 'one_person_30_64', 'one_person_over65',
-  'wife_husband', 'wife_husband_over65',
-  'wife_husband_child_under3', 'wife_husband_child_3_5', 'wife_husband_child_6_9',
-  'wife_husband_child_10_17', 'wife_husband_child_18_24', 'wife_husband_child_over25',
-] as const;
-
-export type HouseholdType = (typeof HOUSEHOLD_TYPES)[number];
 
 /** 世帯数の内訳。Households と同じく経年比較の対象外。 */
 export type HouseholdsBreakdown = {

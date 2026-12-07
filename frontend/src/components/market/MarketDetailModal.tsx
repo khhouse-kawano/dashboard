@@ -1,33 +1,31 @@
 import React, { useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
-import Table from 'react-bootstrap/Table';
 import Tab from 'react-bootstrap/Tab';
 import Tabs from 'react-bootstrap/Tabs';
 import {
-  Bar,
-  BarChart,
   CartesianGrid,
   Legend,
   Line,
   LineChart,
-  ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
+// ⚠️ v2.2.356 グラフの色・枠・人口ピラミッド・世帯構成は shared/market/（チームサマリーの市況情報と同じ部品）
 import {
   CATEGORY_COLOR,
   FUNNEL_COLOR,
-  GENDER_COLOR,
-  HOUSEHOLD_GROUP_COLOR,
   INK,
   axisTick,
   formatCount,
   formatShare,
   legendStyle,
   tooltipStyle,
-} from './chartTheme';
-import { HOUSE_KIND_LABELS, useMarketDetail } from './useMarketDetail';
+} from '../../shared/market/chartTheme';
+import ChartBlock from '../../shared/market/ChartBlock';
+import PopulationPyramid from '../../shared/market/PopulationPyramid';
+import HouseholdBreakdown from '../../shared/market/HouseholdBreakdown';
+import { useMarketDetail } from './useMarketDetail';
 import type { CategorySummary, MarketData, MarketFilter, MarketRow } from './types';
 
 /**
@@ -94,26 +92,6 @@ const SummaryTiles: React.FC<{ title: string; summary: CategorySummary; color: s
       <StatTile label="KHG着工" value={formatCount(summary.construction)} />
       <StatTile label="エリア着工" value={formatCount(summary.areaConstruction)} />
       <StatTile label="KHGシェア" value={formatShare(summary.share)} accent={color} />
-    </div>
-  </div>
-);
-
-/** グラフ1枚ぶんの枠。見出しと高さの指定を1か所にまとめる。 */
-const ChartBlock: React.FC<{
-  title: string;
-  note?: string;
-  height?: number;
-  children: React.ReactElement;
-}> = ({ title, note, height = 260, children }) => (
-  <div className="mb-4">
-    <div style={{ fontSize: '12px', fontWeight: 600, color: INK.primary }}>{title}</div>
-    {note !== undefined && (
-      <div style={{ fontSize: '10px', color: INK.muted }}>{note}</div>
-    )}
-    <div style={{ width: '100%', height: `${height}px`, marginTop: '6px' }}>
-      <ResponsiveContainer width="100%" height="100%">
-        {children}
-      </ResponsiveContainer>
     </div>
   </div>
 );
@@ -261,90 +239,8 @@ const MarketDetailModal: React.FC<Props> = ({ data, filter, row, onClose }) => {
                   人口・世帯数は経年比較の対象外です。期間を変えても同じ値を表示します。
                 </div>
 
-                <ChartBlock title="人口ピラミッド" note="左が男性、右が女性" height={480}>
-                  <BarChart
-                    data={detail.pyramid}
-                    layout="vertical"
-                    stackOffset="sign"
-                    margin={{ top: 4, right: 16, bottom: 0, left: 8 }}
-                    barCategoryGap={2}
-                  >
-                    <CartesianGrid stroke={INK.grid} horizontal={false} />
-                    <XAxis
-                      type="number"
-                      tick={axisTick}
-                      tickLine={false}
-                      axisLine={{ stroke: INK.grid }}
-                      tickFormatter={(v: number) => formatCount(Math.abs(v))}
-                    />
-                    <YAxis
-                      type="category"
-                      dataKey="age"
-                      tick={axisTick}
-                      tickLine={false}
-                      axisLine={false}
-                      width={44}
-                      interval={0}
-                    />
-                    <Tooltip
-                      {...tooltipStyle}
-                      formatter={(v: number, name: string) => [formatCount(Math.abs(v)), name]}
-                      labelFormatter={(label: string) => `${label}歳`}
-                    />
-                    <Legend wrapperStyle={legendStyle} iconType="square" iconSize={10} />
-                    <Bar dataKey="male" name="男性" fill={GENDER_COLOR.male} stackId="pyramid" />
-                    <Bar dataKey="female" name="女性" fill={GENDER_COLOR.female} stackId="pyramid" />
-                  </BarChart>
-                </ChartBlock>
-
-                <ChartBlock
-                  title="世帯構成"
-                  note="賃貸は長屋建と共同住宅の合算。内訳は下表を参照"
-                  height={220}
-                >
-                  <BarChart
-                    data={detail.householdGroups}
-                    layout="vertical"
-                    margin={{ top: 4, right: 16, bottom: 0, left: 8 }}
-                    barGap={2}
-                  >
-                    <CartesianGrid stroke={INK.grid} horizontal={false} />
-                    <XAxis type="number" tick={axisTick} tickLine={false} axisLine={{ stroke: INK.grid }} tickFormatter={(v: number) => formatCount(v)} />
-                    <YAxis type="category" dataKey="kind" tick={axisTick} tickLine={false} axisLine={false} width={52} />
-                    <Tooltip {...tooltipStyle} formatter={(v: number) => formatCount(v)} />
-                    <Legend wrapperStyle={legendStyle} iconType="square" iconSize={10} />
-                    <Bar dataKey="single" name="単身" fill={HOUSEHOLD_GROUP_COLOR.single} radius={[0, 3, 3, 0]} />
-                    <Bar dataKey="couple" name="夫婦のみ" fill={HOUSEHOLD_GROUP_COLOR.couple} radius={[0, 3, 3, 0]} />
-                    <Bar dataKey="withChild" name="夫婦＋子" fill={HOUSEHOLD_GROUP_COLOR.withChild} radius={[0, 3, 3, 0]} />
-                  </BarChart>
-                </ChartBlock>
-
-                {/* グラフでは3つに畳んでいるので、11区分の実数はここで見せる */}
-                <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
-                  世帯構成の内訳
-                </div>
-                <Table bordered striped size="sm" style={{ fontSize: '11px' }}>
-                  <thead>
-                    <tr>
-                      <th>家族類型</th>
-                      {HOUSE_KIND_LABELS.map((kind) => (
-                        <th key={kind} className="text-end">{kind}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {detail.householdDetail.map((entry) => (
-                      <tr key={entry.key}>
-                        <td>{entry.label}</td>
-                        {HOUSE_KIND_LABELS.map((kind) => (
-                          <td key={kind} className="text-end">
-                            {formatCount(entry.values[kind] ?? 0)}
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </Table>
+                <PopulationPyramid data={detail.pyramid} />
+                <HouseholdBreakdown groups={detail.householdGroups} detail={detail.householdDetail} />
               </Tab>
             </Tabs>
           </>
