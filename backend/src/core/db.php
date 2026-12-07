@@ -65,6 +65,8 @@ const GET_ALLOWED_REQUESTS = [
     'event_list_page',
     // ⚠️ v2.2.351 左のメニューの「よく使う画面」（② 専用。予備は無い。届かなければ出さないだけ）
     'frequent_screens',
+    // ⚠️ v2.2.352 反響MAP（座標・エリア別の件数／選択肢。② 専用。予備は POST の map）
+    'map_points', 'map_options',
     // ⚠️ v2.2.339 左のメニュー・ユーザーごとの画面の状態（② 専用。保存の user_state_save は POST なのでここには入れない）
     'menu_items', 'user_state',
     // ⚠️ v2.2.342 ブックマーク（② 専用。登録の bookmark_save は POST なのでここには入れない）
