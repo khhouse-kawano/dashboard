@@ -27,7 +27,8 @@ export const LEAD_MAP_CSS = `
                border-bottom: 1px solid #e5e7eb; padding: 7px 10px; text-align: left; white-space: nowrap; }
 .lm_table th:last-child, .lm_table td:last-child { text-align: right; white-space: nowrap; }
 .lm_table td { border-bottom: 1px solid #f1f5f9; padding: 6px 10px; font-variant-numeric: tabular-nums; }
-.lm_table td:first-child { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* ⚠️ エリア名は残りの幅だけを使い、入りきらなければ … にする（width: 100% と max-width: 0 の組。件数の列を切らない。v2.2.353） */
+.lm_table td:first-child { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lm_table tr:hover > td { background: #f8fafc; }
 .lm_bar { display: inline-block; height: 6px; border-radius: 3px; margin-right: 6px; vertical-align: middle; opacity: .75; }
 .lm_empty { padding: 18px 10px; text-align: center; color: #6b7280; }
