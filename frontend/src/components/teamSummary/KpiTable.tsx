@@ -8,13 +8,14 @@ import { fmtNum, fmtPct, fmtYen, useSortable } from './teamSummaryRules';
  * ⚠️ 読み込み中は表の場所に DataLoading を出す（真っ白で待たせない）。
  * ⚠️ v2.2.348 lastKey を渡すと、数の列の下に前の年の数と増減を出す（販促媒体ごとの昨対。行の r[lastKey] に同じキーの数がある）。
  * ⚠️ v2.2.353 率の列（歩留まり）も、前の年より良ければ右に緑の上向き矢印、悪ければ赤の下向き矢印。下に前の年の率と差（pt）。
+ * ⚠️ v2.2.354 数の列のうち trend の列（来場・次アポ）にも、前の年より多ければ緑の ⇧、少なければ赤の ⇩。矢印は ⇧ ⇩ の文字（太く見せる。2026-12-07 の指示）。
  */
-export type Column = { key: string; label: string; kind: 'num' | 'pct' | 'yen'; group?: boolean; title?: string };
+export type Column = { key: string; label: string; kind: 'num' | 'pct' | 'yen'; group?: boolean; title?: string; trend?: boolean };
 
 export const KPI_COLUMNS: Column[] = [
     { key: 'register', label: '総反響', kind: 'num' },
-    { key: 'interview', label: '来場', kind: 'num' },
-    { key: 'appointment', label: '次アポ', kind: 'num' },
+    { key: 'interview', label: '来場', kind: 'num', trend: true },
+    { key: 'appointment', label: '次アポ', kind: 'num', trend: true },
     { key: 'contract', label: '契約', kind: 'num' },
     { key: 'interviewRate', label: '来場率', kind: 'pct', group: true, title: '来場 ÷ 総反響' },
     { key: 'appointmentRate', label: '次アポ率', kind: 'pct', title: '次アポ ÷ 総反響' },
@@ -64,6 +65,23 @@ export const lastYearRate = (now: unknown, last: unknown): { text: string; dir: 
     };
 };
 
+type Trend = { dir: 'up' | 'down' | null; title: string };
+
+/** 数の昨対の向き（v2.2.354。来場・次アポ）。多ければ up、少なければ down。⚠️ 前の年が 0 でも今年が多ければ up */
+export const lastYearCount = (now: unknown, last: unknown): Trend | null => {
+    if (typeof now !== 'number' || typeof last !== 'number') return null;
+    const diff = now - last;
+    return {
+        dir: diff > 0 ? 'up' : diff < 0 ? 'down' : null,
+        title: `昨年 ${last.toLocaleString()} → 今年 ${now.toLocaleString()}（${diff > 0 ? '+' : ''}${diff.toLocaleString()}）`,
+    };
+};
+
+/** 昨対の矢印（v2.2.354 から ⇧ ⇩ の文字。良い＝緑・悪い＝赤） */
+const TrendArrow: React.FC<{ dir: 'up' | 'down' | null | undefined }> = ({ dir }) => (dir ? (
+    <span className={`ts_trend is_${dir}`} role="img" aria-label={dir === 'up' ? '昨年より良い' : '昨年より悪い'}>{dir === 'up' ? '⇧' : '⇩'}</span>
+) : null);
+
 /** 0件は薄く（数字があるところに目が行くように） */
 const cellClass = (c: Column, v: unknown): string => [c.group ? 'ts_group' : '', c.kind === 'num' && v === 0 ? 'ts_zero' : ''].join(' ').trim();
 
@@ -108,13 +126,12 @@ const KpiTable: React.FC<Props> = ({ nameKey, nameLabel, columns, rows, loading,
                                 const lastVal = lastKey ? (r[lastKey] as Record<string, unknown> | undefined)?.[c.key] : undefined;
                                 const lastText = lastKey && c.kind === 'num' ? lastYearText(r[c.key], lastVal) : null;
                                 const lastRate = lastKey && c.kind === 'pct' ? lastYearRate(r[c.key], lastVal) : null;
+                                const lastCount = lastKey && c.kind === 'num' && c.trend ? lastYearCount(r[c.key], lastVal) : null;
+                                const trend = lastRate ?? lastCount;
                                 return (
-                                    <td key={c.key} className={cellClass(c, r[c.key])} title={lastRate?.title || undefined}>
+                                    <td key={c.key} className={cellClass(c, r[c.key])} title={trend?.title || undefined}>
                                         {cell(c, r[c.key])}
-                                        {lastRate?.dir && (
-                                            <i className={`fa-solid ${lastRate.dir === 'up' ? 'fa-arrow-up' : 'fa-arrow-down'} ts_trend is_${lastRate.dir}`}
-                                                role="img" aria-label={lastRate.dir === 'up' ? '昨年より良い' : '昨年より悪い'} />
-                                        )}
+                                        <TrendArrow dir={trend?.dir} />
                                         {lastText && <span className="ts_last">{lastText}</span>}
                                         {lastRate && <span className="ts_last">{lastRate.text}</span>}
                                     </td>

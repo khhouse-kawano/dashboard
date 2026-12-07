@@ -41,8 +41,8 @@ export const TS_CSS = `
 .ts_table td.ts_zero { color: #cbd5e1; }
 /* v2.2.348 昨対（販促媒体ごと）。数の下に小さく */
 .ts_table .ts_last { display: block; font-size: 10px; font-weight: 500; color: #9ca3af; line-height: 1.2; }
-/* v2.2.353 歩留まりの昨対の矢印（良い＝緑の上向き・悪い＝赤の下向き） */
-.ts_table .ts_trend { margin-left: 4px; font-size: 10px; }
+/* v2.2.353 歩留まりの昨対の矢印（良い＝緑の上向き・悪い＝赤の下向き）。v2.2.354 来場・次アポにも。⇧ ⇩ の文字を太く大きめに */
+.ts_table .ts_trend { margin-left: 4px; font-size: 15px; font-weight: 700; line-height: 1; vertical-align: -1px; }
 .ts_table .ts_trend.is_up { color: #16a34a; }
 .ts_table .ts_trend.is_down { color: #dc2626; }
 .ts_table tr.ts_best > td { background: #eff6ff; }
