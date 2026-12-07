@@ -36,6 +36,7 @@ const REQUEST_AUTH_PUBLIC = [
     'housing_bazar_entry',
     'kagosuma_entry',
     'member_entry',
+    'member_address_backfill',
     'myhomes_entry',
     'tochishinchaku_entry',
     'homes_sale_assessment_entry',

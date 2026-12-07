@@ -405,6 +405,8 @@ function expressProxyRequests(): array
         // -----------------------------------------------------------------
         'owners_house_application_list',
         'owners_house_application_import',
+        // ⚠️ v2.2.355 会員登録の住所に建物名を足す（GAS MemberAddressBackfill。合い言葉。② だけ。features/memberEntry/addressBackfill.ts）
+        'member_address_backfill',
         // v2.2.283 新規。オーナーズハウス・モデルハウスの物件（ownershouse）の一覧・1件。読み取り・認証なし。⚠️ ① に PHP ハンドラは無い（② だけ）
         'owners_house_list',
         'owners_house_detail',
@@ -461,6 +463,8 @@ function expressProxyRequests(): array
         'team_summary_monthly',
         'team_summary_staff',
         'team_summary_persona',
+        // ⚠️ v2.2.355: チームサマリーの Meta 広告（GET。② だけ。features/teamSummary/meta.ts）
+        'team_summary_meta',
         // ⚠️ v2.2.336: ISカレンダーの1週間分（GET。② だけ。features/inside.ts）。⚠️ db.php の GET_ALLOWED_REQUESTS にも入れてある
         'inside_week',
         // ⚠️ v2.2.337: 4半期サマリー（GET。② だけ。features/quarterSummary/）。⚠️ db.php の GET_ALLOWED_REQUESTS にも入れてある
@@ -1038,6 +1042,8 @@ function expressProxyExclusive(): array
         // -----------------------------------------------------------------
         'owners_house_application_list',
         'owners_house_application_import',
+        // ⚠️ v2.2.355 会員登録の住所に建物名を足す（GAS MemberAddressBackfill。合い言葉。② だけ。features/memberEntry/addressBackfill.ts）
+        'member_address_backfill',
         // v2.2.283 新規。オーナーズハウス・モデルハウスの物件（ownershouse）の一覧・1件。読み取り・認証なし。⚠️ ① に PHP ハンドラは無い（② だけ）
         'owners_house_list',
         'owners_house_detail',
@@ -1094,6 +1100,8 @@ function expressProxyExclusive(): array
         'team_summary_monthly',
         'team_summary_staff',
         'team_summary_persona',
+        // ⚠️ v2.2.355: チームサマリーの Meta 広告（GET。② だけ。features/teamSummary/meta.ts）
+        'team_summary_meta',
         // ⚠️ v2.2.336: ISカレンダーの1週間分（GET。② だけ）
         'inside_week',
         // ⚠️ v2.2.337: 4半期サマリー（GET。② だけ）

@@ -21,6 +21,8 @@
 //     （福岡県 → KH久留米店 を追加。存在しない「DJH八代店」「2L出水店」を使わない）
 //   - 退会の通知・氏名が読めないメール・連絡先が無いメールは送らない
 //   - 送信の結果（成功・登録済み・失敗）をログに残す
+//   - v2.2.355 KH・なごみ・JH も「ビル名・建物名・番号」を住所の後ろにつなげる（以前は 2L だけ）。
+//     過去の分は MemberAddressBackfill.gs（MEMBERaddressBackfill）で補った
 // =====================================================================
 
 /** ② のゲートウェイ */
@@ -52,6 +54,8 @@ const MEMBER_BRANDS = [
       '年齢': 'age',
       'ご住所': 'address',
       '町村・番地': 'street',
+      // ⚠️ v2.2.355 建物名も住所に入れる（以前は読んでいなかった）
+      'ビル名・建物名・番号': 'building',
       '何を見て「国分ハウジング」お知りになりましたか？': 'medium',
       '新しいお住まいのご希望': 'wish',
       'ご希望の土地のエリア': 'area',
@@ -94,6 +98,8 @@ const MEMBER_BRANDS = [
       '年齢': 'age',
       'ご住所': 'address',
       '町村・番地': 'street',
+      // ⚠️ v2.2.355 建物名も住所に入れる（フォームに欄があれば。無ければ空のまま）
+      'ビル名・建物名・番号': 'building',
       '何を見て「なごみ工務店」お知りになりましたか？': 'medium',
       '新しいお住まいのご希望': 'wish',
       'ご希望の土地のエリア': 'area',
@@ -111,6 +117,8 @@ const MEMBER_BRANDS = [
       '電話番号': 'mobile',
       'メールアドレス': 'mail',
       'ご住所': 'address',
+      // ⚠️ v2.2.355 建物名も住所に入れる（フォームに欄があれば。無ければ空のまま）
+      'ビル名・建物名・番号': 'building',
       'ジャスフィーホームを知ったきっかけ': 'medium',
       'ご希望の土地のエリアを教えてください': 'area',
       'ご質問・ご相談等': 'question'
@@ -513,6 +521,22 @@ function memberFormatDate(date, pattern) {
 }
 
 /**
+ * 住所と郵便番号（⚠️ MemberAddressBackfill.gs も使う）。
+ * ⚠️ 2L は項目が分かれて届く。他は「ご住所（〒＋都道府県市区町村）」＋「町村・番地」＋「ビル名・建物名・番号」（v2.2.355〜）。
+ *   例：〒8614301 熊本県宇城市 ／ 豊野町糸石2966 ／ 豊野仮設団地5-2 → 熊本県宇城市豊野町糸石2966豊野仮設団地5-2
+ */
+function memberBuildAddress(config, v) {
+  if (config.brand === '2L') {
+    return {
+      zip: memberToHalfWidth(String(v.zip || '').replace(/[〒\-ー－\s]/g, '')),
+      address: [v.pref, v.city, v.street, v.building].join('').trim()
+    };
+  }
+  const split = memberSplitZip(v.address);
+  return { zip: split[0], address: (split[1] + (v.street || '') + (v.building || '')).trim() };
+}
+
+/**
  * 1通のメールから送る内容を作る。⚠️ 送らないメールは null（理由をログに出す）。
  */
 function memberBuildPayload(config, subject, body, date) {
@@ -529,16 +553,9 @@ function memberBuildPayload(config, subject, body, date) {
   if (name === '') return { skip: 'お名前が読めない' };
   if (mail === '' && mobile === '') return { skip: 'メールも電話も無い' };
 
-  // ⚠️ 2L は項目が分かれて届く。他は「ご住所（〒＋都道府県市区町村）」＋「町村・番地」
-  let zip = memberToHalfWidth(String(v.zip || '').replace(/[〒\-ー－\s]/g, ''));
-  let address = '';
-  if (config.brand === '2L') {
-    address = [v.pref, v.city, v.street, v.building].join('').trim();
-  } else {
-    const split = memberSplitZip(v.address);
-    zip = split[0];
-    address = (split[1] + (v.street || '')).trim();
-  }
+  const built = memberBuildAddress(config, v);
+  const zip = built.zip;
+  const address = built.address;
 
   const remarks = [
     ['年齢', v.age],

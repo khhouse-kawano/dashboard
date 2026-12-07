@@ -6,7 +6,7 @@ import EditShop from './system/EditShop';
 import UploadLoan from './system/UploadLoan';
 import SecurityLog from './system/SecurityLog';
 import SyncLog from './system/SyncLog';
-import AccessLog from './system/AccessLog';
+import AccessLog from '../accessLog/AccessLog';
 import SharedReports from './system/SharedReports';
 import BudgetTable from './system/BudgetTable';
 import CallStatusSettings from './system/CallStatusSettings';
