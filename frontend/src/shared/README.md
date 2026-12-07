@@ -53,7 +53,7 @@
 | `market/marketData.ts` | 5歳階級（`AGE_BANDS`・`ageBandLabel`）・世帯の家族類型（`HOUSEHOLD_TYPES`・グループと内訳の名前）・住宅の種類（`HOUSE_KINDS`）と、人口ピラミッド・世帯の内訳の行を作る `toPyramid`・`toHouseholds` | マーケット情報・チームサマリーの市況情報 |
 | `market/ChartBlock.tsx` | 見出しつきのグラフの枠 | マーケット情報・チームサマリーの市況情報 |
 | `market/PopulationPyramid.tsx` | 人口ピラミッド（男女・5歳階級）。`height` を変えられる | マーケット情報・チームサマリーの市況情報 |
-| `market/HouseholdBreakdown.tsx` | 世帯の家族類型のグラフと11行の表（接頭辞 `hb_`） | マーケット情報・チームサマリーの市況情報 |
+| `market/HouseholdBreakdown.tsx` | 世帯の家族類型のグラフと11行の表（接頭辞 `hh_`。⚠️ `hb_` は ui/HintBubble.tsx が使っている） | マーケット情報・チームサマリーの市況情報 |
 
 ## meta
 
