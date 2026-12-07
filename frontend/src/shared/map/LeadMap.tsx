@@ -20,6 +20,7 @@ import { LEAD_MAP_CSS } from './leadMapStyle';
  * ⚠️ 読み込み中は前の点を薄く残し、上に「データ取得中」を出す（地図が真っ白にならない）。
  * ⚠️ toolbar：地図の枠の見出しの右に置くもの（MapPhaseToggle など）。
  * ⚠️ 座標の無いお客様は地図に出ない（件数とエリア別集計には入る。v2.2.351 までと同じ）。
+ * ⚠️ 応答に center（選んでいる店舗の位置。shop_list.lat・lng）があれば、地図をそこへ移して寄せる（v2.2.353〜）。無ければ九州の位置。
  *
  * @example
  *   <LeadMap data={map.data} loading={map.loading} error={map.error} phase={phase}
@@ -37,6 +38,8 @@ type Props = {
 };
 
 const INITIAL_CENTER: google.maps.LatLngLiteral = { lat: 31.584172816548488, lng: 130.7938207962173 };
+/** 店舗の位置へ移したときの拡大（⚠️ 初めは九州が見える 10） */
+const SHOP_ZOOM = 12;
 const MAP_ID = '4b6e2e3028fa3ddba1806a73';
 const AREA_PAGE = 20;
 
@@ -90,6 +93,19 @@ const LeadMap: React.FC<Props> = ({ data, loading, error, phase, toolbar, height
         })().catch((e) => console.error('反響MAP のピンを描けませんでした:', e));
         return () => { cancelled = true; };
     }, [ready, data]);
+
+    // 店舗の位置へ移す（v2.2.353〜）。⚠️ 店舗が変わったときだけ（フェーズ・期間を変えても、利用者が動かした位置のまま）。
+    //   ⚠️ 店舗を外したとき（center 無し）は動かさない。覚えた位置は消す（同じ店舗を選び直したらまた移る）
+    const centerKey = data?.center ? data.center.join(',') : '';
+    const movedTo = useRef('');
+    useEffect(() => {
+        const map = mapRef.current;
+        if (data && !data.center) movedTo.current = '';
+        if (!ready || !map || !data?.center || movedTo.current === centerKey) return;
+        movedTo.current = centerKey;
+        map.setCenter({ lat: data.center[0], lng: data.center[1] });
+        map.setZoom(SHOP_ZOOM);
+    }, [ready, centerKey, data]);
 
     // ⚠️ 画面を離れたらクラスターを外す
     useEffect(() => () => { clustererRef.current?.setMap(null); clustererRef.current = null; }, []);

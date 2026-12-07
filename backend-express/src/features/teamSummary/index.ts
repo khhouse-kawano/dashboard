@@ -212,7 +212,8 @@ export const runTeamSummaryMedium = async (body: Body): Promise<Result> => {
       medium: isTotal ? '合計' : r.medium,
       ...withRates(kpi),
       // ⚠️ v2.2.348 昨対（前の年の同じ月の 総反響・来場・次アポ・契約）。⚠️ 媒体の行の並びは今年の顧客分析のまま
-      last: countAll(c.division, isTotal ? lastCustomers : lastByMedium.get(r.medium) ?? [], last.inPeriod),
+      //   ⚠️ v2.2.353 率（来場率・次アポ率・契約率）も足した（画面が歩留まりの右に前年との比べの矢印を出す）
+      last: withRates(countAll(c.division, isTotal ? lastCustomers : lastByMedium.get(r.medium) ?? [], last.inPeriod)),
       adSpend: r.adSpend,
       leadUnit: unit(r, 'leadUnitPrice'),
       interviewUnit: unit(r, 'visitsUnitPrice'),
