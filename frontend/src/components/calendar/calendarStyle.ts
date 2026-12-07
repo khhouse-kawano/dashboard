@@ -85,6 +85,17 @@ export const CALENDAR_CSS = `
 .cal_contents_btn:hover { background: #eff6ff; }
 .cal_contents_btn:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
 .cal_contents_link { font-size: 11px; white-space: nowrap; padding-top: 3px; }
+/* v2.2.354 その日のイベントのモーダルを広く（人数・詳細の列を戻したため。反響集計のモーダルは今のまま） */
+.modal-dialog.cal_modal_wide { max-width: min(96vw, 1680px); }
+/* v2.2.354 詳細の 🔍（メモか URL が入っていれば右上に青い点） */
+.cal_note_btn { position: relative; border: none; background: none; color: #2563eb; padding: 2px 6px; cursor: pointer; }
+.cal_note_btn:hover { color: #1d4ed8; }
+.cal_note_btn:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; border-radius: 4px; }
+.cal_note_dot { position: absolute; top: 0; right: 0; width: 6px; height: 6px; border-radius: 50%; background: #2563eb; }
+.cal_add_hint { font-size: 11px; color: #9ca3af; text-align: center; }
+/* v2.2.354 詳細の吹き出し（SearchBox.css の event_note）。⚠️ 見出しの中に置くので、見出しの「折り返さない・小さい文字」を打ち消し、欄を縦に並べる */
+.cal_modal_table thead .event_note { white-space: normal; text-align: left; font-size: 12px; font-weight: 400; color: #1f2937; }
+.cal_modal_table .event_note .event_textarea, .cal_modal_table .event_note .event_url { display: block; box-sizing: border-box; }
 
 /* モーダル（その日のイベント・反響集計） */
 .cal_modal_title { font-size: 14px; font-weight: 700; color: #1f2937; }

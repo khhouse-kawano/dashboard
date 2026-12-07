@@ -69,6 +69,8 @@ type CalendarListItem = {
 type CalendarList = CalendarListItem[][];
 type Response = { id: number, shop: string, event: string, date: string, count: number, category: string, url: string, note: string };
 type ModalList = { id: number, startDate: string, endDate: string, category: string, title: string, flag: number, shop: string, reserved: number, url: string, note: string, contents?: string | null };
+/** 人数の区分（reserved_calendar.category）。reserved＝総新規（新規来場者）・new＝有効新規・next＝次アポ・registered＝管理客 */
+type CountKey = 'reserved' | 'new' | 'next' | 'registered';
 type Customer = { register: string, reserve: string, shop: string, contract: string, section: string, second_reserve: string };
 
 const EMPTY_EVENT: ResponseChange = {
@@ -130,6 +132,8 @@ const Company = () => {
     /** v2.2.348 イベント内容を直している行（id）と、その内容（足す・消すたびに保存する） */
     const [editingId, setEditingId] = useState<number | null>(null);
     const [editContents, setEditContents] = useState<string[]>([]);
+    /** v2.2.354 詳細の吹き出しを開いているイベント（メモ・URL を直す）。null は閉じている */
+    const [noteEvent, setNoteEvent] = useState<ModalList | null>(null);
     /** v2.2.347 社内キャンペーン（表示中の月。calendar_month の campaign）と、そのモーダル */
     const [campaigns, setCampaigns] = useState<InternalCampaign[]>([]);
     const [campaignDay, setCampaignDay] = useState('');
@@ -390,6 +394,7 @@ const Company = () => {
     const modalOpen = async (date: number) => {
         setModalDay(date);
         setEditingId(null);
+        setNoteEvent(null);
         setShow(true);
     };
 
@@ -482,16 +487,41 @@ const Company = () => {
         }
     };
 
-    /** イベントの URL を直す（v2.2.348。行の「編集」。⚠️ 欄を離れたときに、変わっていれば保存） */
-    const saveUrl = async (id: number, url: string, before: string) => {
-        if (url.trim() === before) return;
+    /**
+     * イベントのメモ・URL を直す（v2.2.348 は URL だけ。v2.2.354 から詳細の吹き出しで両方）。⚠️ 欄を離れたときに、変わっていれば保存。
+     * ⚠️ 1つずつ id を付けて送る（v2.2.347 までの詳細は changeEvent が送ったあと id を空に戻すので、メモのあと URL を直すと id 無しで送っていた）。
+     */
+    const saveEventText = async (id: number, key: 'note' | 'url', value: string, before: string) => {
+        const next = value.trim();
+        if (next === (before ?? '').trim()) return;
         try {
-            const response = await apiClient.post('', { id, url: url.trim(), request: 'calendar_change', roll: 'calendar_change', requestArray: ['url'] });
+            const response = await apiClient.post('', { id, [key]: next, request: 'calendar_change', roll: 'calendar_change', requestArray: [key] });
             setCalendar(response.data);
             setModalOriginalList(response.data);
+            setNoteEvent((prev) => (prev && prev.id === id ? { ...prev, [key]: next } : prev));
         } catch (error) {
-            console.error('イベントの URL の保存に失敗しました:', error);
-            alert('URL を保存できませんでした。時間をおいてもう一度試してください。');
+            console.error(`イベントの${key === 'note' ? 'メモ' : ' URL '}の保存に失敗しました:`, error);
+            alert(`${key === 'note' ? 'メモ' : 'URL'} を保存できませんでした。時間をおいてもう一度試してください。`);
+        }
+    };
+
+    /**
+     * イベントの人数（総新規・有効新規・次アポ・管理客）を保存する（v2.2.354。① calendar_change の roll response_change）。⚠️ 欄を離れたときに、変わっていれば保存。
+     * ⚠️ v2.2.347 までは changeEvent（eventData にためて送り、送ったあと空に戻す）だったので、保存が返る前に次の欄へ入れると、その値が消えていた。
+     *   ⚠️ 1つずつ、店舗・イベント名・日付を付けて送る。
+     */
+    const saveCount = async (m: ModalList, date: string, key: CountKey, value: string, before: number) => {
+        const n = Math.max(0, Math.floor(Number(value) || 0));
+        if (n === before) return;
+        try {
+            const response = await apiClient.post('', {
+                id: m.id, title: m.title, shop: m.shop, date, [key]: n,
+                request: 'calendar_change', roll: 'response_change', requestArray: [key],
+            });
+            setOriginalResponse(response.data);
+        } catch (error) {
+            console.error('イベントの人数の保存に失敗しました:', error);
+            alert('人数を保存できませんでした。時間をおいてもう一度試してください。');
         }
     };
 
@@ -754,7 +784,7 @@ const Company = () => {
                 }
                 {loading && <div className="cal_loading"><DataLoading label="データ取得中…" /></div>}
             </div>
-            <Modal show={show} onHide={modalClose} size={summary ? 'lg' : 'xl'} className="cal_modal">
+            <Modal show={show} onHide={modalClose} size={summary ? 'lg' : 'xl'} className="cal_modal" dialogClassName={summary ? undefined : 'cal_modal_wide'}>
                 <Modal.Header closeButton>
                     <Modal.Title className="cal_modal_title">{summary ? `${targetMonth.replace('/', '年')}月 反響集計` : `${targetMonth}/${String(modalDay + 1).padStart(2, '0')} のイベント`}</Modal.Title>
                 </Modal.Header>
@@ -806,8 +836,29 @@ const Company = () => {
                                         <th>タイトル</th>
                                         <th>開始日</th>
                                         <th>終了日</th>
-                                        {/* ⚠️ v2.2.348 総新規・有効新規・次アポ・管理客・詳細の列はなくした（2026-12-04 の指示）。人数の記録（reserved_calendar）は店舗表示・反響集計で使うので残す */}
                                         <th>イベント内容</th>
+                                        {/* ⚠️ v2.2.348 で外した 総新規・有効新規・次アポ・管理客・詳細 を、v2.2.354 でイベント内容の右に戻した（2026-12-07 の指示） */}
+                                        <th>総新規</th>
+                                        <th>有効新規</th>
+                                        <th>次アポ</th>
+                                        <th>管理客</th>
+                                        <th className='position-relative'>詳細
+                                            {noteEvent && (
+                                                <div className="event_note" key={noteEvent.id} role="dialog" aria-label={`${noteEvent.title} の詳細`}>
+                                                    <div className="text-center mt-3 text-dark">イベント詳細</div>
+                                                    <textarea className='target event_textarea' defaultValue={noteEvent.note} placeholder='イベント詳細' aria-label="イベント詳細"
+                                                        onBlur={(e) => void saveEventText(noteEvent.id, 'note', e.target.value, noteEvent.note)}></textarea>
+                                                    <input type="text" className='target event_url' defaultValue={noteEvent.url} placeholder='URL' aria-label="イベントのページの URL"
+                                                        onBlur={(e) => void saveEventText(noteEvent.id, 'url', e.target.value, noteEvent.url)} />
+                                                    {noteEvent.url && <div className="w-100 d-flex align-items-center justify-content-center mt-3">
+                                                        <button type="button" className="rk_btn" onClick={() => window.open(noteEvent.url, '_blank')}>リンクへ移動</button>
+                                                    </div>}
+                                                    <div className="w-100 d-flex align-items-center justify-content-center mt-3">
+                                                        <button type="button" className="rk_btn rk_btn_ghost" onClick={() => setNoteEvent(null)}>閉じる</button>
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </th>
                                         <th>変更</th>
                                     </tr>
                                 </thead>
@@ -817,6 +868,15 @@ const Company = () => {
                                         map((m, index) => {
                                             const isPermanent = m.title === '常設EV・モデル見学';
                                             const editing = editingId === m.id;
+                                            // ⚠️ v2.2.354 人数（v2.2.347 までと同じ）。常設EV（先頭の行）はすべての店舗の人数、ほかはそのイベントの店舗の人数
+                                            const date = `${targetMonth.replace('/', '-')}-${String(modalDay + 1).padStart(2, '0')}`;
+                                            const base = response.filter(r => (index > 0 ? r.shop === m.shop : true) && r.date === date && r.event === m.title);
+                                            const countOf = (category: string) => base.find(r => r.category === category)?.count ?? 0;
+                                            const countCell = (key: CountKey, label: string) => (
+                                                <td style={{ textAlign: targetShop ? 'center' : 'right' }}>
+                                                    <input type="number" min="0" className='target calendar_count' defaultValue={countOf(key)} aria-label={`${m.title} の${label}`}
+                                                        onBlur={(e) => void saveCount(m, date, key, e.target.value, countOf(key))} /></td>
+                                            );
                                             return (
                                                 <tr key={m.id} className='align-middle'>
                                                     <td>{index + 1}</td>
@@ -841,15 +901,13 @@ const Company = () => {
                                                             endDate: e.target.value
                                                         }))}
                                                         onBlur={changeEvent} /> : ''}</td>
-                                                    {/* ⚠️ v2.2.348 イベント内容（アイコンつきの札）。「編集」でその行に入力と URL の欄を開く */}
+                                                    {/* ⚠️ v2.2.348 イベント内容（アイコンつきの札）。「編集」でその行に入力の欄を開く。⚠️ v2.2.354 URL を直す欄は詳細の吹き出しに戻した */}
                                                     <td className="cal_contents_cell">
                                                         {isPermanent ? null : editing ? (
                                                             <div className="cal_contents_edit">
                                                                 <TagListInput value={editContents} onChange={(next) => void saveContents(m.id, next)} iconOf={contentIconOf}
                                                                     suggestions={contentsSuggest.suggestions} label="イベント内容" placeholder="例 Amazonギフトカード20,000円分" />
-                                                                <div className="d-flex align-items-center mt-2" style={{ gap: 6 }}>
-                                                                    <input type="text" className="target event_url" placeholder="イベントのページの URL" aria-label="イベントのページの URL" defaultValue={m.url}
-                                                                        onBlur={(e) => void saveUrl(m.id, e.target.value, m.url)} />
+                                                                <div className="d-flex align-items-center mt-2">
                                                                     <button type="button" className="rk_btn rk_btn_ghost" onClick={() => setEditingId(null)}>閉じる</button>
                                                                 </div>
                                                             </div>
@@ -863,6 +921,19 @@ const Company = () => {
                                                                     <i className="fa-solid fa-pen" /> 編集</button>
                                                                 {m.url && <a className="cal_contents_link" href={m.url} target="_blank" rel="noreferrer" title={m.url}><i className="fa-solid fa-up-right-from-square" /> ページ</a>}
                                                             </div>
+                                                        )}
+                                                    </td>
+                                                    {countCell('reserved', '総新規')}
+                                                    {countCell('new', '有効新規')}
+                                                    {countCell('next', '次アポ')}
+                                                    {countCell('registered', '管理客')}
+                                                    {/* ⚠️ v2.2.354 詳細（メモ・URL）。🔍 で見出しの吹き出しを開く。⚠️ 常設EV は登録したイベントではないので出さない */}
+                                                    <td className='text-center'>
+                                                        {!isPermanent && (
+                                                            <button type="button" className="cal_note_btn" aria-label={`${m.title} の詳細`} title={m.note || m.url ? '詳細（入力あり）' : '詳細'}
+                                                                onClick={() => setNoteEvent(m)}>
+                                                                <i className="fa-solid fa-magnifying-glass"></i>{(m.note || m.url) && <span className="cal_note_dot" aria-hidden="true" />}
+                                                            </button>
                                                         )}
                                                     </td>
                                                     <td className='text-center cal_link is_danger' onClick={() => deleteEvent(m.id)} >{m.title !== '常設EV・モデル見学' && <><i className="fa-solid fa-trash"></i> 削除</>}</td>
@@ -897,6 +968,8 @@ const Company = () => {
                                                 <label htmlFor="allShop" className='ms-2'>全店舗へ展開</label>
                                             </div>
                                         </td>
+                                        {/* ⚠️ v2.2.354 人数・詳細は登録したあとにその行で入れる */}
+                                        <td colSpan={5} className="cal_add_hint">人数・詳細は登録したあとに入れます</td>
                                         <td className='text-center'><button type="button" className="rk_btn" onClick={addEvent}><i className="fa-solid fa-file-pen"></i> 保存</button></td>
                                     </tr>}
                                 </tbody>
