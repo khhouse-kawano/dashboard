@@ -51,6 +51,9 @@ services:
       - owners-house-img:/data/owners_house
       # ⚠️ v2.2.338: 流入の地域の表（DB-IP の日本の行だけ。② が月に1回作る。消えても次の起動で作り直す）
       - geoip-data:/data/geoip
+      # ⚠️ v2.2.361: Google 広告のサービスアカウントの鍵（VPS の ./secrets/google-ads/key.json。chmod 600）。読み取り専用。
+      #   ⚠️ 鍵が無ければ Google 広告の取り込みをしないだけ（起動は止まらない）。⚠️ フォルダごとつなぐ（ファイルを直接つなぐと、無いときに Docker がフォルダを作ってしまう）
+      - ./secrets/google-ads:/run/secrets/google-ads:ro
     environment:
       - NODE_ENV=production
       - PORT=3001
@@ -198,6 +201,15 @@ services:
       # ⚠️ どちらかが空なら取り込みをしない（起動は止まらない。アクセス解析の Meta の数字が出ないだけ）。
       - META_ACCESS_TOKEN=${META_ACCESS_TOKEN:-}
       - META_AD_ACCOUNTS=${META_AD_ACCOUNTS:-}
+
+      # Google 広告のクリック情報（gclid）の取り込み（v2.2.361。features/googleAds/）。
+      #
+      # ⚠️ 開発者トークンは 2026-09 に廃止されたので要らない。認証は上の volumes の鍵（サービスアカウント）。
+      # ⚠️ GOOGLE_ADS_LOGIN_CUSTOMER_ID：MCC（国分ハウジンググループ）の ID。
+      # ⚠️ GOOGLE_ADS_ACCOUNTS：「ブランドキー:広告アカウントID」をカンマでつなぐ（例 kh:532-899-1468,khf:943-531-4784）。
+      # ⚠️ 値は .env.prod に書く。⚠️ GOOGLE_ADS_ACCOUNTS が空か鍵が無ければ取り込みをしない（起動は止まらない）。
+      - GOOGLE_ADS_LOGIN_CUSTOMER_ID=${GOOGLE_ADS_LOGIN_CUSTOMER_ID:-}
+      - GOOGLE_ADS_ACCOUNTS=${GOOGLE_ADS_ACCOUNTS:-}
     depends_on:
       ssh-tunnel:
         condition: service_started

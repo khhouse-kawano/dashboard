@@ -10,6 +10,8 @@ import apiClient from '../../utils/apiClient';
  *   1. 顧客ID（khg_vid）が一致する着地  2. 無ければ gclid などのクリックIDが一致する着地
  * ⚠️ 顧客ID（khg_vid）は tracker.js が訪問者全員に振る（2026-10-20 の追加指示。MA で使う）。⚠️ サイト（ドメイン）ごとの ID。
  * ⚠️ 流入元・キャンペーンは反響に保存されていないので、landing_params から読み取って出す。
+ * ⚠️ v2.2.361 gclid が Google 広告の API から取り込んだクリックにあれば、キャンペーン名・広告グループ・キーワードを出す
+ *   （② googleAds/clicks.ts。いまは PURE GROWTH の広告だけ。約90日前より古いクリックは無い）。
  * ─────────────────────────────────────────────
  */
 
@@ -34,6 +36,31 @@ const PARAM_LABEL: Record<string, string> = {
     flyer: 'flyer（チラシ）',
 };
 
+/** Google 広告のクリック情報（② googleAds/clicks.ts の GoogleClick） */
+interface GoogleClick {
+    clickDate: string;
+    campaign: string;
+    adGroup: string;
+    keyword: string;
+    matchType: string;
+    device: string;
+    network: string;
+}
+
+const MATCH_TYPE_LABEL: Record<string, string> = { EXACT: '完全一致', PHRASE: 'フレーズ一致', BROAD: '部分一致' };
+const DEVICE_LABEL: Record<string, string> = { MOBILE: 'スマホ', DESKTOP: 'パソコン', TABLET: 'タブレット', CONNECTED_TV: 'テレビ' };
+const NETWORK_LABEL: Record<string, string> = {
+    SEARCH: '検索', SEARCH_PARTNERS: '検索パートナー', CONTENT: 'ディスプレイ', YOUTUBE: 'YouTube', YOUTUBE_SEARCH: 'YouTube', YOUTUBE_WATCH: 'YouTube', MIXED: 'P-MAX など',
+};
+
+/** キーワード（マッチタイプ） */
+const keywordText = (g: GoogleClick): string =>
+    g.keyword ? `${g.keyword}${MATCH_TYPE_LABEL[g.matchType] ? `（${MATCH_TYPE_LABEL[g.matchType]}）` : ''}` : '';
+
+/** 検索・スマホ などの補足 */
+const clickNote = (g: GoogleClick): string =>
+    [NETWORK_LABEL[g.network] ?? '', DEVICE_LABEL[g.device] ?? ''].filter((v) => v !== '').join('・');
+
 interface Touch {
     id: number;
     createdAt: string;
@@ -42,6 +69,7 @@ interface Touch {
     params: Record<string, string>;
     landingUrl: string;
     referrer: string;
+    google: GoogleClick | null;
 }
 
 interface Result {
@@ -51,6 +79,7 @@ interface Result {
     source: string;
     campaign: string;
     matchedBy: 'khg_vid' | 'click_id' | null;
+    googleClick: GoogleClick | null;
     touches: Touch[];
     limit: number;
 }
@@ -127,6 +156,18 @@ const TrackingTouches: React.FC<Props> = ({ inquiryId, customerName, onClose }) 
                             </div>
                         </div>
 
+                        {result.googleClick && (
+                            <>
+                                <div className="tt_section">Google 広告（反響と一緒に届いたクリック）<span className="tt_how">広告の管理画面から取り込んだ情報</span></div>
+                                <dl className="tt_params tt_google">
+                                    <dt>キャンペーン</dt><dd>{result.googleClick.campaign || '—'}</dd>
+                                    <dt>広告グループ</dt><dd>{result.googleClick.adGroup || '—'}</dd>
+                                    <dt>キーワード</dt><dd>{keywordText(result.googleClick) || '—'}</dd>
+                                    <dt>クリックした日</dt><dd>{result.googleClick.clickDate}{clickNote(result.googleClick) ? `（${clickNote(result.googleClick)}）` : ''}</dd>
+                                </dl>
+                            </>
+                        )}
+
                         {landingKeys.length > 0 && (
                             <>
                                 <div className="tt_section">反響と一緒に届いた広告の情報</div>
@@ -161,7 +202,11 @@ const TrackingTouches: React.FC<Props> = ({ inquiryId, customerName, onClose }) 
                                                 <td className="tt_date">{t.createdAt}</td>
                                                 <td>{t.site}</td>
                                                 <td>{t.source}{t.params.utm_medium ? <div className="tt_sub">{t.params.utm_medium}</div> : null}</td>
-                                                <td>{t.params.utm_campaign ?? t.params.gad_campaignid ?? ''}</td>
+                                                <td>
+                                                    {t.google?.campaign || t.params.utm_campaign || t.params.gad_campaignid || ''}
+                                                    {t.google?.adGroup ? <div className="tt_sub">広告グループ：{t.google.adGroup}</div> : null}
+                                                    {t.google && keywordText(t.google) ? <div className="tt_sub">キーワード：{keywordText(t.google)}</div> : null}
+                                                </td>
                                                 <td className="tt_url">{t.landingUrl}{t.referrer && <div className="tt_sub">参照元：{t.referrer}</div>}</td>
                                             </tr>
                                         ))}
@@ -196,6 +241,7 @@ const CSS = `
 .tt_params { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; margin: 0; font-size: 12px; }
 .tt_params dt { color: #6b7280; font-weight: 400; }
 .tt_params dd { margin: 0; word-break: break-all; font-family: ui-monospace, Consolas, monospace; font-size: 11px; }
+.tt_google dd { font-family: inherit; font-size: 12px; }
 .tt_table_wrap { border: 1px solid #e5e7eb; border-radius: 10px; overflow: auto; }
 .tt_table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; }
 .tt_table th { position: sticky; top: 0; background: #f8fafc; border-bottom: 1px solid #e5e7eb; padding: 7px 10px; font-size: 11px; color: #4b5563; white-space: nowrap; }
