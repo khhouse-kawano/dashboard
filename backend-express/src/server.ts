@@ -3,6 +3,7 @@ import { env } from './config/env';
 import { closePool, pingDatabase } from './db/pool';
 import { failInterruptedJobs } from './features/aiAnalysis/job';
 import { startMetaAdsScheduler } from './features/metaAds/scheduler';
+import { startGoogleAdsScheduler } from './features/googleAds/scheduler';
 import { startCvMatch } from './features/tracking/cvMatch';
 import { startGeoipScheduler } from './features/tracking/geoip';
 import { startTrackingMaintenance } from './features/tracking/maintenance';
@@ -40,6 +41,8 @@ const bootstrap = async (): Promise<void> => {
 
     // Meta 広告（自社）の成果の自動取り込み（v2.2.203。.env に無ければ何もしない）
     startMetaAdsScheduler();
+    // Google 広告のクリック情報（gclid）の自動取り込み（v2.2.361。鍵のファイルか GOOGLE_ADS_ACCOUNTS が無ければ何もしない）
+    startGoogleAdsScheduler();
     // アクセス解析の表の整理（v2.2.203。消さない顧客ID の追加・閲覧の古い行の削除）
     startTrackingMaintenance();
     // 流入の地域の表（v2.2.338。起動時に読む。本番は1日に1回、30日より古ければ DB-IP から取り直す。⚠️ 例外を外に出さない作り）

@@ -73,6 +73,24 @@ export const env = {
     .filter((a) => a.brand !== '' && /^(act_)?\d+$/.test(a.id)),
 
   /**
+   * Google 広告のクリック情報（gclid）の取り込み（v2.2.361。features/googleAds/）。
+   * ⚠️ 開発者トークンは 2026-09 に廃止されたので要らない。⚠️ 認証はサービスアカウントの鍵（JSON）。
+   * ⚠️ GOOGLE_ADS_KEY_FILE：鍵の JSON の場所。本番は VPS の ./secrets/google-ads/key.json をこの場所に読み取り専用でつなぐ（docker-compose.prod.yml）。
+   *   ⚠️ 中身は画面・ログに出さない。⚠️ ファイルが無ければ取り込みをしない（起動は止めない）。
+   * ⚠️ GOOGLE_ADS_LOGIN_CUSTOMER_ID：MCC（国分ハウジンググループ）の ID。サービスアカウントは MCC のユーザーに読み取り専用で入れてある。
+   * ⚠️ GOOGLE_ADS_ACCOUNTS：「ブランドキー:広告アカウントID」をカンマでつなぐ（例 kh:532-899-1468,khf:943-531-4784）。
+   *   ⚠️ ブランドキーは tracking_sites.brand と同じ。⚠️ ID のハイフンは有っても無くてもよい（10桁の数字にする）。
+   */
+  googleAdsKeyFile: (process.env.GOOGLE_ADS_KEY_FILE ?? '').trim() || '/run/secrets/google-ads/key.json',
+  googleAdsLoginCustomerId: (process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID ?? '').replace(/-/g, '').trim(),
+  googleAdsAccounts: (process.env.GOOGLE_ADS_ACCOUNTS ?? '')
+    .split(',')
+    .map((pair) => pair.trim())
+    .filter((pair) => pair.includes(':'))
+    .map((pair) => ({ brand: pair.slice(0, pair.indexOf(':')).trim(), id: pair.slice(pair.indexOf(':') + 1).replace(/-/g, '').trim() }))
+    .filter((a) => a.brand !== '' && /^\d{10}$/.test(a.id)),
+
+  /**
    * オーナーズハウスの画像の置き場と公開URL（v2.2.285。features/ownersHouse/images.ts）。
    * ⚠️ 置き場は docker-compose の owners-house-img ボリューム（/data/owners_house）。消すと画像が全部消える。
    * ⚠️ 公開URL は末尾を / にする。本番は https://api.khg-marketing.info/owners_house/img/、ローカルは http://localhost:3001/owners_house/img/
