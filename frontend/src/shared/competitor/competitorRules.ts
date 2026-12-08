@@ -1,5 +1,6 @@
 /**
  * 競合サマリーの数え方・絞り込み・並べ替え・カード（v2.2.330）。
+ * ⚠️ v2.2.358 components/header/competitor/ から shared/competitor/ へ移した（チームサマリーの競合サマリーでも使う）。期間（反響日の月）の絞り込みを足した。
  *
  * ─────────────────────────────────────────────
  * ⚠️⚠️ ② の backend-express/src/features/competitorSummary.ts と**同じ式**にしてある。片方だけ直さないこと。
@@ -89,16 +90,27 @@ const cellOf = (l: Lists): Cell => {
     };
 };
 
-export type Filter = { section?: string; shop?: string };
+/** 絞り込み。⚠️ v2.2.358 from・to（'YYYY-MM'）は反響日の月で絞る（空なら絞らない） */
+export type Filter = { section?: string; shop?: string; from?: string; to?: string };
 
 /** 店舗の選択肢（⚠️ 未設定・全店舗の行は除く）。⚠️ 営業課での絞り込みもこの店舗で行う */
 export const shopOptions = (shops: Summary[]): Summary[] =>
     shops.filter(s => !String(s.shop ?? '').includes('未設定') && !String(s.shop ?? '').includes('全店舗'));
 
-/** 営業課・店舗で絞る */
+/** 日付の月（'YYYY/MM'）。⚠️ DB の日付は 'YYYY-MM-DD' と 'YYYY/MM/DD' が混ざる */
+const monthOf = (date: string | undefined): string => String(date ?? '').replace(/-/g, '/').slice(0, 7);
+
+/** 営業課・店舗・期間（反響日の月）で絞る（fetch 後の絞り込み。② と同じ式） */
 export const filterRows = (rows: Summary[], shops: Summary[], f: Filter): Summary[] => {
     const sectionShops = f.section ? shopOptions(shops).filter(s => s.section === f.section).map(s => s.shop) : [];
-    return rows.filter(d => (!f.shop || d.shop === f.shop) && (!f.section || sectionShops.includes(d.shop)));
+    const from = f.from ? monthOf(f.from) : '';
+    const to = f.to ? monthOf(f.to) : '';
+    const inPeriod = (d: Summary) => {
+        if (!from && !to) return true;
+        const m = monthOf(d.register);
+        return m.length === 7 && (!from || m >= from) && (!to || m <= to);
+    };
+    return rows.filter(d => (!f.shop || d.shop === f.shop) && (!f.section || sectionShops.includes(d.shop)) && inPeriod(d));
 };
 
 const byBrand = (rows: Summary[]): Record<BrandKey, Summary[]> =>
