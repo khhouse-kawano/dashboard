@@ -22,7 +22,7 @@ Google 広告の1クリック＝1行（v2.2.361）。主キーは gclid。
 - keyword: 入札したキーワード（検索広告のときだけ。お客様が打ち込んだ語そのものではない）
 - match_type: キーワードのマッチタイプ（EXACT 完全一致・PHRASE フレーズ一致・BROAD 部分一致）
 - device: 端末（MOBILE・DESKTOP・TABLET など）
-- network: 配信先（SEARCH 検索・CONTENT ディスプレイ・YOUTUBE・MIXED（P-MAX など）など）
+- network: 配信先（SEARCH 検索・SEARCH_PARTNERS・CONTENT ディスプレイ・YOUTUBE・DISCOVER・GMAIL・MAPS・MIXED（P-MAX など））
 - click_type: クリックの種類（URL_CLICKS など）
 - slot: 広告の位置（SEARCH_TOP・SEARCH_OTHER など）
 - page_number: 検索結果のページ番号（検索のときだけ）

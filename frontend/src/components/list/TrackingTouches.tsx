@@ -50,7 +50,7 @@ interface GoogleClick {
 const MATCH_TYPE_LABEL: Record<string, string> = { EXACT: '完全一致', PHRASE: 'フレーズ一致', BROAD: '部分一致' };
 const DEVICE_LABEL: Record<string, string> = { MOBILE: 'スマホ', DESKTOP: 'パソコン', TABLET: 'タブレット', CONNECTED_TV: 'テレビ' };
 const NETWORK_LABEL: Record<string, string> = {
-    SEARCH: '検索', SEARCH_PARTNERS: '検索パートナー', CONTENT: 'ディスプレイ', YOUTUBE: 'YouTube', YOUTUBE_SEARCH: 'YouTube', YOUTUBE_WATCH: 'YouTube', MIXED: 'P-MAX など',
+    SEARCH: '検索', SEARCH_PARTNERS: '検索パートナー', CONTENT: 'ディスプレイ', YOUTUBE: 'YouTube', YOUTUBE_SEARCH: 'YouTube', YOUTUBE_WATCH: 'YouTube', DISCOVER: 'Discover', GMAIL: 'Gmail', MAPS: 'Googleマップ', MIXED: 'P-MAX など',
 };
 
 /** キーワード（マッチタイプ） */
