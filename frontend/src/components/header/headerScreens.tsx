@@ -26,6 +26,7 @@ import CompetitorAnalysisReports from '../competitor/CompetitorAnalysisReports';
 import CallStatusList from './callStatus/CallStatusList';
 import DailyReports from './activity/DailyReports';
 import StaffContractRate from './activity/StaffContractRate';
+import { canViewStaffContract } from '../../shared/staffContract/staffContractRules';
 import RankingLoader from './activity/RankingLoader';
 import AmbassadorList from './ambassador/AmbassadorList';
 import { InquiryAmbassador } from './ambassador/InquiryAmbassador';
@@ -184,8 +185,8 @@ export const HEADER_SCREENS: HeaderScreen[] = [
 
     // ── 活動サマリー
     { menu: '活動サマリー', item: '月次日報', path: '/dailyReports', render: () => <DailyReportsPage /> },
-    // ⚠️ 営業別契約率は ⚠️⚠️ **Master と BrandAdmin のみ**（個人別の成績が並ぶため。② の staff_contract も同じ2つ）
-    { menu: '活動サマリー', item: '営業別契約率', path: '/staffContractRate', allow: isAdmin, render: () => <StaffContractRate /> },
+    // ⚠️ 営業別契約率は ⚠️⚠️ **一般（ordinary）以外**（v2.2.360〜。以前は Master と BrandAdmin のみ。② の staff_contract・staff_contract_rate も同じ）
+    { menu: '活動サマリー', item: '営業別契約率', path: '/staffContractRate', allow: ({ authority }) => canViewStaffContract(authority), render: () => <StaffContractRate /> },
     // ⚠️ アクションボードは ⚠️ **注文営業だけ**。⚠️ ページにしない（App.tsx の DailyAction を開く。右上の「要確認」と同じ画面）
     { menu: '活動サマリー', item: 'アクションボード', action: openDailyAction, allow: ({ category }) => category === 'order' },
     { menu: '活動サマリー', item: '契約数ランキング', path: '/ranking', padded: true, render: () => <RankingLoader /> },

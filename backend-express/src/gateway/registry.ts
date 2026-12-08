@@ -8,7 +8,7 @@ import {
 } from '../features/ambassador';
 import { runAmbassadorInquiry } from '../features/ambassador/inquiry';
 import { runAmbassadorKpi } from '../features/ambassador/kpi';
-import { runStaffContract, toDepartment } from '../features/staffContract';
+import { canViewStaffContract, runStaffContract, toDepartment } from '../features/staffContract';
 import { runIntroductorySummary } from '../features/introductory/summary';
 import { runDuplicateSummary } from '../features/duplicateSummary';
 import { getGuide, listGuide, saveGuide } from '../features/guide';
@@ -4251,8 +4251,9 @@ register({
 //     （expressProxyRequests と expressProxyExclusive）。
 //     ⚠️ 片方だけだと ① が404を返し、画面には何も出ない。
 //
-// ⚠️⚠️ **Master と BrandAdmin だけが見られる**（Header.tsx のメニューと同じ条件）。
+// ⚠️⚠️ **一般（ordinary）以外が見られる**（v2.2.360〜。以前は Master と BrandAdmin だけ。headerScreens.tsx の allow と同じ条件）。
 //   ⚠️ ⚠️ **画面で隠すだけにしないこと。** ⚠️ 直接叩けば誰でも取れてしまう。
+// ⚠️ v2.2.360 画面は GET の staff_contract_rate で読む（下）。POST の staff_contract は開いたままの古い画面のために残す。
 //
 // ⚠️⚠️ **`auth: 'master'` は使えない。** ⚠️ あちらは `Master` しか通さない。
 //   ⚠️ `auth: 'staff'` で本人を特定したうえで、⚠️ **ここで権限を確かめる。**
@@ -4260,23 +4261,13 @@ register({
 //     （⚠️ 403 ＋ 「この操作を行う権限がありません。」）。
 // ---------------------------------------------------------------------------
 
-/**
- * 営業別契約率を見られる権限。
- *
- * ⚠️⚠️ **`BrandAdimn`（綴り違い）が実データに1件ある。** ⚠️ **ここには入れない。**
- *   ⚠️ 権限の判定を綴り違いに合わせると、⚠️ **誤記がそのまま仕様になる。**
- *   ⚠️ ⚠️ **staff 側の値を直すこと。**
- */
-const STAFF_CONTRACT_AUTHORITY = ['Master', 'BrandAdmin'];
-
 register({
   request: 'staff_contract',
-  summary: '営業別の商談顧客数・次アポ数・契約数。注文・建売（Master / BrandAdmin のみ）',
+  summary: '営業別の商談顧客数・次アポ数・契約数。注文・建売（一般以外）',
   phpSource: '（新規。PHP版なし）',
   auth: 'staff',
   handler: async (ctx) => {
-    const brand = ctx.staff?.brand ?? '';
-    if (!STAFF_CONTRACT_AUTHORITY.includes(brand)) {
+    if (!canViewStaffContract(ctx.staff?.brand ?? '')) {
       ctx.res.status(403);
       return { status: 'error', message: 'この操作を行う権限がありません。' };
     }
@@ -4289,6 +4280,28 @@ register({
       start: text('startMonth').trim(),
       end: text('endMonth').trim(),
     }, toDepartment(text('department')));
+    if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+    return result.body;
+  },
+});
+
+// ⚠️ v2.2.360 営業別契約率（GET・② だけ。予備は無い＝① に PHP 版が無いため）。
+//   ⚠️ 条件：department（order / spec）・from / to（YYYY-MM。空なら全期間）・section・shop（空なら絞らない）
+register({
+  request: 'staff_contract_rate',
+  summary: '営業別契約率（GET。部門・期間・課・店舗で絞る。一般以外）',
+  phpSource: '（新規。PHP版なし）',
+  auth: 'staff',
+  handler: async (ctx) => {
+    if (!canViewStaffContract(ctx.staff?.brand ?? '')) {
+      ctx.res.status(403);
+      return { status: 'error', message: 'この操作を行う権限がありません。' };
+    }
+    const text = (key: string) => (typeof ctx.body[key] === 'string' ? (ctx.body[key] as string).trim() : '');
+    // ⚠️ 形の違う月は「指定なし」にする（そのまま比べると文字列の大小で全部外れる）
+    const month = (key: string) => (/^\d{4}-(0[1-9]|1[0-2])$/.test(text(key)) ? text(key) : '');
+    const result = await runStaffContract('', { start: month('from'), end: month('to') },
+      toDepartment(text('department')), { section: text('section'), shop: text('shop') });
     if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
     return result.body;
   },

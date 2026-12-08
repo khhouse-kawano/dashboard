@@ -43,6 +43,8 @@ export interface GuideScreen {
 }
 
 const ADMIN = ['Master', 'BrandAdmin'];
+/** 一般（ordinary）以外（v2.2.360 営業別契約率）。⚠️ ここは許す権限を並べる形なので、ordinary 以外の権限をすべて書く（EditAuth.tsx の選択肢と ISカレンダーの insideSales） */
+const NOT_ORDINARY = ['Master', 'BrandAdmin', 'Manager', 'Consulting', 'insideSales'];
 
 /* ⚠️ build-guide-sql.cjs はこの印から下の `    '名前': {` を読む（GUIDE_SCREENS_BEGIN 〜 END） */
 // GUIDE_SCREENS_BEGIN
@@ -101,7 +103,7 @@ export const GUIDE_SCREENS: Record<string, GuideScreen> = {
     '紹介キャンペーンサマリー': { header: '紹介キャンペーン/紹介キャンペーンサマリー' },
     '紹介キャンペーンの反響一覧': { header: '紹介キャンペーン/反響一覧' },
     '月次日報': { header: '活動サマリー/月次日報' },
-    '営業別契約率': { header: '活動サマリー/営業別契約率', authority: ADMIN },
+    '営業別契約率': { header: '活動サマリー/営業別契約率', authority: NOT_ORDINARY },
     'アクションボード': { header: '活動サマリー/アクションボード', divisions: ['order'] },
     '契約数ランキング': { header: '活動サマリー/契約数ランキング' },
     '他社広告ライブラリ': { header: '他社動向/他社広告ライブラリ' },
