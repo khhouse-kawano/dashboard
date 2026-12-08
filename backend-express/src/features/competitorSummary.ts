@@ -2,15 +2,16 @@ import type { RowDataPacket } from 'mysql2/promise';
 import { query } from '../db/pool';
 
 /**
- * 競合サマリー（header/competitor/CompetitorSummary.tsx）を少しずつ読む（v2.2.330。GET・② だけ）。
+ * 競合サマリー（components/competitor/CompetitorSummary.tsx）とチームサマリーの競合情報を少しずつ読む（v2.2.330。GET・② だけ）。
  *
  * ─────────────────────────────────────────────
  *   competitor_summary … 競合ごとの行を30件ずつ（総数・契約・失注・勝率・追客中 × KHG と6ブランド）。
  *                        最初のページ（offset 0）だけ、総数行・営業課・店舗の選択肢も付ける
  *   competitor_cards   … 契約・失注の数字を押したときのカードを20件ずつ（勝因・敗因など。⚠️ お客様名・担当は送らない）
- * 引数：section・shop・q（競合名の検索）・sort（'name' か '<ブランド>.<指標>'）・dir・offset・limit
- *       カードは maker（空なら総数行）・brand・type（contract / lose）・section・shop・offset・limit
- * ⚠️⚠️ 数え方は画面の予備（frontend/src/components/header/competitor/competitorRules.ts）と**同じ式**。片方だけ直さないこと。
+ * 引数：section・shop・from・to（'YYYY-MM'。反響日の月。v2.2.358〜）・q（競合名の検索）・sort（'name' か '<ブランド>.<指標>'）・dir・offset・limit
+ *       カードは maker（空なら総数行）・brand・type（contract / lose）・section・shop・from・to・offset・limit
+ * ⚠️⚠️ 数え方は画面の予備（frontend/src/shared/competitor/competitorRules.ts）と**同じ式**。片方だけ直さないこと。
+ * ⚠️ v2.2.358 期間は反響日の月で絞る（1件の案件を1つの日付で数え、総数・契約・失注・追客中・勝率の関係を崩さないため。2026-12-08 の指示）。
  * ⚠️ 顧客は競合か失注先が入っている人だけを読む（どちらも空の人はどの数にも入らない）。⚠️ 並びは今までの competitor と同じ（並べ替えない）
  * ⚠️ 予備は今までの POST の competitor（features/competitor.ts。① にも competitor.php がある）。
  * ⚠️ 絞り込みのキーに category を使わない（本文の category はゲートウェイの鍵に入る）。
@@ -93,16 +94,27 @@ const cellOf = (l: Lists): Cell => {
   };
 };
 
-export type Filter = { section?: string; shop?: string };
+/** 絞り込み。⚠️ v2.2.358 from・to（'YYYY-MM'）は反響日の月で絞る（空なら絞らない） */
+export type Filter = { section?: string; shop?: string; from?: string; to?: string };
 
 /** 店舗の選択肢（⚠️ 未設定・全店舗の行は除く）。⚠️ 営業課での絞り込みもこの店舗で行う */
 export const shopOptions = (shops: Summary[]): Summary[] =>
   shops.filter(s => !String(s.shop ?? '').includes('未設定') && !String(s.shop ?? '').includes('全店舗'));
 
-/** 営業課・店舗で絞る */
+/** 日付の月（'YYYY/MM'）。⚠️ DB の日付は 'YYYY-MM-DD' と 'YYYY/MM/DD' が混ざる */
+const monthOf = (date: string | undefined): string => String(date ?? '').replace(/-/g, '/').slice(0, 7);
+
+/** 営業課・店舗・期間（反響日の月）で絞る */
 export const filterRows = (rows: Summary[], shops: Summary[], f: Filter): Summary[] => {
   const sectionShops = f.section ? shopOptions(shops).filter(s => s.section === f.section).map(s => s.shop) : [];
-  return rows.filter(d => (!f.shop || d.shop === f.shop) && (!f.section || sectionShops.includes(d.shop)));
+  const from = f.from ? monthOf(f.from) : '';
+  const to = f.to ? monthOf(f.to) : '';
+  const inPeriod = (d: Summary) => {
+    if (!from && !to) return true;
+    const m = monthOf(d.register);
+    return m.length === 7 && (!from || m >= from) && (!to || m <= to);
+  };
+  return rows.filter(d => (!f.shop || d.shop === f.shop) && (!f.section || sectionShops.includes(d.shop)) && inPeriod(d));
 };
 
 const byBrand = (rows: Summary[]): Record<BrandKey, Summary[]> =>
@@ -217,6 +229,7 @@ const CUSTOMER_SQL = `
     COALESCE(customized_input_01JRF9CZSW65A151WR30NA4PB3, '') as lost_reason_detail,
     COALESCE(sales_promotion_name, '') as medium,
     COALESCE(status, '') as status,
+    COALESCE(step_migration_item_01J82Z5F13B6QVM6X0TCWZHW99, '') as register,
     COALESCE(competitor_win_reason, '') as win_reason,
     COALESCE(competitor_price_gap, '') as price_gap,
     COALESCE(competitor_sales_person, '') as sales_person,
@@ -239,7 +252,9 @@ const pageArgs = (body: Body, def: number): { offset: number; limit: number } =>
     limit: Number.isFinite(limit) && limit > 0 ? Math.min(limit, 200) : def,
   };
 };
-const filterOf = (body: Body): Filter => ({ section: text(body.section), shop: text(body.shop) });
+/** 'YYYY-MM' だけ受ける（それ以外は絞らない） */
+const monthArg = (v: unknown): string => (/^\d{4}-\d{2}$/.test(text(v)) ? text(v) : '');
+const filterOf = (body: Body): Filter => ({ section: text(body.section), shop: text(body.shop), from: monthArg(body.from), to: monthArg(body.to) });
 
 const load = async () => {
   const [shops, customers] = await Promise.all([query<DynamicRow>(SHOP_SQL), query<DynamicRow>(CUSTOMER_SQL)]);

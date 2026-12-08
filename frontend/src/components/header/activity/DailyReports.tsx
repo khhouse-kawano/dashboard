@@ -3,7 +3,7 @@ import Table from 'react-bootstrap/Table';
 import Card from 'react-bootstrap/Card';
 import AuthContext from '../../../context/AuthContext';
 import apiClient from '../../../utils/apiClient';
-import { countRecentReports, RECENT_DAYS } from '../competitor/CompetitorAnalysisReports';
+import { countRecentReports, RECENT_DAYS } from '../../competitor/CompetitorAnalysisReports';
 import { CLAUDE_ORANGE } from '../claude/ClaudeIcon';
 
 type Props = {

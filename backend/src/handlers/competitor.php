@@ -39,6 +39,8 @@ $sql_contract = "SELECT
     COALESCE(step_migration_item_01JSE0CRECT96FMYTZ1ZREC3QR, '') as screening,
     COALESCE(status, '') as status,
     COALESCE(rank_period, '') as rank_period,
+    -- v2.2.358 反響日（競合サマリーの予備で期間を絞る。② features/competitor.ts にも同じ行）
+    COALESCE(step_migration_item_01J82Z5F13B6QVM6X0TCWZHW99, '') as register,
     -- ⚠️ 2026-09-18 に追加。契約列・失注列のモーダル（案件ごとのカード）で使う。
     -- ⚠️⚠️ **master_data にこれらの列が無いと Unknown column で画面が開かない。**
     --   ⚠️ v2.2.136 の 2026-09-17_master_data_win_lose.sql を先に流すこと。

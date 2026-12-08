@@ -81,6 +81,7 @@ const CONTRACT_SQL = `
     COALESCE(step_migration_item_01JSE0CRECT96FMYTZ1ZREC3QR, '') as screening,
     COALESCE(status, '') as status,
     COALESCE(rank_period, '') as rank_period,
+    COALESCE(step_migration_item_01J82Z5F13B6QVM6X0TCWZHW99, '') as register, -- v2.2.358 反響日（競合サマリーの予備で期間を絞る。① competitor.php にも同じ行）
     COALESCE(customer_contacts_name, '') as customer,
     COALESCE(competitor_win_reason, '') as win_reason,
     COALESCE(competitor_price_gap, '') as price_gap,

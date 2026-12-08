@@ -1,8 +1,8 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import apiClient from '../../../utils/apiClient';
-import AuthContext from '../../../context/AuthContext';
-import { CLAUDE_ORANGE } from '../claude/ClaudeIcon';
-import { toLocalDate } from '../../../utils/toLocalDate';
+import apiClient from '../../utils/apiClient';
+import AuthContext from '../../context/AuthContext';
+import { CLAUDE_ORANGE } from '../header/claude/ClaudeIcon';
+import { toLocalDate } from '../../utils/toLocalDate';
 
 /**
  * Claudeによる競合分析（ヘッダー → 他社動向 → Claudeによる競合分析）。

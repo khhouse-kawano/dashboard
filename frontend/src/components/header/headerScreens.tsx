@@ -18,10 +18,11 @@ import AfterInterview from './inquiry/AfterInterview';
 import DuplicateInquirySummary from './inquiry/DuplicateInquirySummary';
 import OwnersHouseApplication from './inquiry/OwnersHouseApplication';
 import TrackingSettings from './inquiry/TrackingSettings';
-import MetaAdsDashboard from './competitor/MetaAdsDashboard';
-import CompetitorMaterials from './competitor/CompetitorMaterials';
-import CompetitorSummary from './competitor/CompetitorSummary';
-import CompetitorAnalysisReports from './competitor/CompetitorAnalysisReports';
+// ⚠️ v2.2.358 competitor は components/competitor/ へ移した
+import MetaAdsDashboard from '../competitor/MetaAdsDashboard';
+import CompetitorMaterials from '../competitor/CompetitorMaterials';
+import CompetitorSummary from '../competitor/CompetitorSummary';
+import CompetitorAnalysisReports from '../competitor/CompetitorAnalysisReports';
 import CallStatusList from './callStatus/CallStatusList';
 import DailyReports from './activity/DailyReports';
 import StaffContractRate from './activity/StaffContractRate';
