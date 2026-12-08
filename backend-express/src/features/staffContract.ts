@@ -168,6 +168,25 @@ export interface MonthRange {
 }
 
 /**
+ * 課・店舗の絞り込み（v2.2.360。GET の staff_contract_rate から）。⚠️ **空なら絞らない。**
+ *   ⚠️ 1人が複数の課・店舗に属していると ` / ` でつないで返すので、割ってから突き合わせる（画面で絞っていたときと同じ）。
+ */
+export interface StaffFilter {
+  section: string;
+  shop: string;
+}
+
+/**
+ * 営業別契約率を見られる権限か（v2.2.360〜 一般（ordinary）以外。2026-12-08 の指示）。
+ *   ⚠️ 権限が空の人は見られない（ログイン権限が無い人）。⚠️ 画面の shared/staffContract/staffContractRules.ts と同じ条件にすること。
+ */
+export const canViewStaffContract = (brand: string): boolean => brand !== '' && brand !== 'ordinary';
+
+/** ` / ` でつないだ値のどれかが target と一致するか。⚠️ target が空なら常に true */
+const matchesPart = (joined: string, target: string): boolean =>
+  target === '' || joined.split('/').map((v) => v.trim()).includes(target);
+
+/**
  * その月が期間に入っているか。
  *
  * ⚠️⚠️ **期間が空なら、日付が読めなくても通す。**
@@ -323,7 +342,8 @@ export interface StaffContractResult {
 export const runStaffContract = async (
   period: string,
   range: MonthRange = { start: '', end: '' },
-  department: Department = 'order'
+  department: Department = 'order',
+  filter: StaffFilter = { section: '', shop: '' }
 ): Promise<StaffContractResult> => {
   const target = period.trim() === '' ? '2027' : period.trim();
   const dept = DEPARTMENTS[department];
@@ -554,7 +574,9 @@ export const runStaffContract = async (
       department,
       // ⚠️ 選んだ期間をそのまま返す。⚠️ 画面が「全期間」かどうかの判定に使う
       range,
-      rows,
+      // ⚠️ v2.2.360 課・店舗は ② で絞る（選択肢の sections・shops は絞らずに全部返す）
+      filter,
+      rows: rows.filter((r) => matchesPart(r.section, filter.section) && matchesPart(r.shop, filter.shop)),
       /**
        * ⚠️ 選択肢のマスタ。⚠️⚠️ **並び順もこの順をそのまま使う。**
        *   ⚠️ ⚠️ **画面側で並べ直さないこと。** ⚠️ マスタの意図した順が崩れる。

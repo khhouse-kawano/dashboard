@@ -1,296 +1,130 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import Form from 'react-bootstrap/Form';
-import apiClient from '../../../utils/apiClient';
+import React, { useContext, useEffect, useMemo, useState } from 'react';
+import AuthContext from '../../../context/AuthContext';
+import ControlCard from '../../../shared/ui/ControlCard';
+import MonthRangeSelect from '../../../shared/ui/MonthRangeSelect';
+import SortableTh from '../../../shared/ui/SortableTh';
+import DataLoading from '../../../shared/ui/DataLoading';
+import HintBubble from '../../../shared/ui/HintBubble';
+import { isMonthKey } from '../../../shared/period/fiscal';
+import { useListUrlSync } from '../../database/listUrl';
+import { useStaffContractRate } from '../../../shared/staffContract/staffContractApi';
+import {
+    DEPARTMENTS, Department, REASON_PREFIX, SortOrder, StaffContractQuery, StaffSortKey,
+    departmentOf, percent, rate, sortStaffRows, staffContractParams, staffContractTerm, staffTotalsOf,
+} from '../../../shared/staffContract/staffContractRules';
 
 /**
- * 営業別の契約率（ヘッダー → 日報 → 営業別契約率）。
+ * 営業別の契約率（左のメニュー「数値管理」→ 営業別契約率）。
  *
  * ─────────────────────────────────────────────
- * ⚠️ データは ② の `staff_contract`（features/staffContract.ts）。
- *   ⚠️⚠️ **① に PHP ハンドラは無い。** ⚠️ ② が落ちるとこの画面は動かない。
+ * ⚠️ データは ② の GET `staff_contract_rate`（features/staffContract.ts）。v2.2.360 から GET（以前は POST の staff_contract）。
+ *   ⚠️⚠️ **① に PHP ハンドラは無い。** ⚠️ ② が落ちるとこの画面は動かない（予備は無い）。
+ *   ⚠️ 条件（部門・期間・課・店舗）が変わるたびに GET を1本送る。⚠️ 課・店舗も ② で絞る（v2.2.360〜）。
+ *   ⚠️ 条件は URL（/staffContractRate?…）にも出し、URL の条件で開く（キーは ② に送るキーと同じ。既定は出さない）。
+ *   ⚠️ 既定は今の期（6月〜5月）・開いている事業の部門（建売なら建売、それ以外は注文）。
+ * ⚠️ 見られるのは一般（ordinary）以外（v2.2.360〜。headerScreens.tsx の allow・② も同じ）。画面の上に鍵の印を出す。
+ * ⚠️ 割り算・並べ替えは shared/staffContract/staffContractRules.ts。
  *
- * ⚠️⚠️ **契約数の列が2つあるのは誤りではない。**
- *
- *   ⚠️ **契約数（商談）** … 商談顧客の中で契約済みのもの。⚠️ **契約率の分子。**
- *   ⚠️ **契約数（顧客DB）** … 顧客情報の担当営業で数えたもの。
- *     ⚠️ ⚠️ **商談ステップを入力しない営業がいる**ため、
- *       ⚠️ 商談側だけだと**その人の契約が丸ごと0に見える。**
- *
- *   ⚠️⚠️ **顧客DB側で率を出さないこと。** ⚠️ 商談顧客数と母集団が違う。
+ * ⚠️⚠️ **契約数は顧客DBの「契約済み」を現担当で数える**（商談ログでは数えない。記録が少ないため）。契約率の分子もこれ。
  *
  * ⚠️⚠️ **担当変更理由の8列（2026-10-02 追加）は、左の契約率とは別の集計。**
  *   ⚠️ 突合キーは ⚠️⚠️ **担当変更前の営業**（`master_data.first_interviewed_user`）。
- *     ⚠️ ⚠️ **「初回面談をした人」ではない。** ⚠️ 旧CRMから引き継いだ命名である。
  *   ⚠️ 期間は ⚠️⚠️ **反響取得日**で見る（⚠️ 左の列は商談日・契約日）。
  *   ⚠️ ⚠️ **同じ行に並んでいても足し引きできる数字ではない。** ⚠️ 画面に注記を出すこと。
  *
- * ⚠️ 見た目は GoogleReview.tsx に合わせてある（⚠️ 並べ替えは見出しクリック）。
- * ⚠️ モーダルは ⚠️⚠️ **全画面**（Header.tsx の一覧に入れてある）。
- *   ⚠️ ⚠️ **閉じるボタンは無い（v2.2.241 からページ。HeaderPage.tsx）。ここにも作らないこと。** 二重になる。
+ * ⚠️ 見た目は GoogleReview.tsx に合わせてある（⚠️ 並べ替えは見出しクリック）。絞り込みは顧客DB と同じ操作カード（ControlCard）。
+ * ⚠️ 閉じるボタンは無い（v2.2.241 からページ。HeaderPage.tsx）。ここにも作らないこと。
+ * ⚠️ CSS の接頭辞は scrt_（v2.2.360。以前の sc_ は操作カードの saasControlStyle の sc_note・sc_table と重なるため替えた）。
  * ─────────────────────────────────────────────
  */
 
-type Row = {
-    name: string;
-    /** ⚠️ 複数ブランドに登録されている人は `/` でつながっている */
-    shop: string;
-    section: string;
-    talk: number;
-    next: number;
-    /**
-     * 契約数。⚠️⚠️ **顧客DBの `status = 契約済み` を現担当で数えたもの。**
-     *   ⚠️ 商談ログでは数えない（⚠️ 記録が11.4%しか無いため）。
-     */
-    contract: number;
-    /**
-     * 担当変更理由ごとの件数。⚠️ キーは ② が返す `reasonLabels` の8つ。
-     *
-     * ⚠️⚠️ **左の契約率の列とは別物。** ⚠️ 足し引きできる数字ではない。
-     *   ⚠️ ⚠️ **突合は担当変更前の営業、期間は反響取得日。**
-     */
-    reasons: Record<string, number>;
-};
-
-type Coverage = { sheets: number; withStaff: number };
-
-/** 店舗の選択肢。⚠️ `section` は**課を選んだときの絞り込み**に使う */
-type ShopOption = { name: string; section: string };
-
-/**
- * 担当変更理由の列の並べ替えキー。
- *
- * ⚠️⚠️ **理由名を直接キーにしない。** ⚠️ `name` など既存のキーと衝突する恐れがある。
- *   ⚠️ `reason:失注` のように接頭辞を付けて区別する。
- */
-const REASON_PREFIX = 'reason:';
-
-type SortKey =
-    | 'name' | 'shop' | 'section' | 'talk' | 'next' | 'nextRate' | 'contract' | 'contractRate'
-    | `${typeof REASON_PREFIX}${string}`;
-type SortOrder = 'asc' | 'desc';
-
-/**
- * 歩留まり。
- *
- * ⚠️⚠️ **分母が0のときは null を返す。** ⚠️ `0%` と出さないこと。
- *   ⚠️ ⚠️ **「商談の記録が無い」と「商談したが契約が無い」は意味が違う。**
- */
-const rate = (count: number, denominator: number): number | null =>
-    denominator === 0 ? null : Math.round((count / denominator) * 1000) / 10;
-
-/**
- * 月の選択肢。⚠️ 当月から過去36ヶ月。
- *
- * ⚠️⚠️ **`new Date(y, m, 1)` で作る。** ⚠️ 文字列から日付を作らない
- *   （⚠️ `new Date('2026-10')` は**UTC解釈**になり、月がずれることがある）。
- */
-const monthOptions = (): string[] => {
-    const now = new Date();
-    const list: string[] = [];
-    for (let i = 0; i < 36; i += 1) {
-        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-        list.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
-    }
-    return list;
-};
-
-const MONTHS = monthOptions();
-
-/**
- * 部門（v2.2.191）。⚠️ ② の `department` にそのまま送る値。
- *   ⚠️ 注文営業 … `master_data` / 建売営業 … `master_data_kaeru`
- */
-type Department = 'order' | 'spec';
-const DEPARTMENTS: { value: Department; label: string; division: string }[] = [
-    { value: 'order', label: '注文営業', division: '注文事業' },
-    { value: 'spec', label: '建売営業', division: '建売分譲事業' },
-];
-
-/** 並べ替え用の値。⚠️ 率の null は **一番下**へ回す（-1） */
-const valueOf = (row: Row, key: SortKey): number | string => {
-    // ⚠️ 担当変更理由の列。⚠️⚠️ **0件の人も 0 として並べる**（除外しない）
-    if (key.startsWith(REASON_PREFIX)) {
-        return row.reasons?.[key.slice(REASON_PREFIX.length)] ?? 0;
-    }
-    switch (key) {
-        case 'name': return row.name;
-        case 'shop': return row.shop;
-        case 'section': return row.section;
-        case 'talk': return row.talk;
-        case 'next': return row.next;
-        case 'nextRate': return rate(row.next, row.talk) ?? -1;
-        case 'contract': return row.contract;
-        case 'contractRate': return rate(row.contract, row.talk) ?? -1;
-        // ⚠️ 上の if で理由の列は処理済み。ここへは来ない
-        default: return 0;
-    }
+/** URL の条件で開く（⚠️ state の初期値にだけ使う）。⚠️ 読めない値は既定に戻す */
+const initialQuery = (category: string, term: { start: string; end: string }, months: string[]): StaffContractQuery => {
+    const sp = new URLSearchParams(window.location.search);
+    const url = (key: string) => sp.get(key) ?? '';
+    const month = (key: string, def: string) => (isMonthKey(url(key)) && months.includes(url(key)) ? url(key) : def);
+    const from = month('from', term.start);
+    const to = month('to', term.end);
+    const department = url('department');
+    return {
+        department: department === 'order' || department === 'spec' ? department : departmentOf(category),
+        from: from <= to ? from : to,
+        to: from <= to ? to : from,
+        section: url('section'),
+        shop: url('shop'),
+    };
 };
 
 const StaffContractRate = () => {
-    const [rows, setRows] = useState<Row[]>([]);
-    const [coverage, setCoverage] = useState<Coverage>({ sheets: 0, withStaff: 0 });
-    const [period, setPeriod] = useState('');
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
+    const { category } = useContext(AuthContext);
+    const [{ term, months }] = useState(() => staffContractTerm());
+    const defaultDepartment = departmentOf(category);
+    const [query, setQuery] = useState<StaffContractQuery>(() => initialQuery(category, term, months));
+    const { data, loading, error } = useStaffContractRate(query);
 
-    /**
-     * 選択肢。⚠️⚠️ **サーバーが返す順をそのまま使う。**
-     *   ⚠️ 課は `section_list` の `no` 順、店舗は `shop_list` の `id` 順。
-     *   ⚠️ ⚠️ **画面側で並べ直さないこと。** ⚠️ マスタの意図した順が崩れる。
-     */
-    const [sectionOptions, setSectionOptions] = useState<string[]>([]);
-    const [shopMaster, setShopMaster] = useState<ShopOption[]>([]);
+    /** URL（⚠️ 既定の部門・期間は出さない） */
+    const urlParams = useMemo(() => {
+        const p = staffContractParams(query);
+        if (query.department === defaultDepartment) delete p.department;
+        if (query.from === term.start && query.to === term.end) { delete p.from; delete p.to; }
+        return p;
+    }, [query, term, defaultDepartment]);
+    useListUrlSync(urlParams, 1, 20, []);
 
-    /**
-     * 担当変更理由の列。
-     *
-     * ⚠️⚠️ **② が返す順をそのまま列順にする。**
-     *   ⚠️ ⚠️ **画面に8つを書き写さないこと。** ⚠️ 増減したときに食い違う。
-     */
-    const [reasonLabels, setReasonLabels] = useState<string[]>([]);
-
-    /**
-     * 部門（v2.2.191）。⚠️ 既定は注文営業（⚠️ 今までの画面と同じ）。
-     *   ⚠️⚠️ **期間と同じくサーバーで切り替える**（⚠️ 顧客の表も営業も別になるため）。
-     */
-    const [department, setDepartment] = useState<Department>('order');
-
-    /** ⚠️ 絞り込み。⚠️⚠️ **既定はすべて空＝全期間・全課・全店舗** */
-    const [targetSection, setTargetSection] = useState('');
-    const [targetShop, setTargetShop] = useState('');
-    const [startMonth, setStartMonth] = useState('');
-    const [endMonth, setEndMonth] = useState('');
-
-    /** ⚠️ 既定は商談顧客数の多い順。⚠️ **率を既定にすると分母1人で100%の行が先頭に来る** */
-    const [sortKey, setSortKey] = useState<SortKey>('talk');
+    /** 既定は商談顧客数の多い順。⚠️ 率を既定にすると分母1人で100%の行が先頭に来る */
+    const [sortKey, setSortKey] = useState<StaffSortKey>('talk');
     const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
 
-    /**
-     * ⚠️⚠️ **期間だけサーバーで絞る。**
-     *   ⚠️ 課・店舗は返ってきた行を画面で絞る（⚠️ **取り直さないので速い**）。
-     *   ⚠️ ⚠️ **期間は日付を見ないと判定できない**ので、サーバーに任せるしかない。
-     */
-    const fetchData = useCallback(async () => {
-        setLoading(true);
-        setError('');
-        try {
-            const res = await apiClient.post('', {
-                request: 'staff_contract',
-                department,
-                startMonth,
-                endMonth,
-            });
-            if (res.data?.status !== 'ok') {
-                setError(res.data?.message ?? '集計を取得できませんでした。');
-                return;
-            }
-            setRows(res.data.rows ?? []);
-            setCoverage(res.data.coverage ?? { sheets: 0, withStaff: 0 });
-            setPeriod(res.data.period ?? '');
-            setSectionOptions(res.data.sections ?? []);
-            setShopMaster(res.data.shops ?? []);
-            setReasonLabels(res.data.reasonLabels ?? []);
-        } catch (e: unknown) {
-            const message = (e as { response?: { data?: { message?: string } } })?.response?.data?.message;
-            setError(message ?? '集計を取得できませんでした。分析サーバーが停止している可能性があります。');
-        } finally {
-            setLoading(false);
-        }
-    }, [department, startMonth, endMonth]);
-
-    useEffect(() => { void fetchData(); }, [fetchData]);
+    const sections = useMemo(() => data?.sections ?? [], [data]);
+    /** 店舗の選択肢。⚠️ 課を選んだら、その課の店舗だけ（課が空の店舗は消える。その課の店舗ではないため） */
+    const shopOptions = useMemo(() => {
+        const shops = data?.shops ?? [];
+        return query.section === '' ? shops : shops.filter(s => s.section === query.section);
+    }, [data, query.section]);
 
     /**
-     * 店舗の選択肢。⚠️⚠️ **課を選んだら、その課の店舗だけにする。**
-     *
-     * ⚠️ ⚠️ **課が空の店舗が15件ある**（実測）。⚠️ 課を選ぶと選択肢から消える。
-     *   ⚠️ 消すのが正しい（⚠️ その課の店舗ではないため）。
-     */
-    const shopOptions = useMemo(
-        () => (targetSection === ''
-            ? shopMaster
-            : shopMaster.filter(s => s.section === targetSection)),
-        [shopMaster, targetSection]
-    );
-
-    /**
-     * ⚠️⚠️ **選べなくなった店舗が選ばれたままにならないようにする。**
-     *   ⚠️ ⚠️ **残ると0件になり、「課を変えたら消えた」と見える。**
+     * 選択肢に無い課・店舗は外す（URL の打ち間違い・古いアドレス・課を変えて選べなくなった店舗）。
+     * ⚠️ 読み込み中は判定しない（部門を変えた直後は前の部門の選択肢のため）。
      */
     useEffect(() => {
-        if (targetShop === '') return;
-        if (shopOptions.some(s => s.name === targetShop)) return;
-        setTargetShop('');
-    }, [shopOptions, targetShop]);
+        if (loading || data === null) return;
+        const badSection = query.section !== '' && !sections.includes(query.section);
+        const badShop = query.shop !== '' && !shopOptions.some(s => s.name === query.shop);
+        if (badSection || badShop) setQuery(q => ({ ...q, section: badSection ? '' : q.section, shop: badShop || badSection ? '' : q.shop }));
+    }, [loading, data, sections, shopOptions, query.section, query.shop]);
 
-    /**
-     * 課・店舗の絞り込み。
-     *
-     * ⚠️⚠️ **1人が複数の店舗・課に属していることがある**（`/` でつないである）。
-     *   ⚠️ ⚠️ **完全一致では落ちる**ので、`/` で割ってから突き合わせる。
-     */
-    const filtered = useMemo(() => {
-        const match = (value: string, target: string) =>
-            target === '' || value.split('/').map(v => v.trim()).includes(target);
+    const rows = useMemo(() => data?.rows ?? [], [data]);
+    const reasonLabels = data?.reasonLabels ?? [];
+    const coverage = data?.coverage ?? { sheets: 0, withStaff: 0 };
+    const sorted = useMemo(() => sortStaffRows(rows, sortKey, sortOrder), [rows, sortKey, sortOrder]);
+    const total = useMemo(() => staffTotalsOf(rows), [rows]);
 
-        return rows.filter(r => match(r.section, targetSection) && match(r.shop, targetShop));
-    }, [rows, targetSection, targetShop]);
+    const isDefault = query.department === defaultDepartment && query.from === term.start && query.to === term.end
+        && query.section === '' && query.shop === '';
+    const change = (patch: Partial<StaffContractQuery>) => setQuery(q => ({ ...q, ...patch }));
 
-    const sorted = useMemo(() => {
-        const list = [...filtered];
-        list.sort((a, b) => {
-            const x = valueOf(a, sortKey);
-            const y = valueOf(b, sortKey);
-            if (typeof x === 'string' || typeof y === 'string') {
-                return sortOrder === 'asc'
-                    ? String(x).localeCompare(String(y), 'ja')
-                    : String(y).localeCompare(String(x), 'ja');
-            }
-            // ⚠️ 同じ値のときは名前で安定させる（⚠️ 並べ替えのたびに順が変わらないように）
-            if (x === y) return a.name.localeCompare(b.name, 'ja');
-            return sortOrder === 'asc' ? x - y : y - x;
-        });
-        return list;
-    }, [filtered, sortKey, sortOrder]);
-
-    // ⚠️⚠️ **サマリは絞り込み後の行で数える。** ⚠️ 表と数字が食い違わないように
-    const total = useMemo(() => ({
-        staff: filtered.length,
-        talk: filtered.reduce((a, r) => a + r.talk, 0),
-        next: filtered.reduce((a, r) => a + r.next, 0),
-        contract: filtered.reduce((a, r) => a + r.contract, 0),
-    }), [filtered]);
-
-    const percent = (value: number | null) => (value === null ? '—' : `${value.toFixed(1)}%`);
-
-    /** 並べ替えの見出し。⚠️ GoogleReview.tsx と同じ作法（クリックで発火） */
-    const SortHead = ({ label, keyName, align = 'left', width, note, divider = false }: {
-        label: string; keyName: SortKey; align?: 'left' | 'center' | 'right'; width?: string; note?: string;
-        /** ⚠️ 区分の境目に線を入れる。⚠️ 担当変更理由の**先頭の列だけ** true */
-        divider?: boolean;
-    }) => {
-        const active = sortKey === keyName;
-        return (
-            <th
-                className={`sc_th sc_th_sort text-${align}${divider ? ' sc_divider' : ''}`}
-                style={{ width }}
-                title={note ?? 'クリックで並べ替え'}
-                onClick={() => {
-                    if (active) setSortOrder(prev => (prev === 'asc' ? 'desc' : 'asc'));
-                    // ⚠️ 別の列は降順から始める（⚠️ 件数や率は「多い順」を先に見たい）
-                    else { setSortKey(keyName); setSortOrder('desc'); }
-                }}
-            >
-                {label}
-                <span className={`sc_sort_icon${active ? ' is_active' : ''}`}>
-                    {active ? (sortOrder === 'asc' ? '▲' : '▼') : '⇅'}
-                </span>
-            </th>
-        );
+    /** 並べ替えの見出しを押したとき。⚠️ 別の列は降順から（件数や率は「多い順」を先に見たい） */
+    const toggleSort = (key: StaffSortKey) => {
+        if (sortKey === key) setSortOrder(o => (o === 'asc' ? 'desc' : 'asc'));
+        else { setSortKey(key); setSortOrder('desc'); }
     };
+    const mark = (key: StaffSortKey) => (sortKey === key ? (sortOrder === 'asc' ? '▲' : '▼') : '');
+    const head = (label: string, key: StaffSortKey, opts: { width: string; right?: boolean; note?: string; divider?: boolean }) => (
+        <SortableTh
+            key={key}
+            label={label}
+            mark={mark(key)}
+            onClick={() => toggleSort(key)}
+            className={`scrt_th${opts.right ? ' text-end' : ''}${opts.divider ? ' scrt_divider' : ''}`}
+            style={{ width: opts.width }}
+            title={opts.note}
+        />
+    );
+
+    const departmentInfo = DEPARTMENTS.find(d => d.value === (data?.department ?? query.department));
 
     return (
-        <div className="sc_wrap">
+        <div className="scrt_wrap">
             {/* ⚠️ このコンポーネント専用のスタイル。共通CSSを汚さない */}
             <style>{`
                 /**
@@ -300,44 +134,34 @@ const StaffContractRate = () => {
                      ⚠️ 16列ある表の見える幅がそのぶん削られる。
                      ⚠️ ⚠️ **clamp で画面幅に追従させている**（16px 〜 48px）。
                    ⚠️ 上は少なめ。⚠️ モーダルの見出しのすぐ下なので、空けすぎると間延びする。 */
-                .sc_wrap { font-size: 13px; color: #1f2937;
+                .scrt_wrap { font-size: 13px; color: #1f2937;
                            padding: 4px clamp(16px, 3vw, 48px) 28px; }
-                .sc_head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-                .sc_note { font-size: 11px; color: #6b7280; }
+                .scrt_head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+                .scrt_note { font-size: 11px; color: #6b7280; }
 
-                /* ⚠️ 絞り込みバー。⚠️ GoogleReview の gr_bar に合わせてある */
-                .sc_bar { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap;
-                          background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 10px;
-                          padding: 10px 12px; }
-                .sc_bar_label { font-size: 11px; font-weight: 700; color: #6b7280; margin-bottom: 2px; }
-                .sc_reset { font-size: 11px; font-weight: 700; color: #2563eb; cursor: pointer;
-                            background: none; border: none; padding: 4px 0; white-space: nowrap; }
-                .sc_reset:hover { text-decoration: underline; }
-                .sc_reset:disabled { color: #cbd5e1; cursor: default; text-decoration: none; }
-
-                .sc_kpi { display: flex; gap: 8px; flex-wrap: wrap; }
-                .sc_kpi_card { flex: 1 1 110px; background: #fff; border: 1px solid #e5e7eb;
+                .scrt_kpi { display: flex; gap: 8px; flex-wrap: wrap; }
+                .scrt_kpi_card { flex: 1 1 110px; background: #fff; border: 1px solid #e5e7eb;
                                border-radius: 10px; padding: 8px 12px; }
-                .sc_kpi_label { font-size: 10px; color: #6b7280; white-space: nowrap; }
-                .sc_kpi_value { font-size: 18px; font-weight: 700; line-height: 1.2;
+                .scrt_kpi_label { font-size: 10px; color: #6b7280; white-space: nowrap; }
+                .scrt_kpi_value { font-size: 18px; font-weight: 700; line-height: 1.2;
                                 font-variant-numeric: tabular-nums; }
 
                 /* ⚠️ 記録の網羅率の注意書き。⚠️⚠️ **消さないこと。**
                       ⚠️ 数字だけ見せると「実力差」と受け取られる */
-                .sc_caution { font-size: 11px; color: #92400e; line-height: 1.8;
+                .scrt_caution { font-size: 11px; color: #92400e; line-height: 1.8;
                               background: #fffbeb; border: 1px solid #fde68a;
                               border-radius: 8px; padding: 8px 12px; }
-                .sc_caution b { color: #78350f; }
+                .scrt_caution b { color: #78350f; }
 
                 /* ⚠️ 縦は 60vh で止めて、見出しを固定したまま中だけ流す。
                    ⚠️ min-width を外すと狭い画面で列が潰れる */
-                .sc_table_wrap { border: 1px solid #e5e7eb; border-radius: 10px; overflow: auto;
+                .scrt_table_wrap { border: 1px solid #e5e7eb; border-radius: 10px; overflow: auto;
                                  background: #fff; max-height: 60vh; }
-                .sc_table { width: 100%; border-collapse: separate; border-spacing: 0;
+                .scrt_table { width: 100%; border-collapse: separate; border-spacing: 0;
                             font-size: 12px; min-width: 1480px; }
 
                 /* ⚠️ 見出しは下段（列）。⚠️⚠️ **上段が 28px あるぶん下げて貼り付ける。** */
-                .sc_th { position: sticky; top: 28px; z-index: 2; background: #f8fafc;
+                .scrt_th { position: sticky; top: 28px; z-index: 2; background: #f8fafc;
                          border-bottom: 1px solid #e5e7eb; padding: 8px 10px;
                          font-weight: 700; font-size: 11px; color: #4b5563; white-space: nowrap; }
 
@@ -347,155 +171,111 @@ const StaffContractRate = () => {
                       ⚠️ ⚠️ **片方だけ変えると見出しが重なって読めなくなる。**
                       ⚠️ padding ではなく height + line-height で決めているのは、
                         ⚠️ 高さを確実に 28px に保つため（padding だと字詰めで揺れる）。
-                      ⚠️⚠️ **必ず .sc_th より後ろに置くこと。**
-                        ⚠️ 同じ詳細度なので、前に置くと .sc_th の top: 28px に負けて
+                      ⚠️⚠️ **必ず .scrt_th より後ろに置くこと。**
+                        ⚠️ 同じ詳細度なので、前に置くと .scrt_th の top: 28px に負けて
                         ⚠️ **上段まで 28px 下がり、見出しが重なる。** */
-                .sc_th_group { top: 0; z-index: 4; height: 28px; line-height: 28px;
+                .scrt_th_group { top: 0; z-index: 4; height: 28px; line-height: 28px;
                                padding: 0 10px; text-align: center; background: #eef2f7;
                                color: #374151; letter-spacing: .04em; }
                 /* ⚠️ 担当変更理由の区分。⚠️ 左の契約率と**別物だと一目で分かる色**にする */
-                .sc_group_reason { background: #eef6ee; color: #2f5d3a; }
+                .scrt_group_reason { background: #eef6ee; color: #2f5d3a; }
 
                 /* ⚠️ 区分の境目。⚠️ 担当変更理由の**先頭の列だけ**に入る */
-                .sc_divider { border-left: 2px solid #d7e3d9; }
-                .sc_th_sort { cursor: pointer; user-select: none; }
-                .sc_th_sort:hover { background: #eef2f7; }
-                .sc_sort_icon { margin-left: 5px; font-size: 10px; color: #cbd5e1; }
-                .sc_sort_icon.is_active { color: #2563eb; }
-                .sc_td { border-bottom: 1px solid #f1f5f9; padding: 8px 10px;
+                .scrt_divider { border-left: 2px solid #d7e3d9; }
+                .scrt_td { border-bottom: 1px solid #f1f5f9; padding: 8px 10px;
                          vertical-align: middle; white-space: nowrap; }
-                .sc_row:hover > .sc_td { background: #f8fafc; }
-                .sc_name { font-weight: 700; font-size: 13px; }
-                .sc_sub { font-size: 10px; color: #6b7280; }
-                .sc_num { text-align: right; font-variant-numeric: tabular-nums; }
-                .sc_rate { text-align: right; font-weight: 700; color: #b45309;
+                .scrt_row:hover > .scrt_td { background: #f8fafc; }
+                .scrt_name { font-weight: 700; font-size: 13px; }
+                .scrt_sub { font-size: 10px; color: #6b7280; }
+                .scrt_num { text-align: right; font-variant-numeric: tabular-nums; }
+                .scrt_rate { text-align: right; font-weight: 700; color: #b45309;
                            font-variant-numeric: tabular-nums; }
                 /* ⚠️ 契約率だけ背景を敷く。⚠️ この画面の主役なので目で追えるように */
-                .sc_main { background: #fdf2f3; color: #b02a37; }
+                .scrt_main { background: #fdf2f3; color: #b02a37; }
                 /* ⚠️ 顧客DB側は**率を持たない**ので、色を変えて別物だと分かるようにする */
-                .sc_db { text-align: right; font-variant-numeric: tabular-nums; color: #374151;
+                .scrt_db { text-align: right; font-variant-numeric: tabular-nums; color: #374151;
                          background: #f8fafc; }
                 /* ⚠️ 担当変更理由の数値。⚠️ 左の契約率の列と地色で分ける */
-                .sc_reason { background: #fafdfa; color: #2f5d3a; }
-                .sc_row:hover > .sc_reason { background: #f1f7f2; }
-                .sc_zero { color: #cbd5e1; }
-                .sc_empty { color: #9ca3af; font-size: 12px; padding: 24px; text-align: center; }
+                .scrt_reason { background: #fafdfa; color: #2f5d3a; }
+                .scrt_row:hover > .scrt_reason { background: #f1f7f2; }
+                .scrt_zero { color: #cbd5e1; }
+                .scrt_empty { color: #9ca3af; font-size: 12px; padding: 24px; text-align: center; }
+                /* ⚠️ v2.2.360 読み込み中は前の表を薄く残す（条件を変えるたびに読み直すため、表を消すとちらつく） */
+                .scrt_busy { opacity: .55; transition: opacity .15s; }
+                .scrt_lock { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
+                             border-radius: 50%; background: #f1f5f9; color: #64748b; font-size: 11px; cursor: default; }
+                .scrt_lock:focus-visible { outline: 2px solid #93c5fd; outline-offset: 1px; }
             `}</style>
 
-            <div className="sc_head mb-2">
-                <span className="sc_note">
-                    {DEPARTMENTS.find(d => d.value === department)?.division}
-                    {period === '' ? '' : ` / ${period}年度`}（報告対象）
+            <ControlCard extra={(
+                <span className="scrt_head">
+                    {/* ⚠️ v2.2.360 見られる人を限った画面の印（左のメニューの鍵と同じ） */}
+                    <HintBubble text="一般の権限の方には表示されない画面です">
+                        <span className="scrt_lock" tabIndex={0} aria-label="一般の権限の方には表示されない画面です">
+                            <i className="fa-solid fa-lock" aria-hidden="true"></i>
+                        </span>
+                    </HintBubble>
+                    <span className="scrt_note">
+                        {departmentInfo?.division}
+                        {data?.period ? ` / ${data.period}年度` : ''}（報告対象）
+                    </span>
+                    {loading && <DataLoading variant="inline" />}
                 </span>
-            </div>
+            )}>
+                {/* ⚠️ 部門を変えたら課・店舗の選択を外す（課も店舗も部門ごとに別物） */}
+                <div className="m-1">
+                    <select className="target" aria-label="部門" value={query.department}
+                        onChange={(e) => change({ department: e.target.value as Department, section: '', shop: '' })}>
+                        {DEPARTMENTS.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
+                    </select>
+                </div>
+                <div className="m-1">
+                    <select className="target" aria-label="課" value={query.section}
+                        onChange={(e) => change({ section: e.target.value, shop: '' })}>
+                        <option value="">すべての課</option>
+                        {sections.map(v => <option key={v} value={v}>{v}</option>)}
+                    </select>
+                </div>
+                <div className="m-1">
+                    <select className="target" aria-label="店舗" value={query.shop} onChange={(e) => change({ shop: e.target.value })}>
+                        <option value="">すべての店舗</option>
+                        {shopOptions.map(v => <option key={v.name} value={v.name}>{v.name}</option>)}
+                    </select>
+                </div>
+                <MonthRangeSelect months={months} start={query.from} end={query.to} onChange={(from, to) => change({ from, to })} />
+                <button type="button" className="rk_btn rk_btn_ghost m-1" disabled={isDefault}
+                    onClick={() => setQuery({ department: defaultDepartment, from: term.start, to: term.end, section: '', shop: '' })}>
+                    条件を戻す
+                </button>
+            </ControlCard>
 
             {error !== '' && (
                 <div className="alert alert-danger" style={{ fontSize: '13px' }}>{error}</div>
             )}
 
-            {loading ? (
-                <div className="text-center py-5">
-                    <div className="spinner-border text-danger" role="status">
-                        <span className="visually-hidden">読み込み中</span>
-                    </div>
-                </div>
-            ) : (
-                <>
-                    {/* ⚠️⚠️ **既定はすべて「すべて」＝全期間・全課・全店舗。** */}
-                    <div className="sc_bar mb-2">
-                        {/* ⚠️ 部門（v2.2.191）。⚠️⚠️ **変えたら課・店舗の選択を外す**（⚠️ 課も店舗も部門ごとに別物） */}
-                        <div>
-                            <div className="sc_bar_label">部門</div>
-                            <Form.Select
-                                size="sm" value={department} style={{ width: '120px', fontSize: '12px' }}
-                                onChange={(e) => {
-                                    setDepartment(e.target.value === 'spec' ? 'spec' : 'order');
-                                    setTargetSection(''); setTargetShop('');
-                                }}
-                            >
-                                {DEPARTMENTS.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
-                            </Form.Select>
+            {data === null ? (loading && <DataLoading variant="block" />) : (
+                <div className={loading ? 'scrt_busy' : undefined}>
+                    <div className="scrt_kpi mb-2">
+                        <div className="scrt_kpi_card">
+                            <div className="scrt_kpi_label">対象営業</div>
+                            <div className="scrt_kpi_value">{total.staff}</div>
                         </div>
-                        <div>
-                            <div className="sc_bar_label">課</div>
-                            <Form.Select
-                                size="sm" value={targetSection} style={{ width: '170px', fontSize: '12px' }}
-                                onChange={(e) => setTargetSection(e.target.value)}
-                            >
-                                <option value="">すべて</option>
-                                {sectionOptions.map(v => <option key={v} value={v}>{v}</option>)}
-                            </Form.Select>
+                        <div className="scrt_kpi_card">
+                            <div className="scrt_kpi_label">商談顧客数</div>
+                            <div className="scrt_kpi_value">{total.talk.toLocaleString()}</div>
                         </div>
-                        <div>
-                            <div className="sc_bar_label">店舗</div>
-                            <Form.Select
-                                size="sm" value={targetShop} style={{ width: '170px', fontSize: '12px' }}
-                                onChange={(e) => setTargetShop(e.target.value)}
-                            >
-                                <option value="">すべて</option>
-                                {shopOptions.map(v => <option key={v.name} value={v.name}>{v.name}</option>)}
-                            </Form.Select>
+                        <div className="scrt_kpi_card">
+                            <div className="scrt_kpi_label">次アポ数</div>
+                            <div className="scrt_kpi_value">{total.next.toLocaleString()}</div>
                         </div>
-                        <div>
-                            <div className="sc_bar_label">開始月</div>
-                            <Form.Select
-                                size="sm" value={startMonth} style={{ width: '120px', fontSize: '12px' }}
-                                onChange={(e) => setStartMonth(e.target.value)}
-                            >
-                                <option value="">指定なし</option>
-                                {MONTHS.map(v => <option key={v} value={v}>{v}</option>)}
-                            </Form.Select>
-                        </div>
-                        <div>
-                            <div className="sc_bar_label">終了月</div>
-                            <Form.Select
-                                size="sm" value={endMonth} style={{ width: '120px', fontSize: '12px' }}
-                                onChange={(e) => setEndMonth(e.target.value)}
-                            >
-                                <option value="">指定なし</option>
-                                {MONTHS.map(v => <option key={v} value={v}>{v}</option>)}
-                            </Form.Select>
-                        </div>
-                        <button
-                            type="button"
-                            className="sc_reset"
-                            disabled={targetSection === '' && targetShop === '' && startMonth === '' && endMonth === ''}
-                            onClick={() => {
-                                setTargetSection(''); setTargetShop('');
-                                setStartMonth(''); setEndMonth('');
-                            }}
-                        >
-                            絞り込みを外す
-                        </button>
-                        {/* ⚠️ 開始が終了より後だと0件になる。⚠️ **黙って空にしない** */}
-                        {startMonth !== '' && endMonth !== '' && startMonth > endMonth && (
-                            <span className="sc_note text-danger">
-                                開始月が終了月より後になっています
-                            </span>
-                        )}
-                    </div>
-
-                    <div className="sc_kpi mb-2">
-                        <div className="sc_kpi_card">
-                            <div className="sc_kpi_label">対象営業</div>
-                            <div className="sc_kpi_value">{total.staff}</div>
-                        </div>
-                        <div className="sc_kpi_card">
-                            <div className="sc_kpi_label">商談顧客数</div>
-                            <div className="sc_kpi_value">{total.talk.toLocaleString()}</div>
-                        </div>
-                        <div className="sc_kpi_card">
-                            <div className="sc_kpi_label">次アポ数</div>
-                            <div className="sc_kpi_value">{total.next.toLocaleString()}</div>
-                        </div>
-                        <div className="sc_kpi_card">
-                            <div className="sc_kpi_label">契約数</div>
-                            <div className="sc_kpi_value">{total.contract.toLocaleString()}</div>
+                        <div className="scrt_kpi_card">
+                            <div className="scrt_kpi_label">契約数</div>
+                            <div className="scrt_kpi_value">{total.contract.toLocaleString()}</div>
                         </div>
                     </div>
 
                     {/* ⚠️⚠️ **この注記を外さないこと。** 記録の有無が数字を大きく左右する */}
-                    <div className="sc_caution mb-2">
+                    <div className="scrt_caution mb-2">
                         ※ 商談顧客数は、<b>商談シートに記録がある顧客</b>と、<b>顧客情報に商談フェーズの日付が入っている顧客</b>の
                         どちらかに当てはまる人数です。次アポ数はそのうち第二面談・事前審査・契約まで進んだ人数です。
                         <br />
@@ -516,46 +296,34 @@ const StaffContractRate = () => {
                         担当が変わる前の営業（変更前の担当）の件数として数えています。
                     </div>
 
-                    <div className="sc_table_wrap">
-                        <table className="sc_table">
+                    <div className="scrt_table_wrap">
+                        <table className="scrt_table">
                             <thead>
                                 {/*
                                     ⚠️⚠️ **見出しは2段。** ⚠️ 上段が区分、下段が列。
-                                      ⚠️ ⚠️ **下段の `top` は上段の高さぶんずらしてある**
-                                        （CSS の `.sc_th_group` / `.sc_th` を参照）。
+                                      ⚠️ ⚠️ **下段の `top` は上段の高さぶんずらしてある**（CSS の `.scrt_th_group` / `.scrt_th`）。
                                         ⚠️ **高さを変えるなら両方直すこと。** 重なって読めなくなる。
                                 */}
                                 <tr>
-                                    <th className="sc_th sc_th_group" colSpan={8}>担当営業別契約率</th>
-                                    <th className="sc_th sc_th_group sc_group_reason" colSpan={reasonLabels.length}>
+                                    <th className="scrt_th scrt_th_group" colSpan={8}>担当営業別契約率</th>
+                                    <th className="scrt_th scrt_th_group scrt_group_reason" colSpan={reasonLabels.length}>
                                         担当変更理由
                                     </th>
                                 </tr>
                                 <tr>
-                                    <SortHead label="営業名" keyName="name" width="150px" />
-                                    <SortHead label="店舗" keyName="shop" width="150px" />
-                                    <SortHead label="課" keyName="section" width="120px" />
-                                    <SortHead label="商談顧客数" keyName="talk" align="right" width="86px" />
-                                    <SortHead label="次アポ数" keyName="next" align="right" width="78px" />
-                                    <SortHead label="次アポ率" keyName="nextRate" align="right" width="80px" />
-                                    <SortHead label="契約数" keyName="contract" align="right" width="80px"
-                                        note="顧客情報の状況が「契約済み」の人数" />
-                                    <SortHead label="契約率" keyName="contractRate" align="right" width="78px"
-                                        note="契約数 ÷ 商談顧客数" />
-
-                                    {/* ⚠️ 担当変更理由。⚠️⚠️ **並びは ② が返す順をそのまま使う** */}
-                                    {reasonLabels.map((label, index) => (
-                                        <SortHead
-                                            key={label}
-                                            label={label}
-                                            keyName={`${REASON_PREFIX}${label}`}
-                                            align="right"
-                                            width="84px"
-                                            // ⚠️ 最初の1列だけ左に区切り線を入れて、区分の境目を示す
-                                            divider={index === 0}
-                                            note={`この営業が担当していたときに「${label}」で止まった顧客の人数（反響取得日で期間を判定）`}
-                                        />
-                                    ))}
+                                    {head('営業名', 'name', { width: '150px' })}
+                                    {head('店舗', 'shop', { width: '150px' })}
+                                    {head('課', 'section', { width: '120px' })}
+                                    {head('商談顧客数', 'talk', { width: '86px', right: true })}
+                                    {head('次アポ数', 'next', { width: '78px', right: true })}
+                                    {head('次アポ率', 'nextRate', { width: '80px', right: true })}
+                                    {head('契約数', 'contract', { width: '80px', right: true, note: '顧客情報の状況が「契約済み」の人数' })}
+                                    {head('契約率', 'contractRate', { width: '78px', right: true, note: '契約数 ÷ 商談顧客数' })}
+                                    {/* ⚠️ 担当変更理由。⚠️⚠️ 並びは ② が返す順をそのまま使う。最初の1列だけ左に区切り線 */}
+                                    {reasonLabels.map((label, index) => head(label, `${REASON_PREFIX}${label}`, {
+                                        width: '84px', right: true, divider: index === 0,
+                                        note: `この営業が担当していたときに「${label}」で止まった顧客の人数（反響取得日で期間を判定）`,
+                                    }))}
                                 </tr>
                             </thead>
                             <tbody>
@@ -563,24 +331,21 @@ const StaffContractRate = () => {
                                     const nextRate = rate(row.next, row.talk);
                                     const contractRate = rate(row.contract, row.talk);
                                     return (
-                                        <tr key={row.name} className="sc_row">
-                                            <td className="sc_td sc_name">{row.name}</td>
-                                            <td className="sc_td"><span className="sc_sub">{row.shop}</span></td>
-                                            <td className="sc_td"><span className="sc_sub">{row.section}</span></td>
-                                            <td className={`sc_td sc_num${row.talk === 0 ? ' sc_zero' : ''}`}>{row.talk}</td>
-                                            <td className={`sc_td sc_num${row.next === 0 ? ' sc_zero' : ''}`}>{row.next}</td>
-                                            <td className="sc_td sc_rate">{percent(nextRate)}</td>
-                                            <td className={`sc_td sc_num${row.contract === 0 ? ' sc_zero' : ''}`}>{row.contract}</td>
-                                            <td className="sc_td sc_rate sc_main">{percent(contractRate)}</td>
-
-                                            {/* ⚠️ 担当変更理由。⚠️⚠️ **0は薄く出す**（空欄にしない。無記録と区別がつかなくなる） */}
+                                        <tr key={row.name} className="scrt_row">
+                                            <td className="scrt_td scrt_name">{row.name}</td>
+                                            <td className="scrt_td"><span className="scrt_sub">{row.shop}</span></td>
+                                            <td className="scrt_td"><span className="scrt_sub">{row.section}</span></td>
+                                            <td className={`scrt_td scrt_num${row.talk === 0 ? ' scrt_zero' : ''}`}>{row.talk}</td>
+                                            <td className={`scrt_td scrt_num${row.next === 0 ? ' scrt_zero' : ''}`}>{row.next}</td>
+                                            <td className="scrt_td scrt_rate">{percent(nextRate)}</td>
+                                            <td className={`scrt_td scrt_num${row.contract === 0 ? ' scrt_zero' : ''}`}>{row.contract}</td>
+                                            <td className="scrt_td scrt_rate scrt_main">{percent(contractRate)}</td>
+                                            {/* ⚠️ 担当変更理由。⚠️⚠️ 0は薄く出す（空欄にしない。無記録と区別がつかなくなる） */}
                                             {reasonLabels.map((label, index) => {
                                                 const count = row.reasons?.[label] ?? 0;
                                                 return (
-                                                    <td
-                                                        key={label}
-                                                        className={`sc_td sc_num sc_reason${count === 0 ? ' sc_zero' : ''}${index === 0 ? ' sc_divider' : ''}`}
-                                                    >
+                                                    <td key={label}
+                                                        className={`scrt_td scrt_num scrt_reason${count === 0 ? ' scrt_zero' : ''}${index === 0 ? ' scrt_divider' : ''}`}>
                                                         {count}
                                                     </td>
                                                 );
@@ -591,8 +356,8 @@ const StaffContractRate = () => {
 
                                 {sorted.length === 0 && (
                                     <tr>
-                                        {/* ⚠️ 列数は 8 ＋ 担当変更理由。⚠️ **固定値を書かない**（列が増えると崩れる） */}
-                                        <td className="sc_empty" colSpan={8 + reasonLabels.length}>
+                                        {/* ⚠️ 列数は 8 ＋ 担当変更理由。⚠️ 固定値を書かない（列が増えると崩れる） */}
+                                        <td className="scrt_empty" colSpan={8 + reasonLabels.length}>
                                             対象の営業がいません。
                                         </td>
                                     </tr>
@@ -601,10 +366,10 @@ const StaffContractRate = () => {
                         </table>
                     </div>
 
-                    <p className="sc_note mt-2 mb-0">
+                    <p className="scrt_note mt-2 mb-0">
                         見出しをクリックすると並び替わります。もう一度押すと昇順・降順が入れ替わります。
                     </p>
-                </>
+                </div>
             )}
         </div>
     );
