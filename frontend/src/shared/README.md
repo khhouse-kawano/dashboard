@@ -13,7 +13,7 @@
 | `hooks/useNearBottom.ts` | スクロールが下の端に近づいたら続きを読む（表の枠／画面全体） | 媒介獲得台帳・SatBaseサマリー・仕入案件一覧・業者マスタ・イベント広告費・ISカレンダー・売り反響・買い反響 |
 | `hooks/useGatewayGet.ts` | ② の GET を1本送って結果を持つ（条件が変わったら読み直す・古い応答で上書きしない）。`fallback` を渡すと、② に届かないときに今までの POST などで読む（`via` でどちらか分かる）（v2.2.336〜） | ISカレンダー・4半期サマリー・マーケティング用・反響MAP・チームサマリーの反響MAP・チームサマリーの Meta 広告・チームサマリーの市況情報 |
 | `hooks/useDebounce.ts` | 入力欄の値を、打ち終わって少し待ってから確定させる（`inputValue` は欄に、`debouncedValue` は絞り込み・通信に使う）。1文字ごとに読みに行かない。v2.2.346 で database/useDebounce.ts から移した（あちらは渡し直しているだけ） | 顧客DB（注文・建売・中古・仲介業者・物件）・SatBaseデータベース・仕入案件一覧・業者マスタ |
-| `hooks/useInView.ts` | 要素が画面に見えたら true（一度見えたら true のまま）。スクロールの枠の中なら `root` にその枠を渡す。`active` が false のあいだは見張らない（上の部品の読み込み中など）。見えるまで読み込まないときに使う（v2.2.352〜） | チームサマリーの反響MAP・Meta 広告・市況情報 |
+| `hooks/useInView.ts` | 要素が画面に見えたら true（一度見えたら true のまま）。スクロールの枠の中なら `root` にその枠を渡す。`active` が false のあいだは見張らない（上の部品の読み込み中など）。見えるまで読み込まないときに使う（v2.2.352〜） | チームサマリーの反響MAP・Meta 広告・市況情報・競合サマリー |
 | `hooks/useSortable.ts` | 見出しを押して表を並べ替える（同じ列でもう一度押すと逆・空は最後・先頭の合計の行を固定できる）。v2.2.344 で teamSummary/teamSummaryRules.ts から移した（あちらは渡し直しているだけ） | チームサマリー・マーケティング用・Meta 広告の表（meta/MetaAdsTable.tsx）・アクセス記録（画面ごと・担当者ごと）・チームサマリーの市況情報 |
 
 ## chart
@@ -23,6 +23,16 @@
 | ファイル | 何をするか | 使っている画面 |
 |---|---|---|
 | `chart/QuadrantChart.tsx` | 4象限の散布図（recharts）。境目の点線・象限ごとの薄い地色と名前・点の名前。点を押すと `onSelect`、選んだ点は枠が太くなる | マーケティング用 |
+
+## competitor
+
+競合サマリー（競合他社ごとの総数・契約・失注・勝率・追客中 × ブランド）（v2.2.358〜。components/header/competitor から移した）。② の GET `competitor_summary`・`competitor_cards`。
+
+| ファイル | 何をするか | 使っている画面 |
+|---|---|---|
+| `competitor/competitorRules.ts` | 数え方・絞り込み（営業課・店舗・期間＝反響日の月。`filterRows`）・並べ替え・カードの案件。⚠️ ② の `features/competitorSummary.ts` と同じ式（片方だけ直さない） | 競合サマリー・チームサマリーの競合サマリー |
+| `competitor/competitorApi.ts` | GET の読み込み（`useCompetitorSummary`・`useCompetitorCards`。usePagedList）・② に届かないときの予備（POST `competitor` を1回だけ読む `useCompetitorFull`）・② に送る条件（`competitorParams`） | 競合サマリー・チームサマリーの競合サマリー |
+| `competitor/CompetitorTable.tsx` | 表（先頭列・見出し2段・総数行を固定。見出しで並べ替え＝SortableTh。下までスクロールで続き）と、契約・失注の数字を押したときのカード。条件は呼ぶ側が持ち、選択肢と件数は `onMeta` で返す。`fill`（全画面）か `maxHeight`。接頭辞 `cmp_`（⚠️ `cs_` は CampaignSummary・CallStatusSettings が使っている） | 競合サマリー・チームサマリーの競合サマリー |
 
 ## format
 
@@ -69,7 +79,7 @@ Meta 広告（自社）の成果（v2.2.355〜）。
 
 | ファイル | 何をするか | 使っている画面 |
 |---|---|---|
-| `period/fiscal.ts` | 月が入っている期（`fiscalYearOf`）・期の最初と最後の月（`fiscalRange`）・2つの月のあいだの月（`monthsBetween`）・期の一覧の最初〜最後の月（`monthsOfFiscalYears`。期間の選択肢。v2.2.344〜）・1年前の同じ月（`lastYearOf`）・先月（`lastMonthOf`。v2.2.345〜）・その月の期の6月〜その月（`fiscalToDate`。v2.2.345〜）・URL（YYYYMM）や表示（YYYY/MM）との変換 | 全社報告用フォーマット・マーケティング用 |
+| `period/fiscal.ts` | 月が入っている期（`fiscalYearOf`）・期の最初と最後の月（`fiscalRange`）・2つの月のあいだの月（`monthsBetween`）・期の一覧の最初〜最後の月（`monthsOfFiscalYears`。期間の選択肢。v2.2.344〜）・1年前の同じ月（`lastYearOf`）・先月（`lastMonthOf`。v2.2.345〜）・その月の期の6月〜その月（`fiscalToDate`。v2.2.345〜）・URL（YYYYMM）や表示（YYYY/MM）との変換 | 全社報告用フォーマット・マーケティング用・競合サマリー（今の期・期間の選択肢） |
 
 ## sort
 
@@ -92,14 +102,14 @@ Meta 広告（自社）の成果（v2.2.355〜）。
 
 | ファイル | 何をするか | 使っている画面 |
 |---|---|---|
-| `ui/DataLoading.tsx` | 「データ取得中」の表示（文字・表の行・枠） | 全社報告用フォーマット・ISカレンダー・4半期サマリー・マーケティング用・Meta 広告の表・アクセス記録・マーケット情報・チームサマリーの市況情報 |
-| `ui/SortableTh.tsx` | 押すと並べ替える表の見出し（th）。並べ替えていない列は薄い ⇅、並べ替えている列は青の ▲▼。Enter・スペースでも押せる。見た目は呼ぶ側の th のクラスのまま（v2.2.355〜） | Meta 広告の表・アクセス記録・チームサマリーの市況情報 |
-| `ui/ControlCard.tsx` | 画面の上のタイトルと操作カード（顧客DB と同じ見た目。中は `<div className="m-1"><select className="target">`・`rk_btn`）。⚠️ 右端は Active users の小窓に隠れるので、件数などはタイトルの右（`extra`）に出す（v2.2.336〜）。v2.2.342〜 `title` は省略できる（メニューにある画面は共通のラベルが名前を出すので付けない） | ISカレンダー・4半期サマリー・インサイドセールス・マーケティング用・反響MAP |
+| `ui/DataLoading.tsx` | 「データ取得中」の表示（文字・表の行・枠） | 全社報告用フォーマット・ISカレンダー・4半期サマリー・マーケティング用・Meta 広告の表・アクセス記録・マーケット情報・チームサマリーの市況情報・競合サマリー |
+| `ui/SortableTh.tsx` | 押すと並べ替える表の見出し（th）。並べ替えていない列は薄い ⇅、並べ替えている列は青の ▲▼。Enter・スペースでも押せる。見た目は呼ぶ側の th のクラスのまま（v2.2.355〜）。見出しが2段のときは `rowSpan`（v2.2.358〜） | Meta 広告の表・アクセス記録・チームサマリーの市況情報・競合サマリーの表 |
+| `ui/ControlCard.tsx` | 画面の上のタイトルと操作カード（顧客DB と同じ見た目。中は `<div className="m-1"><select className="target">`・`rk_btn`）。⚠️ 右端は Active users の小窓に隠れるので、件数などはタイトルの右（`extra`）に出す（v2.2.336〜）。v2.2.342〜 `title` は省略できる（メニューにある画面は共通のラベルが名前を出すので付けない） | ISカレンダー・4半期サマリー・インサイドセールス・マーケティング用・反響MAP・競合サマリー |
 | `ui/PageLabel.tsx` | 画面の上の「見出し　メニュー名」と★（v2.2.342〜）。中身は menu/MenuPageLabel.tsx が menu_item から決める | 全画面（App.tsx） |
 | `ui/BookmarkStar.tsx` | ブックマークの★ボタン（登録済みは塗り・未登録は線。`tone` は light／dark） | 画面のラベル・左のメニュー |
 | `ui/HintBubble.tsx` | 薄い色の吹き出し。子を渡すとホバー・フォーカスで出し、渡さないとその場に出しっぱなし | 画面のラベルの★・左のメニューのブックマーク0件 |
 | `ui/FlashMessage.tsx` | 画面の中央に2秒だけ出る知らせ（クリックを邪魔しない） | ブックマークの登録・解除 |
-| `ui/MonthRangeSelect.tsx` | 期間（開始月〜終了月）の2つの選択。新しい順・開始より前の終了は選べない。操作カード（rk_bar・dbk_bar）の中に置く（v2.2.343〜） | 全社報告用フォーマット・マーケティング用・反響MAP |
+| `ui/MonthRangeSelect.tsx` | 期間（開始月〜終了月）の2つの選択。新しい順・開始より前の終了は選べない。操作カード（rk_bar・dbk_bar）の中に置く（v2.2.343〜） | 全社報告用フォーマット・マーケティング用・反響MAP・競合サマリー |
 | `ui/TagListInput.tsx` | 言葉を1つずつ「追加」してリストにする入力（候補つき・↑↓と Enter・札の「削除」）。`TagChips` は札を見せるだけ（v2.2.347〜）。`iconOf` で札の頭にアイコン（v2.2.348〜） | カレンダー（イベント内容・社内キャンペーン） |
 | `ui/contentIcons.ts` | イベント内容の言葉 → Font Awesome のアイコン（ギフト・抽選・お菓子・車…。当たらなければ星）。`contentIconOf` を `iconOf` に渡す（v2.2.348〜） | カレンダー（イベント内容・社内キャンペーン） |
 | `ui/SegmentToggle.tsx` | 2〜3択の切り替えボタン（選んでいるのは rk_btn、ほかは rk_btn_ghost。aria-pressed）。操作カードの中に置く（v2.2.344〜） | マーケティング用（相対評価／絶対評価）・チームサマリーの市況情報 |

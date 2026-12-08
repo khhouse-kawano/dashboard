@@ -28,6 +28,9 @@ import MetaAdsTable from '../../shared/meta/MetaAdsTable';
 import type { MetaAdRow, MetaStatus } from '../../shared/meta/MetaAdsTable';
 import MarketInfo from './MarketInfo';
 import type { MarketInfoData } from './MarketInfo';
+import CompetitorTable, { toggleCompetitorSort } from '../../shared/competitor/CompetitorTable';
+import { DEFAULT_SORT } from '../../shared/competitor/competitorRules';
+import type { CompetitorQuery } from '../../shared/competitor/competitorApi';
 
 /**
  * チームサマリー（v2.2.332。注文・建売。メニュー「チームサマリー」・/teamSummary）。
@@ -49,6 +52,9 @@ import type { MarketInfoData } from './MarketInfo';
  *   課・店舗・期間は上の条件のまま（期間の初期値も上と同じ）。見えるまで読まない（useInView）。
  * ⚠️ v2.2.356 反響MAP の下に市況情報（MarketInfo.tsx。② の team_summary_market）。商圏（表 trade_area）の市町村ごとのエリア全体と自社の数。
  *   課・店舗・期間は上の条件のまま。見えるまで読まない（useInView）。
+ * ⚠️ v2.2.358 市況情報の下に競合サマリー（shared/competitor/CompetitorTable.tsx。競合サマリーの画面と同じ表。② の competitor_summary）。
+ *   ⚠️ 注文だけ（競合の記録は注文の顧客にしか無い）。課・店舗・期間は上の条件のまま（期間は反響日の月で絞る）。
+ *   ⚠️ 見えてから表を置く（CompetitorTable は置いたらすぐ読むため）。並べ替えはこの画面の中だけ（URL には出さない）。
  * ─────────────────────────────────────────────
  */
 
@@ -66,6 +72,7 @@ const SECTIONS = [
     { id: 'ts_staff', label: '担当者ごと' },
     { id: 'ts_map', label: '反響MAP' },
     { id: 'ts_market', label: '市況情報' },
+    { id: 'ts_competitor', label: '競合サマリー' },
     { id: 'ts_meta', label: 'Meta 広告' },
     { id: 'ts_persona', label: '顧客ペルソナ' },
 ] as const;
@@ -159,6 +166,17 @@ const TeamSummary: React.FC = () => {
     const marketSeen = useInView(marketBoxRef, { root: scrollRef, active: aboveLoaded });
     const market = useGatewayGet<MarketInfoData>('team_summary_market', base, { enabled: marketSeen });
 
+    // ⚠️ v2.2.358 競合サマリー（注文だけ）。見えてから表を置く。課・店舗・期間は上の条件のまま
+    const isOrder = division === 'order';
+    const competitorBoxRef = useRef<HTMLDivElement>(null);
+    const competitorSeen = useInView(competitorBoxRef, { root: scrollRef, active: aboveLoaded && isOrder });
+    const [competitorSort, setCompetitorSort] = useState<Pick<CompetitorQuery, 'sort' | 'dir'>>({ sort: DEFAULT_SORT, dir: 'desc' });
+    const competitorQuery: CompetitorQuery = useMemo(() => ({
+        section, shop, from: base.from, to: base.to, q: '', ...competitorSort,
+    }), [section, shop, base.from, base.to, competitorSort]);
+    /** 部品へのリンク（⚠️ 建売は競合サマリーを出さない） */
+    const navSections = useMemo(() => SECTIONS.filter((s) => isOrder || s.id !== 'ts_competitor'), [isOrder]);
+
     const [active, setActive] = useState<string>(SECTIONS[0].id);
     const onScroll = useCallback(() => {
         const box = scrollRef.current;
@@ -227,7 +245,7 @@ const TeamSummary: React.FC = () => {
 
                 {/* ⚠️ v2.2.333 部品へのリンク。⚠️ ここから上は固定（下の ts_scroll だけがスクロールする） */}
                 <nav className="ts_nav" aria-label="チームサマリーの部品">
-                    {SECTIONS.map((s) => (
+                    {navSections.map((s) => (
                         <button key={s.id} type="button" className={active === s.id ? 'is_on' : ''} aria-current={active === s.id ? 'true' : undefined}
                             onClick={() => jump(s.id)}>{s.label}</button>
                     ))}
@@ -291,6 +309,19 @@ const TeamSummary: React.FC = () => {
                             </div>
                             <MarketInfo data={market.data} loading={market.loading || !marketSeen} error={market.error} shopLabel={scope} />
                         </div>
+
+                        {isOrder && (
+                            <div className="ts_card" id="ts_competitor" ref={competitorBoxRef}>
+                                <div className="ts_card_head">
+                                    <span className="ts_card_title">競合サマリー</span>
+                                    <span className="ts_badge">{periodText}</span>
+                                    <span className="ts_note">選んだ課・店舗のお客様で、競合他社ごとの総数・契約・失注・勝率・追客中を数えます（「競合サマリー」の画面と同じ数え方。期間は反響日の月）</span>
+                                </div>
+                                {competitorSeen
+                                    ? <CompetitorTable query={competitorQuery} onSort={(key) => setCompetitorSort((c) => toggleCompetitorSort(c, key))} maxHeight={560} />
+                                    : <DataLoading variant="block" />}
+                            </div>
+                        )}
 
                         <div className="ts_card" id="ts_meta" ref={metaBoxRef}>
                             <div className="ts_card_head">

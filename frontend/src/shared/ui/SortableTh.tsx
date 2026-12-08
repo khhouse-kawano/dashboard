@@ -32,12 +32,14 @@ type Props = {
     numClass?: string;
     style?: React.CSSProperties;
     title?: string;
+    /** 見出しが2段のときの縦のつなぎ（v2.2.358。競合サマリーの「競合他社名」） */
+    rowSpan?: number;
 };
 
-const SortableTh: React.FC<Props> = ({ label, mark, onClick, className = '', numClass, style, title }) => {
+const SortableTh: React.FC<Props> = ({ label, mark, onClick, className = '', numClass, style, title, rowSpan }) => {
     useOnceStyle('sortable-th', CSS);
     return (
-        <th className={[className, numClass ?? '', 'st_th'].filter(Boolean).join(' ')} style={style} tabIndex={0}
+        <th className={[className, numClass ?? '', 'st_th'].filter(Boolean).join(' ')} style={style} tabIndex={0} rowSpan={rowSpan}
             title={title ?? 'クリックで並べ替え'} aria-sort={mark === '▲' ? 'ascending' : mark === '▼' ? 'descending' : undefined}
             onClick={onClick} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}>
             {label}<span className={`st_icon${mark ? ' is_active' : ''}`} aria-hidden="true">{mark || '⇅'}</span>

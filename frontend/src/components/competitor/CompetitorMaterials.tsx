@@ -1,13 +1,13 @@
 import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import apiClient from '../../../utils/apiClient';
-import AuthContext from '../../../context/AuthContext';
+import apiClient from '../../utils/apiClient';
+import AuthContext from '../../context/AuthContext';
 import {
     PDF_CATEGORIES,
     UNSORTED_CATEGORY,
     UNSORTED_COMPANY,
     uploadCompetitorPdf,
-} from '../../../utils/competitorPdfUpload';
-import type { PdfCategory } from '../../../utils/competitorPdfUpload';
+} from '../../utils/competitorPdfUpload';
+import type { PdfCategory } from '../../utils/competitorPdfUpload';
 
 /**
  * 他社資料一覧（ヘッダー → 他社動向 → 他社資料）。

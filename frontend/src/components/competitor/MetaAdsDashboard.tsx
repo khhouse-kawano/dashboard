@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Card, Table, Button, Form, Badge, ButtonGroup, InputGroup, Spinner, Pagination, Modal } from "react-bootstrap";
-import apiClient from '../../../utils/apiClient';
+import apiClient from '../../utils/apiClient';
 import {
     AdData, summarizeByAdvertiser, summarizeByTitle, summarizeByMonth,
 } from './metaAdsUtils';
