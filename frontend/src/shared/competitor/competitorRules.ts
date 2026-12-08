@@ -180,9 +180,12 @@ export const sortRows = (list: SummaryRow[], sort: string, dir: 'asc' | 'desc'):
     }).map(x => x.r);
 };
 
-/** 表の行（絞り込み・検索・並べ替えまで） */
+/** 一度でも競合した会社か（⚠️ v2.2.359 KHG＝全ブランドの総数が0の会社は出さない。2026-12-08 の指示） */
+const competed = (r: SummaryRow): boolean => r.cells.khg.total > 0;
+
+/** 表の行（絞り込み・競合した会社だけ・検索・並べ替えまで） */
 export const summaryRowsOf = (rows: Summary[], makers: string[], q: string, sort: string, dir: 'asc' | 'desc'): SummaryRow[] =>
-    sortRows(searchRows(makerRowsOf(rows, makers), q), sort, dir);
+    sortRows(searchRows(makerRowsOf(rows, makers).filter(competed), q), sort, dir);
 
 /** 総数行の見出し（絞り込みに合わせる） */
 export const totalLabelOf = (f: Filter): string => (f.shop ? `${f.shop}全体` : f.section ? `${f.section}全体` : '注文営業全体');
