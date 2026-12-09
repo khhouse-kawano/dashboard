@@ -27,6 +27,9 @@ export interface AuditInput {
   durationMs: number;
   status: 'ok' | 'bad_request' | 'unauthorized' | 'rate_limited' | 'error';
   errorMessage?: string;
+  /** v2.2.371：/sql で受け取った SQL と、実際に流した SQL（LIMIT を足したもの） */
+  sqlText?: string;
+  executedSql?: string;
 }
 
 /** varchar の桁を超えると INSERT が失敗するため、保存前に丸める */
@@ -43,8 +46,8 @@ export const recordAnalysisQuery = (req: Request, input: AuditInput): void => {
     `INSERT INTO analysis_query_log
        (api_key_id, staff_id, endpoint, group_by, metrics, basis,
         period_from, period_to, filters, row_count, duration_ms,
-        status, error_message, client_ip, request_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        status, error_message, client_ip, request_id, sql_text, executed_sql)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       req.apiKey?.id,
       req.apiKey?.staffId,
@@ -63,6 +66,8 @@ export const recordAnalysisQuery = (req: Request, input: AuditInput): void => {
       // 全リクエストが同じIPに見える点に注意（app.ts で設定済み）
       clip(req.ip, 45),
       clip(req.requestId, 64),
+      clip(input.sqlText, 20000),
+      clip(input.executedSql, 20000),
     ]
   ).catch((error: unknown) => {
     console.error('[analysis] 監査ログの記録に失敗しました', error);

@@ -3,7 +3,7 @@
 ⚠️ 生成物（`backend-express/src/cli/analyticsPolicy.ts`）。ルールは `backend-express/src/features/analytics/maskRules.ts`。v2.2.370〜。
 
 - 写すテーブル 161・写さないテーブル 46
-- 列：そのまま 3418・写さない 730・代理キー 19・市区町村まで 107・URLの?以降を捨てる 4・メール電話を伏せる 6
+- 列：そのまま 3422・写さない 726・代理キー 19・市区町村まで 107・URLの?以降を捨てる 4・メール電話を伏せる 6
 - ⚠️ お客様の情報が入るテーブルの「そのまま」の文字の列も、作り直しのときにメール・電話を伏せる（ID・キー・URL は除く）
 
 ## 写さないテーブル
@@ -484,7 +484,6 @@
 | master_data | memo_ground_survey | 写さない | 自由記述・勤め先・URL（個人の値が入ることがある） |  |
 | master_data | memo_other_related_person | 写さない | 自由記述・勤め先・URL（個人の値が入ることがある） | ※架電用メモ |
 | master_data | competitors_text | 写さない | 自由記述・勤め先・URL（個人の値が入ることがある） | ※競合リスト |
-| master_data | competitor_name | 写さない | 競合負けの相手（DRAFT_MCP でマスク） | ※競合負け |
 | master_data | competitor_lost_contract_reason | 写さない | 自由記述・勤め先・URL（個人の値が入ることがある） |  |
 | master_data | call_log | 写さない | 自由記述・勤め先・URL（個人の値が入ることがある） |  |
 | master_data | customer_contacts_name_2 | 写さない | 人の名前・家族 | ※氏名② |
@@ -528,7 +527,6 @@
 | master_data_kaeru | memo_ground_survey | 写さない | 自由記述・勤め先・URL（個人の値が入ることがある） |  |
 | master_data_kaeru | memo_other_related_person | 写さない | 自由記述・勤め先・URL（個人の値が入ることがある） |  |
 | master_data_kaeru | competitors_text | 写さない | 自由記述・勤め先・URL（個人の値が入ることがある） |  |
-| master_data_kaeru | competitor_name | 写さない | 競合負けの相手（DRAFT_MCP でマスク） |  |
 | master_data_kaeru | competitor_lost_contract_reason | 写さない | 自由記述・勤め先・URL（個人の値が入ることがある） | ※解約発生日 |
 | master_data_kaeru | call_log | 写さない | 自由記述・勤め先・URL（個人の値が入ることがある） |  |
 | master_data_kaeru | customer_contacts_name_2 | 写さない | 人の名前・家族 | ※氏名② |
@@ -572,7 +570,6 @@
 | master_data_planner | memo_ground_survey | 写さない | 自由記述・勤め先・URL（個人の値が入ることがある） |  |
 | master_data_planner | memo_other_related_person | 写さない | 自由記述・勤め先・URL（個人の値が入ることがある） |  |
 | master_data_planner | competitors_text | 写さない | 自由記述・勤め先・URL（個人の値が入ることがある） |  |
-| master_data_planner | competitor_name | 写さない | 競合負けの相手（DRAFT_MCP でマスク） |  |
 | master_data_planner | competitor_lost_contract_reason | 写さない | 自由記述・勤め先・URL（個人の値が入ることがある） |  |
 | master_data_planner | call_log | 写さない | 自由記述・勤め先・URL（個人の値が入ることがある） |  |
 | master_data_planner | customer_contacts_name_2 | 写さない | 人の名前・家族 | ※氏名② |
@@ -615,7 +612,6 @@
 | master_data_resale | memo_ground_survey | 写さない | 自由記述・勤め先・URL（個人の値が入ることがある） |  |
 | master_data_resale | memo_other_related_person | 写さない | 自由記述・勤め先・URL（個人の値が入ることがある） |  |
 | master_data_resale | competitors_text | 写さない | 自由記述・勤め先・URL（個人の値が入ることがある） |  |
-| master_data_resale | competitor_name | 写さない | 競合負けの相手（DRAFT_MCP でマスク） |  |
 | master_data_resale | competitor_lost_contract_reason | 写さない | 自由記述・勤め先・URL（個人の値が入ることがある） | ※解約発生日 |
 | master_data_resale | call_log | 写さない | 自由記述・勤め先・URL（個人の値が入ることがある） |  |
 | master_data_resale | customer_contacts_name_2 | 写さない | 人の名前・家族 | ※氏名② |

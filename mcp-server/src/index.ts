@@ -23,7 +23,20 @@ import { getJson, loadConfig, postJson } from './apiClient.js';
  */
 
 const config = loadConfig();
-const server = new McpServer({ name: 'khg-analysis', version: '0.1.0' });
+/**
+ * ⚠️ v2.2.371：質問の頭の印で道具を使い分ける（2026-12-09 利用者の決定。サーバーは1つのまま）。
+ *   「固定)」＝今までの集計の道具だけ。「自由)」＝分析DB に SQL（describe_schema → run_sql）。
+ */
+const INSTRUCTIONS = [
+  'KHG の営業・反響・契約・広告などを分析する道具。質問の頭の印で使う道具を決める。',
+  '・「固定)」で始まる質問：今までの集計の道具（list_analysis_dimensions・get_funnel・query_analysis_pivot など）だけを使う。describe_schema・run_sql は使わない。',
+  '・「自由)」で始まる質問：分析DB に SQL を流す。先に describe_schema で一覧を見て、使うテーブルの列を確かめてから run_sql を呼ぶ。固定の道具の数字と比べたいときは両方を使ってよい。',
+  '・印が無い質問：固定の道具で答えられるならそちらを使い、足りないときだけ run_sql を使う。',
+  '分析DB は本番の写しで、毎晩作り直す（今日の分は無い）。名前・電話・メール・番地・自由記述のメモは入っていない。',
+  '数字を答えるときは、どの道具（SQL ならその SQL）で出したかと、データの日時を書く。',
+].join('\n');
+
+const server = new McpServer({ name: 'khg-analysis', version: '0.2.0' }, { instructions: INSTRUCTIONS });
 
 /** APIの応答をそのまま Claude に渡す。meta に日本語の注意書きが入っている */
 const asToolResult = (payload: unknown) => ({
@@ -585,6 +598,69 @@ server.registerTool(
     }),
   },
   async (args) => call(`report/${args.no}`, {})
+);
+
+// ---------------------------------------------------------------------------
+// 7. 自由な分析（分析DB に SQL。v2.2.371）
+// ---------------------------------------------------------------------------
+
+server.registerTool(
+  'describe_schema',
+  {
+    title: '分析DB のテーブルと列（自由な分析の前に）',
+    description:
+      '分析DB（本番の写し・個人情報を除いたもの）のテーブルの一覧、または指定したテーブルの列・型・意味・使えない列を返す。' +
+      '\n\n⚠️ 「自由)」で始まる質問のときに使う。「固定)」で始まる質問では使わない。' +
+      '\n\n使い方：まず tables を付けずに呼んでテーブルの一覧を見る → SQL に使うテーブル（10個まで）を tables に入れてもう一度呼び、' +
+      '列の名前と意味を確かめる → run_sql を呼ぶ。列の名前を推測で書かないこと（無い列はエラーになる）。' +
+      '\n\n⚠️ 「使えない列」は個人情報・自由記述のため写していない。その列を使う質問には「分析DB には無い」と答える。' +
+      '\n\n⚠️ meta の「SQL を書くときの注意」（日付の形・事業ごとのテーブル・行数の上限）を必ず読むこと。',
+    inputSchema: z.object({
+      tables: z
+        .array(z.string())
+        .max(10)
+        .optional()
+        .describe('詳しく見るテーブル名（10個まで）。省略すると一覧'),
+    }),
+  },
+  async (args) => call('schema', { tables: csv(args.tables) })
+);
+
+server.registerTool(
+  'run_sql',
+  {
+    title: '分析DB に SQL を流す（自由な分析）',
+    description:
+      '分析DB に SELECT（WITH を含む）を1文流して、結果の表を返す。読むことしかできない。' +
+      '\n\n⚠️ 「自由)」で始まる質問のときに使う。「固定)」で始まる質問では使わない。' +
+      '印が無い質問は、固定の集計の道具で答えられないときだけ使う。' +
+      '\n\n⚠️ 先に describe_schema で列を確かめること。書く SQL は MariaDB の書き方。' +
+      '\n\n決まり：1文だけ・SELECT か WITH だけ・15 秒まで・行は既定 200（maxRows で 5,000 まで）。' +
+      'LIMIT が無ければ自動で付く。行を並べるより GROUP BY で集計して返すこと（会話の容量を使い切らないように）。' +
+      '\n\n⚠️ 日付は文字列の列が多く YYYY-MM-DD と YYYY/MM/DD が混ざる。月は LEFT(REPLACE(列, \'-\', \'/\'), 7) で比べる。' +
+      '\n\n⚠️ メール・携帯の列は代理キー（64桁の記号）。同じ人なら表をまたいで同じ値なので JOIN と人数の数え上げに使える。元の値には戻せない。' +
+      '\n\nエラーのときは理由（無い列・構文・時間切れ・断った理由）が返るので、読んで SQL を直してもう一度呼ぶ。' +
+      '\n\n⚠️ 答えには、流した SQL（応答の meta）とデータの日時を添えること。',
+    inputSchema: z.object({
+      sql: z.string().describe('流す SQL（SELECT か WITH で始まる1文）'),
+      maxRows: z
+        .number()
+        .int()
+        .min(1)
+        .max(5000)
+        .optional()
+        .describe('返す行の上限。既定 200・最大 5000'),
+    }),
+  },
+  async (args) => {
+    try {
+      // ⚠️ 行が多いので字下げせずに返す（会話の容量を節約）
+      const body = await postJson(config, 'sql', { sql: args.sql, maxRows: args.maxRows });
+      return { content: [{ type: 'text' as const, text: JSON.stringify(body) }] };
+    } catch (error) {
+      return asToolError(error);
+    }
+  }
 );
 
 // ---------------------------------------------------------------------------

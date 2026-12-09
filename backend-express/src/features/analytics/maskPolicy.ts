@@ -2639,7 +2639,7 @@ export const MASK_POLICY: Readonly<Record<string, Readonly<Record<string, Method
     'memo_other_related_person': 'drop', // 自由記述・勤め先・URL（個人の値が入ることがある）
     'competitor_lost_contract_date': 'keep',
     'competitors_text': 'drop', // 自由記述・勤め先・URL（個人の値が入ることがある）
-    'competitor_name': 'drop', // 競合負けの相手（DRAFT_MCP でマスク）
+    'competitor_name': 'keep',
     'competitor': 'keep',
     'competitor_lost_contract_reason': 'drop', // 自由記述・勤め先・URL（個人の値が入ることがある）
     'customer_desired_floor': 'keep',
@@ -2835,7 +2835,7 @@ export const MASK_POLICY: Readonly<Record<string, Readonly<Record<string, Method
     'memo_other_related_person': 'drop', // 自由記述・勤め先・URL（個人の値が入ることがある）
     'competitor_lost_contract_date': 'keep',
     'competitors_text': 'drop', // 自由記述・勤め先・URL（個人の値が入ることがある）
-    'competitor_name': 'drop', // 競合負けの相手（DRAFT_MCP でマスク）
+    'competitor_name': 'keep',
     'competitor': 'keep',
     'competitor_lost_contract_reason': 'drop', // 自由記述・勤め先・URL（個人の値が入ることがある）
     'customer_desired_floor': 'keep',
@@ -3023,7 +3023,7 @@ export const MASK_POLICY: Readonly<Record<string, Readonly<Record<string, Method
     'memo_other_related_person': 'drop', // 自由記述・勤め先・URL（個人の値が入ることがある）
     'competitor_lost_contract_date': 'keep',
     'competitors_text': 'drop', // 自由記述・勤め先・URL（個人の値が入ることがある）
-    'competitor_name': 'drop', // 競合負けの相手（DRAFT_MCP でマスク）
+    'competitor_name': 'keep',
     'competitor': 'keep',
     'competitor_lost_contract_reason': 'drop', // 自由記述・勤め先・URL（個人の値が入ることがある）
     'customer_desired_floor': 'keep',
@@ -3209,7 +3209,7 @@ export const MASK_POLICY: Readonly<Record<string, Readonly<Record<string, Method
     'memo_other_related_person': 'drop', // 自由記述・勤め先・URL（個人の値が入ることがある）
     'competitor_lost_contract_date': 'keep',
     'competitors_text': 'drop', // 自由記述・勤め先・URL（個人の値が入ることがある）
-    'competitor_name': 'drop', // 競合負けの相手（DRAFT_MCP でマスク）
+    'competitor_name': 'keep',
     'competitor': 'keep',
     'competitor_lost_contract_reason': 'drop', // 自由記述・勤め先・URL（個人の値が入ることがある）
     'customer_desired_floor': 'keep',
