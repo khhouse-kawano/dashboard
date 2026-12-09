@@ -210,9 +210,57 @@ services:
       # ⚠️ 値は .env.prod に書く。⚠️ GOOGLE_ADS_ACCOUNTS が空か鍵が無ければ取り込みをしない（起動は止まらない）。
       - GOOGLE_ADS_LOGIN_CUSTOMER_ID=${GOOGLE_ADS_LOGIN_CUSTOMER_ID:-}
       - GOOGLE_ADS_ACCOUNTS=${GOOGLE_ADS_ACCOUNTS:-}
+
+      # 分析DB（v2.2.370。features/analytics/。下の analytics-db コンテナ）。個人情報を除いた写しを毎晩作る。
+      #
+      # ⚠️ 値は .env.prod にのみ書くこと。**リポジトリには書かない。**（openssl rand -hex 24 で作る）
+      # ⚠️ ANALYTICS_DB_ADMIN_PASSWORD は analytics-db の root と**同じ値**（下の MARIADB_ROOT_PASSWORD に同じ変数を渡している）。
+      # ⚠️ ANALYTICS_RO_PASSWORD：読み取り専用のユーザー analytics_ro（② が毎回作り直す）。段階2の SQL の窓口が使う。
+      # ⚠️ ANALYTICS_PSEUDO_SALT：代理キーのソルト。16文字以上。⚠️ 一度決めたら変えない。
+      # ⚠️ どれかが空なら何もしない（起動は止まらない）。ANALYTICS_REBUILD=off で毎晩の作り直しを止める。
+      - ANALYTICS_DB_HOST=analytics-db
+      - ANALYTICS_DB_PORT=3306
+      - ANALYTICS_DB_ADMIN_PASSWORD=${ANALYTICS_DB_ADMIN_PASSWORD:-}
+      - ANALYTICS_RO_PASSWORD=${ANALYTICS_RO_PASSWORD:-}
+      - ANALYTICS_PSEUDO_SALT=${ANALYTICS_PSEUDO_SALT:-}
+      - ANALYTICS_REBUILD=${ANALYTICS_REBUILD:-on}
+      - ANALYTICS_REBUILD_HOUR=${ANALYTICS_REBUILD_HOUR:-3}
     depends_on:
       ssh-tunnel:
         condition: service_started
+    restart: unless-stopped
+
+  # ------------------------------------------------------------------
+  # 分析DB（v2.2.370。DRAFT_MCP.md 段階1）
+  #
+  # 個人情報を除いた本番の写し。express-api が毎晩作り直す（features/analytics/rebuild.ts）。
+  # ⚠️ 本番の DB（①）とは別のインスタンス。ここで重い SQL が走っても ① には響かない（VPS の CPU・メモリは使う）。
+  # ⚠️ 外には出さない（ports を書かない）。express-api からだけ届く。
+  # ⚠️ メモリ 1.5GB・CPU 1.5 までに抑える（VPS は 3.8GB・4コア）。
+  # ⚠️ ボリュームを消しても、次の作り直しで元に戻る（中身は写し）。
+  # ------------------------------------------------------------------
+  analytics-db:
+    image: mariadb:10.11
+    command:
+      - --innodb-buffer-pool-size=768M
+      - --max-connections=20
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+      - --skip-name-resolve
+    environment:
+      # ⚠️ .env.prod に無いとこのコンテナだけ起動に失敗する（:? にすると dcp のすべてのコマンドが止まるので使わない）
+      - MARIADB_ROOT_PASSWORD=${ANALYTICS_DB_ADMIN_PASSWORD:-}
+      - TZ=Asia/Tokyo
+    volumes:
+      - analytics-data:/var/lib/mysql
+    mem_limit: 1536m
+    cpus: 1.5
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
     restart: unless-stopped
 
   # ------------------------------------------------------------------
@@ -245,6 +293,8 @@ volumes:
   owners-house-img:
   # ⚠️ v2.2.338: 流入の地域の表（features/tracking/geoip.ts）
   geoip-data:
+  # ⚠️ v2.2.370: 分析DB（写しなので消えても次の作り直しで戻る）
+  analytics-data:
   caddy-data:
   caddy-config:
   caddy-logs:
