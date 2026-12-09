@@ -1,10 +1,11 @@
 /**
  * ポップアップ：ログインの状態・今日送った件数（サイト別）・未送信・最後のエラー・読み取りの状態。
- * ⚠️ token の値は出さない（ある／ないだけ）。⚠️ ページを開くのは人のクリックだけ（Dashboard のログイン画面）。
+ * ⚠️ token の値は出さない（ある／ないだけ）。⚠️ ページを開くのは人のクリックだけ（Dashboard のログイン画面・巡回リストの一覧ページ）。
+ * v2.2.366 巡回リスト（② estate_patrol_list を background が読む）。押した一覧ページを新しいタブで開く（自動では開かない・回らない）。
  */
 import { ENV_LABEL } from '../shared/config';
 import { loadStore, saveStore, todayJst } from '../shared/store';
-import { SITE_LABEL, type Env, type Site } from '../shared/types';
+import { SITE_LABEL, type Env, type PatrolResult, type Site } from '../shared/types';
 
 const DASHBOARD_URL: Record<Env, string> = {
   production: 'https://khg-marketing.info/dashboard/',
@@ -17,6 +18,34 @@ const el = (tag: string, text: string, className = ''): HTMLElement => {
   node.textContent = text;
   if (className) node.className = className;
   return node;
+};
+
+/** 巡回リスト（今日まだ誰も取り込んでいない一覧は「今日まだ」） */
+const renderPatrol = async () => {
+  const box = $('patrol');
+  box.replaceChildren(el('li', '読み込み中…', 'sub'));
+  const result = (await chrome.runtime.sendMessage({ type: 'patrol' })) as PatrolResult | undefined;
+  if (!result || !result.ok) {
+    box.replaceChildren(el('li', result?.message ?? '読み込めませんでした', 'ng'));
+    return;
+  }
+  if (result.rows.length === 0) {
+    box.replaceChildren(el('li', '巡回リストはまだありません（管理者が Dashboard で登録します）', 'sub'));
+    return;
+  }
+  const today = todayJst();
+  box.replaceChildren(
+    ...result.rows.map((r) => {
+      const li = el('li', '');
+      const link = el('a', r.label);
+      link.title = r.url;
+      link.addEventListener('click', () => void chrome.tabs.create({ url: r.url }));
+      const last = r.lastAt === null ? 'まだ取り込まれていません' : `最後：${r.lastAt}${r.lastStaff ? `（${r.lastStaff}）` : ''}`;
+      const todayDone = r.lastAt !== null && r.lastAt.slice(0, 10) === today;
+      li.append(link, el('div', `${todayDone ? '✓ 今日 ' : ''}${SITE_LABEL[r.site] ?? r.site}・${last}`, todayDone ? 'sub ok' : 'sub'));
+      return li;
+    }),
+  );
 };
 
 const render = async () => {
@@ -72,7 +101,7 @@ const render = async () => {
 };
 
 $<HTMLSelectElement>('env').addEventListener('change', (e) => {
-  void saveStore({ env: (e.target as HTMLSelectElement).value as Env }).then(render);
+  void saveStore({ env: (e.target as HTMLSelectElement).value as Env }).then(render).then(renderPatrol);
 });
 
 $<HTMLButtonElement>('flush').addEventListener('click', async (e) => {
@@ -84,3 +113,4 @@ $<HTMLButtonElement>('flush').addEventListener('click', async (e) => {
 });
 
 void render();
+void renderPatrol();

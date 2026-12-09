@@ -45,10 +45,26 @@ export interface EstateRow {
     buildingCondition: string;
     status: string;
     geoSource: string;
+    /** v2.2.366 名寄せ（同じ土地の掲載に同じ値。1件だけなら null） */
+    groupId: number | null;
     firstSeenAt: string;
     lastSeenAt: string;
     downAt: string | null;
     upAt: string | null;
+}
+
+/** v2.2.366 同じ土地のほかの掲載（② list.ts の Sibling） */
+export interface EstateSibling {
+    id: number;
+    site: EstateSite;
+    url: string;
+    priceText: string;
+    priceMin: number | null;
+    status: string;
+}
+/** 一覧の1行（同じ土地のほかの掲載つき） */
+export interface EstateListRow extends EstateRow {
+    others: EstateSibling[];
 }
 
 export interface EstateListMeta {
@@ -88,6 +104,8 @@ export interface EstateHistoryItem {
 export interface EstateHistory {
     status: 'ok';
     listing: EstateRow;
+    /** v2.2.366 同じ土地のほかの掲載 */
+    group: EstateSibling[];
     history: EstateHistoryItem[];
 }
 
@@ -103,9 +121,11 @@ export interface EstateFilter {
     tsuboMax: string;
     recent: string;
     q: string;
+    /** v2.2.366 同じ土地をまとめるか（'' まとめる＝既定／'off' 掲載ごと） */
+    group: string;
 }
-export const FILTER_KEYS: (keyof EstateFilter)[] = ['site', 'city', 'type', 'status', 'priceMin', 'priceMax', 'tsuboMin', 'tsuboMax', 'recent', 'q'];
-export const EMPTY_FILTER: EstateFilter = { site: '', city: '', type: '', status: '', priceMin: '', priceMax: '', tsuboMin: '', tsuboMax: '', recent: '', q: '' };
+export const FILTER_KEYS: (keyof EstateFilter)[] = ['site', 'city', 'type', 'status', 'priceMin', 'priceMax', 'tsuboMin', 'tsuboMax', 'recent', 'q', 'group'];
+export const EMPTY_FILTER: EstateFilter = { site: '', city: '', type: '', status: '', priceMin: '', priceMax: '', tsuboMin: '', tsuboMax: '', recent: '', q: '', group: '' };
 
 /** 万円の表示（1820 → 1,820万円） */
 export const manYen = (v: number | null): string => (v === null ? '-' : `${v.toLocaleString()}万円`);

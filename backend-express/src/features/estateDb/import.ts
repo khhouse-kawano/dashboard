@@ -11,7 +11,9 @@ import {
   parseLandArea, parsePrice, parseRatios, parseTsuboPrice, prefFromPageUrl, splitAddress, stripQuery,
 } from './normalize';
 import { importSchema, itemSchema, MAX_ITEMS, type EstateItem } from './schema';
+import { regroupTowns, type TownKey } from './group';
 import { SITE_ADAPTERS, type Site } from './sites';
+import { logger } from '../../utils/logger';
 
 export interface EstateResult {
   httpStatus: number;
@@ -119,9 +121,10 @@ export interface ItemResult {
 
 const countOf = (results: ItemResult[], outcome: ItemOutcome): number => results.filter((r) => r.result === outcome).length;
 
-const insertHistory = async (
+/** 履歴に1行。⚠️ staffId が null は ② の定時の処理（v2.2.366 要確認への切り替え。maintenance.ts） */
+export const insertHistory = async (
   tx: Tx, listingId: number, changeType: string, priceBefore: number | null, priceAfter: number | null,
-  before: Record<string, unknown> | null, after: Record<string, unknown> | null, staffId: number, now: string,
+  before: Record<string, unknown> | null, after: Record<string, unknown> | null, staffId: number | null, now: string,
 ): Promise<void> => {
   await tx.execute(
     `INSERT INTO estate_listing_history
@@ -220,13 +223,16 @@ export const runEstateImport = async (staff: AuthenticatedStaff, body: unknown):
   const prefHint = prefFromPageUrl(pageUrl);
   const now = nowJst();
   const adapter = SITE_ADAPTERS[site];
+  const towns: TownKey[] = [];
   const results = await withTransaction(async (tx) => {
     const out: ItemResult[] = [];
     for (const raw of items.values()) {
       const item = { ...raw, url: stripQuery(raw.url) };
       await adapter.upsertSiteRow(tx, item, staff.id, now);
       const partial = adapter.isPartial?.(item) ?? false;
-      out.push(await upsertListing(tx, site, item.siteListingId, toCommon(site, item, prefHint), staff.id, now, partial));
+      const row = toCommon(site, item, prefHint);
+      towns.push({ pref: row.pref, city: row.city, town: row.town });
+      out.push(await upsertListing(tx, site, item.siteListingId, row, staff.id, now, partial));
     }
     await tx.execute(
       `INSERT INTO estate_import_log
@@ -236,6 +242,13 @@ export const runEstateImport = async (staff: AuthenticatedStaff, body: unknown):
     );
     return out;
   });
+
+  // v2.2.366 名寄せ：取り込んだ町だけ付け直す（⚠️ 失敗しても取り込みは成功のまま。1時間ごとの全体の付け直しで追いつく）
+  try {
+    await regroupTowns(towns);
+  } catch (error) {
+    logger.error('estate_import: 名寄せの付け直しに失敗しました', error);
+  }
 
   return {
     httpStatus: 200,
