@@ -6,6 +6,7 @@
  * 予備：script#serverApp-state（JSON）の first-view-ITEMS.bukkenData.bukkenList[]（1ページ目の SSR の分）。
  *   DOM に無い項目（新着の印・区画数・引渡し）と会社名をここから補う。物件番号が DOM のカードと合うものだけ使う。
  */
+import { readTotal } from '../shared/health';
 import { emptyItem, type ListingItem, type ParseResult, type SiteParser } from '../shared/types';
 
 const PARSER_VERSION = 'athome-1';
@@ -110,11 +111,19 @@ export const athomeParser: SiteParser = {
   parserVersion: PARSER_VERSION,
   parse(doc: Document): ParseResult {
     if (doc.title.includes('認証にご協力ください')) {
-      return { cardCount: 0, items: [], blockedReason: 'アットホームの認証の画面です。画面の案内に従って認証を済ませてください' };
+      return { cardCount: 0, items: [], marks: new Map(), blockedReason: 'アットホームの認証の画面です。画面の案内に従って認証を済ませてください' };
     }
     const cards = [...doc.querySelectorAll('div.card-box')];
     const embedded = readEmbedded(doc);
-    const items = cards.map((card) => parseCard(card, embedded)).filter((i): i is ListingItem => i !== null);
-    return { cardCount: cards.length, items };
+    const items: ListingItem[] = [];
+    const marks = new Map<string, Element>();
+    for (const card of cards) {
+      const item = parseCard(card, embedded);
+      if (!item) continue;
+      items.push(item);
+      const head = card.querySelector('.card-box-open .title-wrap') ?? card.querySelector('.title-wrap');
+      if (head) marks.set(item.siteListingId, head);
+    }
+    return { cardCount: cards.length, items, marks, totalHits: readTotal(doc, '.area-top__property--number') };
   },
 };

@@ -12,6 +12,7 @@ import BudgetTable from './system/BudgetTable';
 import CallStatusSettings from './system/CallStatusSettings';
 import TableDefinition from './system/TableDefinition';
 import SatBaseDatabase from './system/SatBaseDatabase';
+import EstateImportStatus from './system/EstateImportStatus';
 import EditBlackList from './inquiry/EditBlackList';
 import BudgetSimulator from './inquiry/BudgetSimulator';
 import AfterInterview from './inquiry/AfterInterview';
@@ -161,6 +162,8 @@ export const HEADER_SCREENS: HeaderScreen[] = [
     { menu: 'システム管理', item: 'テーブル定義書', path: '/tableDefinition', allow: isTableDefinitionViewer, render: () => <TableDefinition /> },
     // ⚠️ v2.2.309: SatBaseサマリー（建売の物件台帳の写し。v2.2.231 で外したものを戻した）は ⚠️⚠️ **Master だけ**（お客様名の列があるため。② の satbase_* も auth: 'master'）
     { menu: 'システム管理', item: 'SatBaseサマリー', path: '/satbase', allow: isMaster, render: () => <SatBaseDatabase /> },
+    // ⚠️ v2.2.364: 土地情報の取り込み状況（拡張機能 estate-collector/ の取り込み・読み取りエラー）は ⚠️⚠️ **Master だけ**（② の estate_import_status も auth: 'master'）
+    { menu: 'システム管理', item: '土地情報の取り込み状況', path: '/estateImportStatus', allow: isMaster, render: () => <EstateImportStatus /> },
 
     // ── 反響管理
     // ⚠️ 販促媒体設定はまだ中身が無い（v2.2.240 までと同じく「準備中」を出す）

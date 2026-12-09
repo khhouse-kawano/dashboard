@@ -3,7 +3,7 @@
 //   node build.mjs --zip  … dist/ を作り、配る用の estate-collector-<版>.zip も作る
 import { build } from 'esbuild';
 import { copyFileSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { zipDirectory } from './zip.mjs';
 
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist');
@@ -27,7 +27,6 @@ copyFileSync('static/popup.html', 'dist/popup.html');
 if (process.argv.includes('--zip')) {
   const { version } = JSON.parse(readFileSync('static/manifest.json', 'utf8'));
   const zip = `estate-collector-${version}.zip`;
-  rmSync(zip, { force: true });
-  execFileSync('tar', ['-a', '-c', '-f', zip, '-C', 'dist', '.']);
-  console.log(`${zip} を作りました`);
+  const count = zipDirectory('dist', zip);
+  console.log(`${zip} を作りました（${count} ファイル）`);
 }

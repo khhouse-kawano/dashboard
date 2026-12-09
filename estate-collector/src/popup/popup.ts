@@ -4,9 +4,8 @@
  */
 import { ENV_LABEL } from '../shared/config';
 import { loadStore, saveStore, todayJst } from '../shared/store';
-import type { Env, Site } from '../shared/types';
+import { SITE_LABEL, type Env, type Site } from '../shared/types';
 
-const SITE_LABEL: Record<Site, string> = { athome: 'アットホーム' };
 const DASHBOARD_URL: Record<Env, string> = {
   production: 'https://khg-marketing.info/dashboard/',
   local: 'http://localhost:3000/dashboard/',

@@ -140,6 +140,8 @@ export const GUIDE_SCREENS: Record<string, GuideScreen> = {
     'テーブル定義書': { header: 'システム管理/テーブル定義書', authority: ['Master'] },
     // ⚠️ v2.2.309。headerScreens.tsx と同じく Master だけ（v2.2.231 で外したものを戻した）
     'SatBaseサマリー': { header: 'システム管理/SatBaseサマリー', authority: ['Master'] },
+    // ⚠️ v2.2.364。headerScreens.tsx と同じく Master だけ
+    '土地情報の取り込み状況': { header: 'システム管理/土地情報の取り込み状況', authority: ['Master'] },
 };
 // GUIDE_SCREENS_END
 
