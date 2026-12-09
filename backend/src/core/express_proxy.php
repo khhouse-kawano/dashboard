@@ -920,6 +920,8 @@ function expressProxyRequests(): array
         'land_analysis', 'land_targets', 'land_review', 'land_settings_data',
         'land:target_save', 'land:manual_save', 'land:review_save', 'land:setting_save', 'land:stock_save',
         'land:option_save', 'land:source_save', 'land:kpi_save',
+        // ⚠️ 2026-12-09（v2.2.363）。土地情報DB の取り込み（拡張機能 estate-collector/ から。POST）。⚠️ ① に PHP ハンドラは無い（② だけ）。両方のリストに入れてある。
+        'estate_import',
     ];
 }
 
@@ -1370,6 +1372,8 @@ function expressProxyExclusive(): array
         'land_analysis', 'land_targets', 'land_review', 'land_settings_data',
         'land:target_save', 'land:manual_save', 'land:review_save', 'land:setting_save', 'land:stock_save',
         'land:option_save', 'land:source_save', 'land:kpi_save',
+        // ⚠️ 2026-12-09（v2.2.363）。土地情報DB の取り込み。⚠️ 落ちたら 502（拡張機能が貯めて、次に送れたときに送り直す）。
+        'estate_import',
     ];
 }
 
