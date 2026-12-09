@@ -13,6 +13,7 @@ import CallStatusSettings from './system/CallStatusSettings';
 import TableDefinition from './system/TableDefinition';
 import SatBaseDatabase from './system/SatBaseDatabase';
 import EstateImportStatus from './system/EstateImportStatus';
+import EstateDb from '../estateDb/EstateDb';
 import EditBlackList from './inquiry/EditBlackList';
 import BudgetSimulator from './inquiry/BudgetSimulator';
 import AfterInterview from './inquiry/AfterInterview';
@@ -172,6 +173,8 @@ export const HEADER_SCREENS: HeaderScreen[] = [
     { menu: '反響管理', item: '広告費シミュレーター', path: '/budgetSimulator', allow: isMaster, render: () => <BudgetSimulator /> },
     { menu: '反響管理', item: '事後アンケート', path: '/afterInterview', padded: true, render: () => <AfterInterview name="" staff="" id="" shop="" /> },
     { menu: '反響管理', item: '重複反響サマリー', path: '/duplicateInquiry', render: () => <DuplicateInquirySummary /> },
+    // ⚠️ v2.2.365 土地情報DB（拡張機能 estate-collector/ で集めた土地の一覧・地図）。ログインしていれば誰でも（② estate_list も auth: 'staff'）
+    { menu: '反響管理', item: '土地情報DB', path: '/estateDb', render: () => <EstateDb /> },
     { menu: '反響管理', item: 'オーナーズハウス募集', path: '/ownersHouse', render: () => <OwnersHouseApplication /> },
     // ⚠️ アクセス解析は Master / BrandAdmin（② の tracking_site_* も確かめる）
     { menu: '反響管理', item: 'アクセス解析', path: '/accessAnalysis', allow: isAdmin, render: () => <TrackingSettings /> },

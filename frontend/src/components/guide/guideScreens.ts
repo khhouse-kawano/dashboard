@@ -142,6 +142,8 @@ export const GUIDE_SCREENS: Record<string, GuideScreen> = {
     'SatBaseサマリー': { header: 'システム管理/SatBaseサマリー', authority: ['Master'] },
     // ⚠️ v2.2.364。headerScreens.tsx と同じく Master だけ
     '土地情報の取り込み状況': { header: 'システム管理/土地情報の取り込み状況', authority: ['Master'] },
+    // ⚠️ v2.2.365。headerScreens.tsx の '反響管理/土地情報DB'（ログインしていれば誰でも）
+    '土地情報DB': { header: '反響管理/土地情報DB' },
 };
 // GUIDE_SCREENS_END
 
