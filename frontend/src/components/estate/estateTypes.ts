@@ -1,9 +1,41 @@
 /**
- * 土地情報DB の画面（v2.2.365）の型と表示の名前。② は backend-express/src/features/estateDb/list.ts。
+ * 土地情報の画面（v2.2.365 新規「土地情報DB」。v2.2.367 から components/estate/）の型と表示の名前。② は backend-express/src/features/estateDb/list.ts。
  */
 export type EstateSite = 'athome' | 'suumo' | 'homes';
 export const SITE_LABEL: Record<EstateSite, string> = { athome: 'アットホーム', suumo: 'SUUMO', homes: "HOME'S" };
 export const siteLabel = (s: string): string => SITE_LABEL[s as EstateSite] ?? s;
+
+/**
+ * v2.2.367 ポータルの印の色と略字（PortalBadge.tsx・地図のピン）。⚠️ 社内の管理用の画面なので、各社のコーポレートカラーに近い色にしている（ロゴの画像は使わない）。
+ */
+export const PORTAL_STYLE: Record<EstateSite, { color: string; short: string }> = {
+    athome: { color: '#e60012', short: 'at' },
+    suumo: { color: '#16a34a', short: 'S' },
+    homes: { color: '#f97316', short: 'H' },
+};
+export const portalStyle = (s: string) => PORTAL_STYLE[s as EstateSite] ?? { color: '#6b7280', short: '?' };
+
+/**
+ * v2.2.367 地図のピンの色（価格帯。価格の下限＝万円）。⚠️ 上から順に max 未満なら、その色。価格の分からない物件は灰色。
+ */
+export const PRICE_BANDS: { max: number; color: string; label: string }[] = [
+    { max: 500, color: '#2563eb', label: '500万円未満' },
+    { max: 1000, color: '#0891b2', label: '500〜1,000万円' },
+    { max: 1500, color: '#16a34a', label: '1,000〜1,500万円' },
+    { max: 2000, color: '#d97706', label: '1,500〜2,000万円' },
+    { max: Infinity, color: '#dc2626', label: '2,000万円以上' },
+];
+export const NO_PRICE_COLOR = '#9ca3af';
+export const priceColor = (priceMin: number | null): string =>
+    priceMin === null ? NO_PRICE_COLOR : (PRICE_BANDS.find((b) => priceMin < b.max)?.color ?? NO_PRICE_COLOR);
+
+/**
+ * v2.2.367 地図の中心から読む範囲（緯度の片側の幅。度）の境目の zoom。⚠️ ② list.ts の SPAN_BY_ZOOM と同じ境目にすること。
+ * ⚠️ ② に送る zoom はこの境目に丸める（同じ幅のあいだは zoom を変えても読み直さない）。
+ */
+const SPAN_BY_ZOOM: [number, number][] = [[15, 0.02], [13, 0.08], [11, 0.3], [9, 1.2]];
+const WIDEST: [number, number] = [0, 4];
+export const spanBandOf = (zoom: number): [number, number] => SPAN_BY_ZOOM.find(([z]) => zoom >= z) ?? WIDEST;
 
 export const TYPE_LABEL: Record<string, string> = { land: '土地', conditional: '建築条件付', subdivision: '分譲地', other: 'その他' };
 export const STATUS_LABEL: Record<string, string> = { active: '掲載中', check: '要確認', ended: '終了' };
@@ -78,18 +110,32 @@ export interface EstatePoint {
     url: string;
     title: string;
     priceText: string;
+    /** v2.2.367 価格の下限（万円。ピンの色） */
+    priceMin: number | null;
     tsubo: number | null;
     address: string;
     lat: number;
     lng: number;
     geoSource: string;
 }
+export interface EstateBounds { latMin: number; latMax: number; lngMin: number; lngMax: number }
 export interface EstatePoints {
     status: 'ok';
+    /** 条件に合う件数（位置の分からない物件も含む） */
     total: number;
+    /** v2.2.367 条件に合う位置のある物件の数 */
+    located: number;
     truncated: boolean;
+    /** v2.2.367 読んだ範囲（中心から。中心を送らないときは null） */
+    area: EstateBounds | null;
+    /** v2.2.367 条件に合う位置のある物件の範囲（「条件に合う物件の範囲へ」） */
+    bounds: EstateBounds | null;
     points: EstatePoint[];
 }
+/** v2.2.367 地図の中心（② に送る形。lat・lng は幅の 1/4 刻みに丸め、zoom は境目に丸める） */
+export type EstateViewport = { lat: string; lng: string; zoom: string };
+/** v2.2.367 まとめて開くために選んだ物件 */
+export type EstatePick = { id: number; site: string; url: string; title: string };
 
 export interface EstateHistoryItem {
     id: number;

@@ -19,6 +19,7 @@ export const USER_STATE_KEYS = [
   'menu.headings', // 左のメニューの閉じた見出し（{ 事業: { 見出し: false } }）
   'menu.collapsed', // 左のメニューをアイコンだけにしているか（true / false）
   'menu.width', // 左のメニューの幅（px）
+  'columns.estate', // v2.2.367 土地情報の表に出す列（{ 列のキー: 出すか }。書いていない列ははじめの形）
 ];
 const MAX_BYTES = 16 * 1024;
 

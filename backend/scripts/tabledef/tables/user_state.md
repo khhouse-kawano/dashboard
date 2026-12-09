@@ -12,6 +12,6 @@ source: 改修
 
 ## 列
 - staff_id: ログインしている人（staff.id）
-- state_key: 状態の名前。menu.headings（左のメニューの閉じた見出し）・menu.collapsed（アイコンだけの表示）・menu.width（左のメニューの幅）
+- state_key: 状態の名前。menu.headings（左のメニューの閉じた見出し）・menu.collapsed（アイコンだけの表示）・menu.width（左のメニューの幅）・columns.estate（v2.2.367〜 土地情報の表に出す列。選び直した列だけ { 列: 出すか }）
 - value: 状態の中身（JSON）。例 menu.headings は事業ごとの閉じた見出し、menu.width は幅（px）
 - updated_at: 最後に変えた日時

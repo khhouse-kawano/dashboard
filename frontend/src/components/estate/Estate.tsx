@@ -1,37 +1,47 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePagedList } from '../../shared/hooks/usePagedList';
 import { useGatewayGet } from '../../shared/hooks/useGatewayGet';
-import DataLoading from '../../shared/ui/DataLoading';
-import SortableTh from '../../shared/ui/SortableTh';
+import { useColumnVisibility } from '../../shared/hooks/useColumnVisibility';
+import ColumnToggle from '../../shared/ui/ColumnToggle';
+import { openTabs } from '../../shared/browser/openTabs';
 import { useListUrlSync } from '../database/listUrl';
 import EstateHistoryModal from './EstateHistoryModal';
 import EstateMap from './EstateMap';
+import EstateTable, { ESTATE_COLUMNS, toPick, type EstateSortKey } from './EstateTable';
+import PortalBadge from './PortalBadge';
 import {
-    EMPTY_FILTER, FILTER_KEYS, RECENT_LABEL, SITE_LABEL, STATUS_LABEL, TYPE_LABEL, dayOf, siteLabel,
-    type EstateFilter, type EstateListMeta, type EstateListRow, type EstatePoints,
-} from './estateDbTypes';
+    EMPTY_FILTER, FILTER_KEYS, RECENT_LABEL, SITE_LABEL, TYPE_LABEL,
+    type EstateFilter, type EstateListMeta, type EstateListRow, type EstatePick, type EstatePoints, type EstateSite, type EstateViewport,
+} from './estateTypes';
 
 /**
- * 土地情報DB（v2.2.365 新規）。左のメニュー「土地情報DB」（ページ。header/headerScreens.tsx の '/estateDb'）。
+ * 土地情報（v2.2.365 新規「土地情報DB」。v2.2.367 で components/estate/ に移して作り替え）。左のメニュー「土地情報」→「土地情報」（ページ '/estate'。header/headerScreens.tsx）。
  *
  * ─────────────────────────────────────────────
- *   社員が Chrome の拡張機能（estate-collector/）でポータルの土地の一覧を見て集めた物件を、絞り込んで一覧と地図で探す。
- *   ② estate_list（GET。30件ずつ・表の下までスクロールで続き。usePagedList）／estate_map_points（地図の点）／estate_price_history（履歴の小窓）。
+ *   社員が Chrome の拡張機能（estate-collector/）でポータルの土地の一覧を見て集めた物件を、絞り込んで表と地図で探す。
+ *   ② estate_list（GET。30件ずつ・表の下までスクロールで続き。usePagedList → shared/hooks/useNearBottom）／
+ *   estate_map_points（地図の点。地図の中心と zoom を送り、その周りだけ）／estate_price_history（履歴の小窓）。
  *
+ * ⚠️ 表と地図は view（'table' | 'map'。はじめは table）で切り替える。読むのは見ているほうだけ。
  * ⚠️ 絞り込み・並べ替えは画面の URL にも出す（キーは ② に送るキーと同じ。既定の並び（最後に見た日の新しい順）と空の条件は出さない）。
+ *   ⚠️ 地図の中心は URL に出さない（動かすたびに URL が変わるため）。
  * ⚠️ ② だけの表なので予備（POST）は無い。届かないときは「読み込めませんでした」と出す。
- * ⚠️ 地図は「地図」を選んだときだけ読む。⚠️ 一覧の住所はたいてい町名止まりなので、地図の点は町の中心のことが多い（白抜きのピン）。
- * ⚠️ v2.2.366 既定で同じ土地（名寄せ）を1行にまとめ、いちばん安い掲載を出す（「同じ土地をまとめる」を外すと group=off で掲載ごと）。
- *   行には同じ土地のほかの掲載（サイト・価格）を出す。KPI・市区町村の件数もまとめ方に合わせて ② が数える。
+ * ⚠️ 表に出す列はチェックボックスで選ぶ（人ごとに残す。user_state 'columns.estate'）。
+ * ⚠️ 物件を選んで「まとめて開く」で、各ポータルのページを新しいタブで開く（表のチェック・地図の小窓の「選ぶ」・「見えている物件を選ぶ」）。
+ *   ⚠️ 選んだ物件は、条件を変えても表と地図を切り替えても残る（外すのは「選択を外す」）。一度に開くのは OPEN_MAX 件まで。
+ * ⚠️ 条件を変えたら、地図は条件に合う物件の範囲に合わせて動く（fitFrom）。
+ * ⚠️ 既定で同じ土地（名寄せ）を1行にまとめ、いちばん安い掲載を出す（「同じ土地をまとめる」を外すと group=off で掲載ごと）。
  * ⚠️ 見た目は GoogleReview.tsx・EstateImportStatus.tsx に合わせる（接頭辞 edb_）。⚠️ 閉じるボタンは無い（ページ）。
  * ─────────────────────────────────────────────
  */
-type View = 'list' | 'map';
-type SortKey = 'lastSeen' | 'firstSeen' | 'price' | 'tsubo' | 'tsuboPrice';
-const DEFAULT_SORT: { sort: SortKey; dir: 'asc' | 'desc' } = { sort: 'lastSeen', dir: 'desc' };
-const SORT_KEYS: SortKey[] = ['lastSeen', 'firstSeen', 'price', 'tsubo', 'tsuboPrice'];
+type View = 'table' | 'map';
+const DEFAULT_SORT: { sort: EstateSortKey; dir: 'asc' | 'desc' } = { sort: 'lastSeen', dir: 'desc' };
+const SORT_KEYS: EstateSortKey[] = ['lastSeen', 'firstSeen', 'price', 'tsubo', 'tsuboPrice'];
 /** 並べ替えの最初の向き（価格・坪単価は安い順から） */
-const FIRST_DIR: Record<SortKey, 'asc' | 'desc'> = { lastSeen: 'desc', firstSeen: 'desc', price: 'asc', tsubo: 'desc', tsuboPrice: 'asc' };
+const FIRST_DIR: Record<EstateSortKey, 'asc' | 'desc'> = { lastSeen: 'desc', firstSeen: 'desc', price: 'asc', tsubo: 'desc', tsuboPrice: 'asc' };
+/** まとめて開くときに一度に開く数・確かめる数 */
+const OPEN_MAX = 20;
+const OPEN_CONFIRM = 10;
 
 const noFallback = async (): Promise<never> => { throw new Error('estate_list は ② だけ（予備なし）'); };
 
@@ -51,7 +61,7 @@ const CSS = `
 .edb_kpi_value.is_new { color: #b91c1c; }
 .edb_kpi_value.is_down { color: #c2410c; }
 .edb_kpi_value.is_check { color: #b45309; }
-.edb_tabs { display: flex; gap: 6px; align-items: center; }
+.edb_tabs { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .edb_tab { border: 1px solid #d1d5db; background: #fff; color: #374151; border-radius: 999px; padding: 4px 14px; font-size: 12px; font-weight: 700; cursor: pointer; }
 .edb_tab.is_active { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
 .edb_count { font-size: 12px; color: #4b5563; margin-left: 8px; }
@@ -76,25 +86,22 @@ const CSS = `
 .edb_link:hover { text-decoration: underline; }
 .edb_empty { text-align: center; color: #9ca3af; padding: 32px 0; }
 .edb_others { font-size: 11px; color: #6b7280; margin-top: 2px; }
-.edb_others a { color: #1d4ed8; margin-right: 8px; white-space: nowrap; }
+.edb_others a { color: #1d4ed8; margin-right: 8px; white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; }
+.edb_picks { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 8px 14px; font-size: 12px; }
+.edb_picks_count { display: inline-flex; align-items: center; gap: 4px; }
+.edb_pick_td { width: 34px; text-align: center; }
+.edb_row.is_picked > .edb_td { background: #eff6ff; }
 .edb_check { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #374151; height: 31px; cursor: pointer; }
 @media (max-width: 900px) { .edb_wrap { padding: 12px 16px 16px; } }
 `;
 
-/** 直近7日の印（新着・値下げ・値上げ） */
-const isRecent = (s: string | null, days = 7): boolean => {
-    if (!s) return false;
-    const t = Date.parse(s.replace(' ', 'T') + '+09:00');
-    return Number.isFinite(t) && Date.now() - t < days * 86400e3;
-};
-
-const EstateDb = () => {
+const Estate = () => {
     /** 開いたときの URL の条件（⚠️ state の初期値にだけ使う） */
     const [initUrl] = useState(() => new URLSearchParams(window.location.search));
     const initial = useMemo(() => {
         const f = { ...EMPTY_FILTER };
         FILTER_KEYS.forEach((k) => { f[k] = initUrl.get(k) ?? ''; });
-        const sort = SORT_KEYS.includes(initUrl.get('sort') as SortKey) ? (initUrl.get('sort') as SortKey) : DEFAULT_SORT.sort;
+        const sort = SORT_KEYS.includes(initUrl.get('sort') as EstateSortKey) ? (initUrl.get('sort') as EstateSortKey) : DEFAULT_SORT.sort;
         const dir: 'asc' | 'desc' = initUrl.get('dir') === 'asc' ? 'asc' : initUrl.get('dir') === 'desc' ? 'desc' : DEFAULT_SORT.dir;
         return { f, sort, dir };
     }, [initUrl]);
@@ -102,9 +109,15 @@ const EstateDb = () => {
     const [filter, setFilter] = useState<EstateFilter>(initial.f);
     /** ② に送っている条件 */
     const [cond, setCond] = useState<EstateFilter>(initial.f);
-    const [sort, setSort] = useState<{ sort: SortKey; dir: 'asc' | 'desc' }>({ sort: initial.sort, dir: initial.dir });
-    const [view, setView] = useState<View>('list');
+    const [sort, setSort] = useState<{ sort: EstateSortKey; dir: 'asc' | 'desc' }>({ sort: initial.sort, dir: initial.dir });
+    const [view, setView] = useState<View>('table');
     const [historyId, setHistoryId] = useState<number | null>(null);
+    /** 地図の中心（EstateMap が丸めて知らせる。null のあいだは地図の点を読まない） */
+    const [viewport, setViewport] = useState<EstateViewport | null>(null);
+    /** まとめて開くために選んだ物件（id → 物件） */
+    const [picks, setPicks] = useState<Map<number, EstatePick>>(() => new Map());
+    const [openNote, setOpenNote] = useState('');
+    const columns = useColumnVisibility(ESTATE_COLUMNS, 'columns.estate');
 
     /** ② に送る絞り込み（⚠️ 空の条件は送らない。地図も同じ） */
     const filterParams = useMemo(() => {
@@ -119,19 +132,81 @@ const EstateDb = () => {
 
     const tableWrapRef = useRef<HTMLDivElement>(null);
     const { rows, total, meta, loading, error, onScroll } = usePagedList<EstateListRow>({
-        request: 'estate_list', params: listParams, scrollRef: tableWrapRef, fallback: noFallback, scrollEnabled: view === 'list',
+        request: 'estate_list', params: listParams, scrollRef: tableWrapRef, fallback: noFallback, scrollEnabled: view === 'table',
     });
     const info = meta.kpi ? (meta as unknown as EstateListMeta) : null;
-    const map = useGatewayGet<EstatePoints>('estate_map_points', filterParams, { enabled: view === 'map' });
+    const mapParams = useMemo(() => ({ ...filterParams, ...(viewport ?? {}) }), [filterParams, viewport]);
+    const map = useGatewayGet<EstatePoints>('estate_map_points', mapParams, { enabled: view === 'map' && viewport !== null });
+
+    /**
+     * 条件を変えたら、そのあとに届いた地図の点の範囲へ地図を合わせる。
+     * ⚠️ fitFrom は「条件を変えたときに持っていた点」（undefined は合わせ終わり）。それと違う点が届いたら合わせる（古い点の範囲に合わせない）。
+     */
+    const mapDataRef = useRef<EstatePoints | null>(null);
+    mapDataRef.current = map.data;
+    const [fitFrom, setFitFrom] = useState<EstatePoints | null | undefined>(null);
+    const filterKey = JSON.stringify(filterParams);
+    useEffect(() => { setFitFrom(mapDataRef.current); }, [filterKey]);
+    const fitReady = fitFrom !== undefined && !map.loading && map.data !== null && map.data !== fitFrom;
+    useEffect(() => { if (fitReady && !map.data?.bounds) setFitFrom(undefined); }, [fitReady, map.data]);
+    const onFitted = useCallback(() => setFitFrom(undefined), []);
+    const onViewport = useCallback((v: EstateViewport) => {
+        setViewport((cur) => (cur && cur.lat === v.lat && cur.lng === v.lng && cur.zoom === v.zoom ? cur : v));
+    }, []);
+
+    const picked = useMemo(() => new Set(picks.keys()), [picks]);
+    const togglePick = useCallback((p: EstatePick) => setPicks((cur) => {
+        const next = new Map(cur);
+        if (next.has(p.id)) next.delete(p.id); else next.set(p.id, p);
+        return next;
+    }), []);
+    const pickMany = useCallback((list: EstatePick[]) => setPicks((cur) => {
+        const next = new Map(cur);
+        list.forEach((p) => next.set(p.id, p));
+        return next;
+    }), []);
+    const pickRows = useCallback((list: EstateListRow[], pick: boolean) => {
+        if (pick) { pickMany(list.map(toPick)); return; }
+        setPicks((cur) => {
+            const next = new Map(cur);
+            list.forEach((r) => next.delete(r.id));
+            return next;
+        });
+    }, [pickMany]);
+    const pickCounts = useMemo(() => {
+        const c: Partial<Record<EstateSite, number>> = {};
+        picks.forEach((p) => { c[p.site as EstateSite] = (c[p.site as EstateSite] ?? 0) + 1; });
+        return c;
+    }, [picks]);
+
+    /** 選んだ物件のページをまとめて開く（⚠️ 押した操作の中で開く。ブラウザが止めたら知らせる） */
+    const openPicked = () => {
+        const list = Array.from(picks.values());
+        const n = Math.min(list.length, OPEN_MAX);
+        if (n > OPEN_CONFIRM && !window.confirm(`${n} 件のページを新しいタブで開きます。よろしいですか？`)) return;
+        const r = openTabs(list.map((p) => p.url), OPEN_MAX);
+        const notes: string[] = [`${r.opened} 件を開きました。`];
+        if (r.blocked > 0) notes.push(`ブラウザが ${r.blocked} 件を止めました。アドレス欄の右のアイコンから、このサイトのポップアップを「常に許可」にして、もう一度押してください。`);
+        // ⚠️ 開ききれなかったとき（20件を超える）は、開けた物件を選択から外す（もう一度押すと続きが開く）。⚠️ ブラウザに止められたときは外さない（開いていないため）
+        if (r.skipped > 0 && r.blocked === 0) {
+            const done = new Set(list.slice(0, OPEN_MAX).map((p) => p.id));
+            setPicks((cur) => new Map(Array.from(cur).filter(([id]) => !done.has(id))));
+            notes.push(`一度に開くのは ${OPEN_MAX} 件までです。開いた物件は選択から外しました（残り ${r.skipped} 件。もう一度押すと続きを開きます）。`);
+        } else if (r.skipped > 0) {
+            notes.push(`一度に開くのは ${OPEN_MAX} 件までです（${r.skipped} 件は開いていません）。`);
+        }
+        setOpenNote(notes.join(''));
+    };
+    const clearPicks = () => { setPicks(new Map()); setOpenNote(''); };
 
     const apply = (patch: Partial<EstateFilter> = {}) => {
         const next = { ...filter, ...patch };
         setFilter(next);
         setCond(next);
     };
-    const toggleSort = (key: SortKey) =>
+    const toggleSort = (key: EstateSortKey) =>
         setSort((s) => (s.sort === key ? { sort: key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { sort: key, dir: FIRST_DIR[key] }));
-    const mark = (key: SortKey) => (sort.sort === key ? (sort.dir === 'asc' ? '▲' : '▼') : '');
+    const mark = (key: EstateSortKey) => (sort.sort === key ? (sort.dir === 'asc' ? '▲' : '▼') : '');
 
     const kpi = (label: string, value: number, tone: string, patch: Partial<EstateFilter>) => (
         <button type="button" className="edb_kpi_card" title="押すとこの条件で絞ります" onClick={() => apply({ ...EMPTY_FILTER, group: filter.group, ...patch })}>
@@ -211,87 +286,56 @@ const EstateDb = () => {
                 </div>
 
                 <div className="edb_tabs" role="tablist">
-                    {([['list', '一覧'], ['map', '地図']] as [View, string][]).map(([v, label]) => (
+                    {([['table', '表'], ['map', '地図']] as [View, string][]).map(([v, label]) => (
                         <button key={v} type="button" role="tab" aria-selected={view === v} className={`edb_tab${view === v ? ' is_active' : ''}`}
-                            onClick={() => setView(v)}>{label}</button>
+                            onClick={() => setView(v)}>
+                            <i className={`fa-solid ${v === 'table' ? 'fa-table-list' : 'fa-map-location-dot'} me-1`} aria-hidden="true" />{label}
+                        </button>
                     ))}
-                    {view === 'list' && <span className="edb_count"><b>{total.toLocaleString()}</b> 件{cond.group !== 'off' && '（同じ土地はまとめて1件）'}</span>}
+                    {view === 'table' && <span className="edb_count"><b>{total.toLocaleString()}</b> 件{cond.group !== 'off' && '（同じ土地はまとめて1件）'}</span>}
                 </div>
+
+                {picks.size > 0 && (
+                    <div className="edb_picks" role="region" aria-label="選んだ物件">
+                        <span>選んだ物件 <b>{picks.size.toLocaleString()}</b> 件</span>
+                        {(Object.keys(SITE_LABEL) as EstateSite[]).filter((s) => pickCounts[s]).map((s) => (
+                            <span key={s} className="edb_picks_count"><PortalBadge site={s} size={16} />{pickCounts[s]}</span>
+                        ))}
+                        <button type="button" className="btn btn-sm btn-primary" onClick={openPicked}>
+                            <i className="fa-solid fa-arrow-up-right-from-square me-1" aria-hidden="true" />まとめて開く
+                        </button>
+                        <button type="button" className="btn btn-sm btn-outline-secondary" onClick={clearPicks}>選択を外す</button>
+                        {openNote !== '' && <span className="edb_note">{openNote}</span>}
+                    </div>
+                )}
 
                 {error !== '' && <div className="edb_error" role="alert">{error}</div>}
 
-                {view === 'map' && <EstateMap data={map.data} loading={map.loading} error={map.error} onHistory={setHistoryId} />}
+                {view === 'map' && (
+                    <EstateMap
+                        data={map.data} loading={map.loading} error={map.error} onHistory={setHistoryId}
+                        onViewport={onViewport} initialView={viewport}
+                        fitBounds={fitReady ? map.data?.bounds ?? null : null} onFitted={onFitted}
+                        picked={picked} onTogglePick={togglePick} onPickMany={pickMany}
+                    />
+                )}
 
-                {view === 'list' && (
-                    <div className="edb_table_wrap" ref={tableWrapRef} onScroll={onScroll}>
-                        <table className="edb_table">
-                            <thead>
-                                <tr>
-                                    <th className="edb_th">物件</th>
-                                    <th className="edb_th">所在地・交通</th>
-                                    <SortableTh className="edb_th" numClass="edb_num" label="価格" mark={mark('price')} onClick={() => toggleSort('price')} />
-                                    <SortableTh className="edb_th" numClass="edb_num" label="坪数" mark={mark('tsubo')} onClick={() => toggleSort('tsubo')} />
-                                    <SortableTh className="edb_th" numClass="edb_num" label="坪単価" mark={mark('tsuboPrice')} onClick={() => toggleSort('tsuboPrice')} />
-                                    <th className="edb_th edb_num">建ぺい／容積</th>
-                                    <th className="edb_th">掲載会社</th>
-                                    <SortableTh className="edb_th" label="初めて見た日" mark={mark('firstSeen')} onClick={() => toggleSort('firstSeen')} />
-                                    <SortableTh className="edb_th" label="最後に見た日" mark={mark('lastSeen')} onClick={() => toggleSort('lastSeen')} />
-                                    <th className="edb_th">履歴</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {rows.map((r) => (
-                                    <tr key={r.id} className="edb_row">
-                                        <td className="edb_td" style={{ minWidth: 240 }}>
-                                            <div>
-                                                {isRecent(r.firstSeenAt) && <span className="edb_pill is_new">新着</span>}
-                                                {isRecent(r.downAt) && <span className="edb_pill is_down">値下げ</span>}
-                                                {isRecent(r.upAt) && <span className="edb_pill is_up">値上げ</span>}
-                                                {r.status !== 'active' && <span className="edb_pill is_check">{STATUS_LABEL[r.status] ?? r.status}</span>}
-                                                <span className="edb_pill is_type">{TYPE_LABEL[r.propertyType] ?? r.propertyType}</span>
-                                            </div>
-                                            <a className="edb_title" href={r.url} target="_blank" rel="noopener noreferrer" title={`${siteLabel(r.site)}で開く`}>
-                                                {r.title || '（物件名なし）'}
-                                            </a>
-                                            <div className="edb_sub">{siteLabel(r.site)}{r.buildingCondition ? `・建築条件 ${r.buildingCondition}` : ''}</div>
-                                            {r.others.length > 0 && (
-                                                <div className="edb_others">
-                                                    ほかに掲載：
-                                                    {r.others.map((o) => (
-                                                        <a key={o.id} href={o.url} target="_blank" rel="noopener noreferrer" title={`${siteLabel(o.site)}で開く`}>
-                                                            {siteLabel(o.site)} {o.priceText}{o.status !== 'active' ? `（${STATUS_LABEL[o.status] ?? o.status}）` : ''}
-                                                        </a>
-                                                    ))}
-                                                </div>
-                                            )}
-                                        </td>
-                                        <td className="edb_td" style={{ minWidth: 200 }}>
-                                            {r.address}
-                                            <div className="edb_sub">{r.access}</div>
-                                        </td>
-                                        <td className="edb_td edb_num">{r.priceText}</td>
-                                        <td className="edb_td edb_num">{r.tsubo !== null ? `${r.tsubo.toLocaleString()}坪` : '-'}<div className="edb_sub">{r.landAreaText}</div></td>
-                                        <td className="edb_td edb_num">{r.tsuboPrice !== null ? `${r.tsuboPrice.toLocaleString()}万円` : '-'}</td>
-                                        <td className="edb_td edb_num">{r.coverage ?? '-'}％／{r.floorArea ?? '-'}％</td>
-                                        <td className="edb_td" style={{ minWidth: 140 }}>{r.company}</td>
-                                        <td className="edb_td edb_time">{dayOf(r.firstSeenAt)}</td>
-                                        <td className="edb_td edb_time">{dayOf(r.lastSeenAt)}</td>
-                                        <td className="edb_td"><button type="button" className="edb_link" onClick={() => setHistoryId(r.id)}>履歴</button></td>
-                                    </tr>
-                                ))}
-                                {loading && <DataLoading variant="row" colSpan={10} />}
-                                {!loading && rows.length === 0 && error === '' && (
-                                    <tr><td className="edb_td edb_empty" colSpan={10}>条件に合う物件はありません</td></tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
+                {view === 'table' && (
+                    <>
+                        <ColumnToggle columns={ESTATE_COLUMNS} visible={columns.visible} onToggle={columns.toggle} onReset={columns.reset} />
+                        <EstateTable
+                            rows={rows} loading={loading} error={error} columns={columns.visibleColumns} mark={mark} onSort={toggleSort}
+                            picked={picked} onTogglePick={togglePick} onPickRows={pickRows} onHistory={setHistoryId}
+                            wrapRef={tableWrapRef} onScroll={onScroll}
+                        />
+                    </>
                 )}
 
                 <div className="edb_caution">
                     価格・坪数で絞るときは、幅のある物件（分譲地など）は下限で比べます。価格や面積の分からない物件は、その条件を付けると出ません。
                     物件名を押すとポータルの詳しいページが開きます。「新着」「値下げ」の印は直近7日のものです。
-                    「同じ土地をまとめる」では、所在地・面積・価格が同じとみられる複数のサイトの掲載を1件にし、いちばん安い掲載を出します（ほかの掲載は物件名の下）。
+                    「同じ土地をまとめる」では、所在地・面積・価格が同じとみられる複数のサイトの掲載を1件にし、いちばん安い掲載を出します（ほかの掲載は「ほかに掲載」の列）。
+                    物件を選んで「まとめて開く」を押すと、各ポータルのページを新しいタブで開きます（一度に {OPEN_MAX} 件まで）。
                 </div>
             </div>
 
@@ -300,4 +344,4 @@ const EstateDb = () => {
     );
 };
 
-export default EstateDb;
+export default Estate;
