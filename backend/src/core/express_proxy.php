@@ -922,6 +922,8 @@ function expressProxyRequests(): array
         'land:option_save', 'land:source_save', 'land:kpi_save',
         // ⚠️ 2026-12-09（v2.2.363）。土地情報DB の取り込み（拡張機能 estate-collector/ から。POST）。⚠️ ① に PHP ハンドラは無い（② だけ）。両方のリストに入れてある。
         'estate_import',
+        // ⚠️ 2026-12-09（v2.2.364）。土地情報DB の読み取りエラーの報告（POST）と取り込みの状況（GET・Master。header/system/EstateImportStatus.tsx）。⚠️ ② だけ。両方のリストに入れてある。
+        'estate_report_error', 'estate_import_status',
     ];
 }
 
@@ -1374,6 +1376,8 @@ function expressProxyExclusive(): array
         'land:option_save', 'land:source_save', 'land:kpi_save',
         // ⚠️ 2026-12-09（v2.2.363）。土地情報DB の取り込み。⚠️ 落ちたら 502（拡張機能が貯めて、次に送れたときに送り直す）。
         'estate_import',
+        // ⚠️ 2026-12-09（v2.2.364）。⚠️ 落ちたら 502（報告は拡張機能が次のエラーで送り直す。画面は「読み込めません」と出す）。
+        'estate_report_error', 'estate_import_status',
     ];
 }
 

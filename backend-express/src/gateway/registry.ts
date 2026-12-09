@@ -77,6 +77,7 @@ import {
 } from '../features/landAcquisition';
 import { runLandSummary } from '../features/landAcquisition/analysis';
 import { runEstateImport } from '../features/estateDb/import';
+import { runEstateImportStatus, runEstateReportError } from '../features/estateDb/status';
 import { runLandImport } from '../features/landAcquisition/importLegacy';
 import {
   runLandAnalysis, runLandKpiSave, runLandManualSave, runLandOptionSave, runLandReview, runLandReviewSave, runLandSettingSave,
@@ -4547,4 +4548,29 @@ register({
     if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
     return result.body;
   },
+});
+
+/**
+ * v2.2.364 土地情報DB：拡張機能の読み取りエラーの報告（POST・ログインしていれば誰でも）と、取り込みの状況（GET・Master。
+ * システム管理 → 土地情報の取り込み状況 header/system/EstateImportStatus.tsx）。features/estateDb/status.ts。
+ * ⚠️ ① に PHP ハンドラは無い（express_proxy.php の2つのリスト、GET は db.php の GET_ALLOWED_REQUESTS にも入れてある）。
+ */
+register({
+  request: 'estate_report_error',
+  summary: '【書き込み】土地情報DB: 拡張機能の読み取りエラー（0件・必須の項目が取れない）を取り込みの記録に残す',
+  phpSource: '（新規。PHP版なし）',
+  auth: 'staff',
+  handler: async (ctx) => {
+    if (ctx.staff === null) return null;
+    const result = await runEstateReportError(ctx.staff, ctx.body);
+    if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+    return result.body;
+  },
+});
+register({
+  request: 'estate_import_status',
+  summary: '土地情報DB: 取り込みの状況（サイト別の件数・社員別の件数（直近30日）・読み取りエラーの一覧）',
+  phpSource: '（新規。PHP版なし）',
+  auth: 'master',
+  handler: async () => runEstateImportStatus(),
 });

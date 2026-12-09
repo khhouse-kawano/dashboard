@@ -5,10 +5,11 @@
  * ⚠️ 送れなかった送信は chrome.storage に貯め、次に送れたとき（またはポップアップの「送り直す」）にまとめて送る。
  *   タイマーでの自動の送り直しはしない。
  * ⚠️ ① を通ると本文の {} が [] になるため、物件の配列は JSON の文字列で送る（② で parse）。
+ * v2.2.364 読み取りエラー（0件・必須の項目が取れない）を ② へ報告する（同じページは1日1回。認証の画面は送らない）。
  */
 import { ENDPOINTS, MAX_QUEUE } from './shared/config';
 import { loadStore, nowJst, saveStore, todayJst, type Payload, type Store } from './shared/store';
-import type { ItemResult, Message } from './shared/types';
+import type { Env, ItemResult, Message } from './shared/types';
 
 const EXT_VERSION = chrome.runtime.getManifest().version;
 
@@ -17,32 +18,36 @@ type PostResult =
   /** retry：あとで送り直すか（入力の誤りなど、送り直しても通らないものは false） */
   | { ok: false; retry: boolean; message: string };
 
-const post = async (payload: Payload, store: Store): Promise<PostResult> => {
-  const token = store.tokens[payload.env];
+/** 自社の API（① の入口）へ POST する。⚠️ 拡張機能の fetch はここだけ */
+const callApi = async (env: Env, store: Store, body: Record<string, unknown>): Promise<PostResult> => {
+  const token = store.tokens[env];
   if (!token) return { ok: false, retry: true, message: 'Dashboard を開いてログインしてください' };
   let res: Response;
   try {
-    res = await fetch(ENDPOINTS[payload.env], {
+    res = await fetch(ENDPOINTS[env], {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Token: token },
-      body: JSON.stringify({
-        request: 'estate_import',
-        site: payload.site,
-        pageUrl: payload.pageUrl,
-        extVersion: payload.extVersion,
-        parserVersion: payload.parserVersion,
-        items: JSON.stringify(payload.items),
-      }),
+      body: JSON.stringify(body),
     });
   } catch {
     return { ok: false, retry: true, message: '送信先に接続できませんでした' };
   }
-  const body = (await res.json().catch(() => null)) as { status?: string; message?: string; items?: ItemResult[] } | null;
-  if (res.ok && body?.status === 'success') return { ok: true, items: body.items ?? [] };
+  const json = (await res.json().catch(() => null)) as { status?: string; message?: string; items?: ItemResult[] } | null;
+  if (res.ok && json?.status === 'success') return { ok: true, items: json.items ?? [] };
   if (res.status === 401) return { ok: false, retry: true, message: 'Dashboard にログインし直してください' };
-  const message = `送信に失敗しました（${res.status}${body?.message ? `：${body.message}` : ''}）`;
+  const message = `送信に失敗しました（${res.status}${json?.message ? `：${json.message}` : ''}）`;
   return { ok: false, retry: res.status !== 400, message };
 };
+
+const post = (payload: Payload, store: Store): Promise<PostResult> =>
+  callApi(payload.env, store, {
+    request: 'estate_import',
+    site: payload.site,
+    pageUrl: payload.pageUrl,
+    extVersion: payload.extVersion,
+    parserVersion: payload.parserVersion,
+    items: JSON.stringify(payload.items),
+  });
 
 const updateBadge = (store: Store) => {
   let text = '';
@@ -111,6 +116,30 @@ const sendPayload = (payload: Omit<Payload, 'env'>): Promise<ItemResult[] | null
     return items;
   });
 
+/**
+ * 読み取りエラーを ② へ報告する。同じページは1日1回（reported に今日の日付を残す。前の日の分は消す）。
+ * ⚠️ 送れなくても貯めない（次にそのページを開いたときにまた送る）。
+ */
+const reportError = (message: Extract<Message, { type: 'health' }>): Promise<void> =>
+  serial(async () => {
+    const store = await loadStore();
+    const today = todayJst();
+    if (store.reported[message.pageUrl] === today) return;
+    const result = await callApi(store.env, store, {
+      request: 'estate_report_error',
+      site: message.site,
+      pageUrl: message.pageUrl,
+      extVersion: EXT_VERSION,
+      parserVersion: message.parserVersion,
+      count: message.count,
+      reason: message.reason,
+    });
+    if (!result.ok) return;
+    const reported = Object.fromEntries(Object.entries(store.reported).filter(([, day]) => day === today));
+    reported[message.pageUrl] = today;
+    await saveStore({ reported });
+  });
+
 const retryQueue = (): Promise<void> =>
   serial(async () => {
     const store = await loadStore();
@@ -137,6 +166,7 @@ chrome.runtime.onMessage.addListener((message: Message | { type: 'flush' }, _sen
         const health = { at: nowJst(), ok: message.ok, site: message.site, pageUrl: message.pageUrl, count: message.count, reason: message.reason };
         await saveStore({ health });
         updateBadge(await loadStore());
+        if (!message.ok && !message.blocked) await reportError(message);
       })();
       return false;
     case 'token':

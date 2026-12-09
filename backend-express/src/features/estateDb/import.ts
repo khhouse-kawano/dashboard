@@ -131,9 +131,12 @@ const insertHistory = async (
   );
 };
 
-/** 層B に1件書き、変化を履歴に残す */
+/**
+ * 層B に1件書き、変化を履歴に残す。
+ * ⚠️ partial（HOME'S の PR 枠など項目の少ない表示）で既にある物件は、見た日時だけを更新する（項目の比べ・履歴はしない）。
+ */
 const upsertListing = async (
-  tx: Tx, site: Site, siteListingId: string, row: CommonRow, staffId: number, now: string,
+  tx: Tx, site: Site, siteListingId: string, row: CommonRow, staffId: number, now: string, partial: boolean,
 ): Promise<ItemResult> => {
   const [existing] = await tx.query<ExistingRow>(
     `SELECT id, status, ${TRACKED.join(', ')}, price_min FROM estate_listing WHERE site = ? AND site_listing_id = ? FOR UPDATE`,
@@ -149,6 +152,10 @@ const upsertListing = async (
     );
     await insertHistory(tx, result.insertId, 'new', null, row.price_min, null, null, staffId, now);
     return { id: siteListingId, result: 'new', priceDown: false };
+  }
+  if (partial) {
+    await tx.execute('UPDATE estate_listing SET last_seen_at = ?, last_seen_staff_id = ? WHERE id = ?', [now, staffId, existing.id]);
+    return { id: siteListingId, result: 'same', priceDown: false };
   }
 
   const beforePrice = numOrNull(existing.price_min);
@@ -215,7 +222,8 @@ export const runEstateImport = async (staff: AuthenticatedStaff, body: unknown):
     for (const raw of items.values()) {
       const item = { ...raw, url: stripQuery(raw.url) };
       await adapter.upsertSiteRow(tx, item, staff.id, now);
-      out.push(await upsertListing(tx, site, item.siteListingId, toCommon(site, item, prefHint), staff.id, now));
+      const partial = adapter.isPartial?.(item) ?? false;
+      out.push(await upsertListing(tx, site, item.siteListingId, toCommon(site, item, prefHint), staff.id, now, partial));
     }
     await tx.execute(
       `INSERT INTO estate_import_log
