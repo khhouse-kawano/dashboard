@@ -6,7 +6,8 @@
  *   estate_map_points     地図の点（絞り込みは一覧と同じ。経緯度のある物件だけ・軽い形）
  *   estate_price_history  1物件の履歴（新着・値下げ・値上げ・再掲載・項目の変化）
  *
- * ⚠️ 絞り込みのキーは画面の URL にも出る（GET 化の決まり）。site・city・type・status・priceMin・priceMax・tsuboMin・tsuboMax・recent・q・sort・dir。
+ * ⚠️ 絞り込みのキーは画面の URL にも出る（GET 化の決まり）。site・city・type・status・priceMin・priceMax・tsuboMin・tsuboMax・recent・q・group・sort・dir。
+ * ⚠️ v2.2.366 既定で同じ土地（名寄せ。group.ts）を1行にまとめる（group=off で掲載ごと）。行には同じ土地のほかの掲載（others）を付ける。
  * ⚠️ 価格は price_min（万円）、坪数は land_m2_min × 0.3025 で比べる（幅のある物件は下限で）。価格・面積が未定の物件は、その条件を付けると出ない。
  * ⚠️ 状態の既定は active（掲載中）。'all' で全部。
  * ⚠️ ② だけの表なので、① の予備（POST）は無い。
@@ -50,40 +51,61 @@ const num = (v: unknown): number | null => {
 };
 const oneOf = <T extends string>(v: unknown, list: readonly T[]): T | '' => (list.includes(str(v) as T) ? (str(v) as T) : '');
 
-/** 絞り込みの WHERE（一覧・地図で同じ） */
-const buildWhere = (p: Record<string, unknown>): { where: string; params: SqlParam[] } => {
+/** 絞り込みの条件（一覧・地図・KPI で同じ）。a は表の別名（名寄せの代表を選ぶ副問い合わせでは m） */
+const buildConds = (p: Record<string, unknown>, a: string): { conds: string[]; params: SqlParam[] } => {
   const conds: string[] = [];
   const params: SqlParam[] = [];
   const site = oneOf(p.site, SITES);
-  if (site) { conds.push('l.site = ?'); params.push(site); }
+  if (site) { conds.push(`${a}.site = ?`); params.push(site); }
   const city = str(p.city, 50);
-  if (city) { conds.push('l.city = ?'); params.push(city); }
+  if (city) { conds.push(`${a}.city = ?`); params.push(city); }
   const type = oneOf(p.type, TYPES);
-  if (type) { conds.push('l.property_type = ?'); params.push(type); }
+  if (type) { conds.push(`${a}.property_type = ?`); params.push(type); }
   const status = str(p.status) === 'all' ? 'all' : oneOf(p.status, STATUSES) || 'active';
-  if (status !== 'all') { conds.push('l.status = ?'); params.push(status); }
+  if (status !== 'all') { conds.push(`${a}.status = ?`); params.push(status); }
   const priceMin = num(p.priceMin);
-  if (priceMin !== null) { conds.push('l.price_min >= ?'); params.push(priceMin); }
+  if (priceMin !== null) { conds.push(`${a}.price_min >= ?`); params.push(priceMin); }
   const priceMax = num(p.priceMax);
-  if (priceMax !== null) { conds.push('l.price_min <= ?'); params.push(priceMax); }
+  if (priceMax !== null) { conds.push(`${a}.price_min <= ?`); params.push(priceMax); }
   const tsuboMin = num(p.tsuboMin);
-  if (tsuboMin !== null) { conds.push('l.land_m2_min >= ?'); params.push(tsuboMin / TSUBO_PER_M2); }
+  if (tsuboMin !== null) { conds.push(`${a}.land_m2_min >= ?`); params.push(tsuboMin / TSUBO_PER_M2); }
   const tsuboMax = num(p.tsuboMax);
-  if (tsuboMax !== null) { conds.push('l.land_m2_min <= ?'); params.push(tsuboMax / TSUBO_PER_M2); }
+  if (tsuboMax !== null) { conds.push(`${a}.land_m2_min <= ?`); params.push(tsuboMax / TSUBO_PER_M2); }
   const recent = RECENT[str(p.recent)];
-  if (recent?.kind === 'new') { conds.push('l.first_seen_at >= ?'); params.push(since(recent.days)); }
+  if (recent?.kind === 'new') { conds.push(`${a}.first_seen_at >= ?`); params.push(since(recent.days)); }
   if (recent?.kind === 'down') {
-    conds.push("EXISTS (SELECT 1 FROM estate_listing_history h WHERE h.listing_id = l.id AND h.change_type = 'price_down' AND h.created_at >= ?)");
+    conds.push(`EXISTS (SELECT 1 FROM estate_listing_history h WHERE h.listing_id = ${a}.id AND h.change_type = 'price_down' AND h.created_at >= ?)`);
     params.push(since(recent.days));
   }
   const q = str(p.q, 50);
   if (q) {
-    conds.push('(l.title LIKE ? OR l.address_raw LIKE ? OR l.company LIKE ? OR l.access LIKE ?)');
+    conds.push(`(${a}.title LIKE ? OR ${a}.address_raw LIKE ? OR ${a}.company LIKE ? OR ${a}.access LIKE ?)`);
     const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     params.push(like, like, like, like);
   }
+  return { conds, params };
+};
+
+/** v2.2.366 同じ土地（property_group_id。group.ts）をまとめるか。既定はまとめる（group=off で全部） */
+const isGrouped = (p: Record<string, unknown>): boolean => str(p.group) !== 'off';
+
+/**
+ * 絞り込みの WHERE（一覧・地図・KPI で同じ）。
+ * ⚠️ まとめるときは、同じ土地のうち「同じ絞り込みに合う掲載」でいちばん安いもの（同じなら最後に見た日が新しいもの）を1行だけ出す。
+ */
+const buildWhere = (p: Record<string, unknown>): { where: string; params: SqlParam[] } => {
+  const { conds, params } = buildConds(p, 'l');
+  if (isGrouped(p)) {
+    const sub = buildConds(p, 'm');
+    conds.push(`(l.property_group_id IS NULL OR l.id = (SELECT m.id FROM estate_listing m
+       WHERE ${[...sub.conds, 'm.property_group_id = l.property_group_id'].join(' AND ')}
+       ORDER BY m.price_min IS NULL, m.price_min, m.last_seen_at DESC, m.id LIMIT 1))`);
+    params.push(...sub.params);
+  }
   return { where: conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '', params };
 };
+/** WHERE に条件を1つ足す */
+const andWhere = (where: string, cond: string): string => (where ? `${where} AND ${cond}` : `WHERE ${cond}`);
 
 interface ListRow extends RowDataPacket {
   id: number;
@@ -107,6 +129,7 @@ interface ListRow extends RowDataPacket {
   building_condition: string;
   status: string;
   geo_source: string;
+  property_group_id: number | null;
   first_seen_at: string;
   last_seen_at: string;
   down_at: string | null;
@@ -138,6 +161,7 @@ const toRow = (r: ListRow) => ({
   buildingCondition: r.building_condition,
   status: r.status,
   geoSource: r.geo_source,
+  groupId: r.property_group_id,
   firstSeenAt: r.first_seen_at,
   lastSeenAt: r.last_seen_at,
   /** 直近の値下げ・値上げの日時（無ければ null） */
@@ -148,33 +172,76 @@ const toRow = (r: ListRow) => ({
 interface CountRow extends RowDataPacket { n: number }
 interface CityRow extends RowDataPacket { city: string; n: number }
 
+/** 絞り込みに合う件数 */
+const countWhere = async (p: Record<string, unknown>): Promise<number> => {
+  const { where, params } = buildWhere(p);
+  const [row] = await query<CountRow>(`SELECT COUNT(*) AS n FROM estate_listing l ${where}`, params);
+  return Number(row?.n ?? 0);
+};
+
 /**
- * KPI（絞り込みに関係なく全体）と市区町村の選択肢（掲載中の件数つき）。offset 0 のときだけ。
- * ⚠️ 新着・値下げは掲載中だけ数える（カードを押したときの絞り込み recent=new1・down7 と同じ件数になるように）
+ * KPI（ほかの絞り込みに関係なく全体）と市区町村の選択肢（掲載中の件数つき）。offset 0 のときだけ。
+ * ⚠️ カードを押したときの絞り込み（recent=new1・down7・status=check）と同じ条件で数える（同じ件数になるように）。
+ * ⚠️ v2.2.366 同じ土地をまとめているときは、KPI・市区町村の件数も土地の数。
  */
-const listMeta = async () => {
-  const [[kpi], [down], cities] = await Promise.all([
-    query<RowDataPacket & { active: number; check_count: number; new_today: number }>(
-      `SELECT SUM(status = 'active') AS active, SUM(status = 'check') AS check_count, SUM(status = 'active' AND first_seen_at >= ?) AS new_today FROM estate_listing`,
-      [since(RECENT.new1.days)],
+const listMeta = async (p: Record<string, unknown>) => {
+  const base = isGrouped(p) ? {} : { group: 'off' };
+  const cityWhere = buildWhere(base);
+  const [active, newToday, priceDownWeek, check, cities] = await Promise.all([
+    countWhere(base),
+    countWhere({ ...base, recent: 'new1' }),
+    countWhere({ ...base, recent: 'down7' }),
+    countWhere({ ...base, status: 'check' }),
+    query<CityRow>(
+      `SELECT l.city, COUNT(*) AS n FROM estate_listing l ${andWhere(cityWhere.where, "l.city <> ''")} GROUP BY l.city ORDER BY n DESC, l.city`,
+      cityWhere.params,
     ),
-    query<CountRow>(
-      `SELECT COUNT(DISTINCT h.listing_id) AS n FROM estate_listing_history h JOIN estate_listing l ON l.id = h.listing_id
-        WHERE l.status = 'active' AND h.change_type = 'price_down' AND h.created_at >= ?`,
-      [since(RECENT.down7.days)],
-    ),
-    query<CityRow>("SELECT city, COUNT(*) AS n FROM estate_listing WHERE status = 'active' AND city <> '' GROUP BY city ORDER BY n DESC, city"),
   ]);
   return {
-    kpi: {
-      active: Number(kpi?.active ?? 0),
-      newToday: Number(kpi?.new_today ?? 0),
-      priceDownWeek: Number(down?.n ?? 0),
-      check: Number(kpi?.check_count ?? 0),
-    },
+    kpi: { active, newToday, priceDownWeek, check },
     cities: cities.map((c) => ({ city: c.city, count: Number(c.n) })),
   };
 };
+
+interface SiblingRow extends RowDataPacket {
+  id: number;
+  site: string;
+  url: string;
+  price_text: string;
+  price_min: string | null;
+  status: string;
+  property_group_id: number;
+}
+interface Sibling {
+  id: number;
+  site: string;
+  url: string;
+  priceText: string;
+  priceMin: number | null;
+  status: string;
+}
+
+/** v2.2.366 同じ土地の掲載（終了は除く。安い順）。property_group_id → 掲載 */
+const groupSiblings = async (groupIds: Array<number | null>): Promise<Map<number, Sibling[]>> => {
+  const ids = [...new Set(groupIds.filter((g): g is number => g !== null))];
+  const map = new Map<number, Sibling[]>();
+  if (ids.length === 0) return map;
+  const rows = await query<SiblingRow>(
+    `SELECT id, site, url, price_text, price_min, status, property_group_id FROM estate_listing
+      WHERE property_group_id IN (${ids.map(() => '?').join(', ')}) AND status <> 'ended'
+      ORDER BY price_min IS NULL, price_min, id`,
+    ids,
+  );
+  for (const r of rows) {
+    const list = map.get(r.property_group_id) ?? [];
+    list.push({ id: r.id, site: r.site, url: r.url, priceText: r.price_text, priceMin: toNum(r.price_min), status: r.status });
+    map.set(r.property_group_id, list);
+  }
+  return map;
+};
+/** 自分を除いた同じ土地の掲載 */
+const othersOf = (siblings: Map<number, Sibling[]>, r: ListRow): Sibling[] =>
+  r.property_group_id === null ? [] : (siblings.get(r.property_group_id) ?? []).filter((s) => s.id !== r.id);
 
 export const runEstateList = async (body: unknown) => {
   const p = (body ?? {}) as Record<string, unknown>;
@@ -188,7 +255,7 @@ export const runEstateList = async (body: unknown) => {
     query<ListRow>(
       `SELECT l.id, l.site, l.site_listing_id, l.url, l.title, l.property_type, l.price_text, l.price_min, l.land_area_text, l.land_m2_min,
               l.tsubo_price, l.coverage_ratio, l.floor_area_ratio, l.address_raw, l.city, l.town, l.access, l.company,
-              l.building_condition, l.status, l.geo_source, l.first_seen_at, l.last_seen_at,
+              l.building_condition, l.status, l.geo_source, l.property_group_id, l.first_seen_at, l.last_seen_at,
               (SELECT MAX(h.created_at) FROM estate_listing_history h WHERE h.listing_id = l.id AND h.change_type = 'price_down') AS down_at,
               (SELECT MAX(h.created_at) FROM estate_listing_history h WHERE h.listing_id = l.id AND h.change_type = 'price_up') AS up_at
          FROM estate_listing l ${where}
@@ -197,9 +264,17 @@ export const runEstateList = async (body: unknown) => {
       params,
     ),
     query<CountRow>(`SELECT COUNT(*) AS n FROM estate_listing l ${where}`, params),
-    offset === 0 ? listMeta() : Promise.resolve(null),
+    offset === 0 ? listMeta(p) : Promise.resolve(null),
   ]);
-  return { status: 'ok', rows: rows.map(toRow), total: Number(count?.n ?? 0), offset, ...(meta ?? {}) };
+  const siblings = await groupSiblings(rows.map((r) => r.property_group_id));
+  return {
+    status: 'ok',
+    rows: rows.map((r) => ({ ...toRow(r), others: othersOf(siblings, r) })),
+    total: Number(count?.n ?? 0),
+    offset,
+    grouped: isGrouped(p),
+    ...(meta ?? {}),
+  };
 };
 
 interface PointRow extends RowDataPacket {
@@ -217,7 +292,7 @@ interface PointRow extends RowDataPacket {
 
 export const runEstateMapPoints = async (body: unknown) => {
   const { where, params } = buildWhere((body ?? {}) as Record<string, unknown>);
-  const geoWhere = `${where ? `${where} AND` : 'WHERE'} l.lat IS NOT NULL AND l.lng IS NOT NULL`;
+  const geoWhere = andWhere(where, 'l.lat IS NOT NULL AND l.lng IS NOT NULL');
   const [points, [count]] = await Promise.all([
     query<PointRow>(
       `SELECT l.id, l.site, l.url, l.title, l.price_text, l.land_m2_min, l.address_raw, l.lat, l.lng, l.geo_source
@@ -282,11 +357,14 @@ export const runEstatePriceHistory = async (body: unknown) => {
     ),
   ]);
   if (!listing) return { httpStatus: 404, body: { status: 'error', message: '物件が見つかりません' } };
+  const siblings = await groupSiblings([listing.property_group_id]);
   return {
     httpStatus: 200,
     body: {
       status: 'ok',
       listing: toRow(listing),
+      /** v2.2.366 同じ土地のほかの掲載（終了は除く。安い順） */
+      group: othersOf(siblings, listing),
       history: history.map((h) => ({
         id: h.id,
         changeType: h.change_type,

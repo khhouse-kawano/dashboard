@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useGatewayGet } from '../../../shared/hooks/useGatewayGet';
+import EstatePatrolList from './EstatePatrolList';
 
 /**
  * 土地情報の取り込み状況（v2.2.364 新規）。ヘッダーの「システム管理 → 土地情報の取り込み状況」（⚠️ Master だけ。headerScreens.tsx）。
@@ -10,6 +11,7 @@ import { useGatewayGet } from '../../../shared/hooks/useGatewayGet';
  *
  * ⚠️ 読み取りエラーは「拡張機能の直しが要る合図」（一覧なのに0件・必須の項目が半分以上取れない）。同じページは1日1回だけ届く。
  * ⚠️ ② だけの画面なので予備（POST）は無い。届かないときは「読み込めません」と出す。
+ * ⚠️ v2.2.366 いちばん下に巡回リスト（EstatePatrolList.tsx。拡張機能のポップアップに出す一覧ページ）。
  * ⚠️ 見た目は GoogleReview.tsx・SyncLog.tsx に合わせている（接頭辞 eis_）。⚠️ 閉じるボタンは無い（ページ。HeaderPage.tsx）。
  * ─────────────────────────────────────────────
  */
@@ -242,6 +244,8 @@ const EstateImportStatus = () => {
                         </div>
                     </>
                 )}
+
+                <EstatePatrolList />
             </div>
         </div>
     );

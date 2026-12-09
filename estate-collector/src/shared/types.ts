@@ -65,7 +65,22 @@ export type Message =
   | { type: 'import'; site: Site; pageUrl: string; parserVersion: string; items: ListingItem[] }
   /** blocked：サイトの認証の画面（読み取りの故障ではないので ② へは報告しない） */
   | { type: 'health'; ok: boolean; blocked: boolean; site: Site; pageUrl: string; parserVersion: string; count: number; reason: string }
-  | { type: 'token'; env: Env; token: string | null };
+  | { type: 'token'; env: Env; token: string | null }
+  /** v2.2.366 ポップアップ → background：巡回リストを読む */
+  | { type: 'patrol' };
+
+/** v2.2.366 巡回リストの1行（② estate_patrol_list） */
+export interface PatrolEntry {
+  id: number;
+  site: Site;
+  label: string;
+  url: string;
+  enabled: boolean;
+  lastAt: string | null;
+  lastStaff: string;
+}
+/** 巡回リストを読んだ結果（background → ポップアップ） */
+export type PatrolResult = { ok: true; rows: PatrolEntry[] } | { ok: false; message: string };
 
 export type Env = 'production' | 'local';
 

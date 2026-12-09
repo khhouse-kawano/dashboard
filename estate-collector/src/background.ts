@@ -6,10 +6,11 @@
  *   タイマーでの自動の送り直しはしない。
  * ⚠️ ① を通ると本文の {} が [] になるため、物件の配列は JSON の文字列で送る（② で parse）。
  * v2.2.364 読み取りエラー（0件・必須の項目が取れない）を ② へ報告する（同じページは1日1回。認証の画面は送らない）。
+ * v2.2.366 ポップアップの巡回リストを ② から GET で読む（getApi。送り先は同じ ① の入口）。
  */
 import { ENDPOINTS, MAX_QUEUE } from './shared/config';
 import { loadStore, nowJst, saveStore, todayJst, type Payload, type Store } from './shared/store';
-import type { Env, ItemResult, Message } from './shared/types';
+import type { Env, ItemResult, Message, PatrolEntry, PatrolResult } from './shared/types';
 
 const EXT_VERSION = chrome.runtime.getManifest().version;
 
@@ -37,6 +38,31 @@ const callApi = async (env: Env, store: Store, body: Record<string, unknown>): P
   if (res.status === 401) return { ok: false, retry: true, message: 'Dashboard にログインし直してください' };
   const message = `送信に失敗しました（${res.status}${json?.message ? `：${json.message}` : ''}）`;
   return { ok: false, retry: res.status !== 400, message };
+};
+
+/** 自社の API（① の入口）から GET で読む（v2.2.366）。⚠️ callApi と同じく送り先は ENDPOINTS だけ */
+const getApi = async (env: Env, store: Store, params: Record<string, string>): Promise<{ ok: true; body: Record<string, unknown> } | { ok: false; message: string }> => {
+  const token = store.tokens[env];
+  if (!token) return { ok: false, message: 'Dashboard を開いてログインしてください' };
+  let res: Response;
+  try {
+    res = await fetch(`${ENDPOINTS[env]}?${new URLSearchParams(params).toString()}`, { headers: { Token: token } });
+  } catch {
+    return { ok: false, message: '送信先に接続できませんでした' };
+  }
+  const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  if (res.ok && json?.status === 'ok') return { ok: true, body: json };
+  if (res.status === 401) return { ok: false, message: 'Dashboard にログインし直してください' };
+  return { ok: false, message: `読み込めませんでした（${res.status}）` };
+};
+
+/** 巡回リスト（拡張機能に出すものだけ） */
+const loadPatrol = async (): Promise<PatrolResult> => {
+  const store = await loadStore();
+  const result = await getApi(store.env, store, { request: 'estate_patrol_list' });
+  if (!result.ok) return result;
+  const rows = Array.isArray(result.body.rows) ? (result.body.rows as PatrolEntry[]) : [];
+  return { ok: true, rows: rows.filter((r) => r.enabled) };
 };
 
 const post = (payload: Payload, store: Store): Promise<PostResult> =>
@@ -180,6 +206,9 @@ chrome.runtime.onMessage.addListener((message: Message | { type: 'flush' }, _sen
       return false;
     case 'flush':
       void retryQueue().then(() => sendResponse({ done: true }));
+      return true;
+    case 'patrol':
+      void loadPatrol().then(sendResponse);
       return true;
   }
 });

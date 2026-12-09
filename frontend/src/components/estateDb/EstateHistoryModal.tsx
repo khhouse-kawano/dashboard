@@ -7,6 +7,7 @@ import { CHANGE_LABEL, FIELD_LABEL, STATUS_LABEL, manYen, siteLabel, type Estate
 /**
  * 土地情報DB：1物件の履歴の小窓（v2.2.365）。② estate_price_history（GET）。
  * ⚠️ 新しい順。値下げ・値上げは前後の価格、項目の変化は変わった項目ごとに前→後。⚠️ 見た目の接頭辞は ehm_。
+ * ⚠️ v2.2.366 同じ土地のほかの掲載（名寄せ）があれば、履歴の上に出す。
  */
 const CSS = `
 .ehm_head { font-size: 12px; color: #4b5563; line-height: 1.7; }
@@ -22,6 +23,8 @@ const CSS = `
 .ehm_change { color: #374151; margin-top: 2px; overflow-wrap: anywhere; }
 .ehm_arrow { color: #9ca3af; margin: 0 4px; }
 .ehm_sub { color: #9ca3af; font-size: 11px; }
+.ehm_group { margin-top: 10px; background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 8px; padding: 8px 12px; font-size: 12px; }
+.ehm_group a { color: #1d4ed8; margin-right: 6px; }
 `;
 
 const show = (key: string, v: unknown): string => {
@@ -51,6 +54,17 @@ const EstateHistoryModal: React.FC<Props> = ({ id, onClose }) => {
                             {siteLabel(l.site)}・{l.address}・{l.priceText}・{l.landAreaText}
                             <div className="ehm_sub">初めて見た日 {l.firstSeenAt}／最後に見た日 {l.lastSeenAt}</div>
                         </div>
+                        {data.group.length > 0 && (
+                            <div className="ehm_group">
+                                <div className="ehm_sub">同じ土地のほかの掲載</div>
+                                {data.group.map((o) => (
+                                    <div key={o.id}>
+                                        <a href={o.url} target="_blank" rel="noopener noreferrer">{siteLabel(o.site)}</a>
+                                        {o.priceText}{o.status !== 'active' ? `（${STATUS_LABEL[o.status] ?? o.status}）` : ''}
+                                    </div>
+                                ))}
+                            </div>
+                        )}
                         <ul className="ehm_list">
                             {data.history.map((h) => (
                                 <li key={h.id} className="ehm_item">

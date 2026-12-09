@@ -8,7 +8,7 @@ import EstateHistoryModal from './EstateHistoryModal';
 import EstateMap from './EstateMap';
 import {
     EMPTY_FILTER, FILTER_KEYS, RECENT_LABEL, SITE_LABEL, STATUS_LABEL, TYPE_LABEL, dayOf, siteLabel,
-    type EstateFilter, type EstateListMeta, type EstatePoints, type EstateRow,
+    type EstateFilter, type EstateListMeta, type EstateListRow, type EstatePoints,
 } from './estateDbTypes';
 
 /**
@@ -21,6 +21,8 @@ import {
  * ⚠️ 絞り込み・並べ替えは画面の URL にも出す（キーは ② に送るキーと同じ。既定の並び（最後に見た日の新しい順）と空の条件は出さない）。
  * ⚠️ ② だけの表なので予備（POST）は無い。届かないときは「読み込めませんでした」と出す。
  * ⚠️ 地図は「地図」を選んだときだけ読む。⚠️ 一覧の住所はたいてい町名止まりなので、地図の点は町の中心のことが多い（白抜きのピン）。
+ * ⚠️ v2.2.366 既定で同じ土地（名寄せ）を1行にまとめ、いちばん安い掲載を出す（「同じ土地をまとめる」を外すと group=off で掲載ごと）。
+ *   行には同じ土地のほかの掲載（サイト・価格）を出す。KPI・市区町村の件数もまとめ方に合わせて ② が数える。
  * ⚠️ 見た目は GoogleReview.tsx・EstateImportStatus.tsx に合わせる（接頭辞 edb_）。⚠️ 閉じるボタンは無い（ページ）。
  * ─────────────────────────────────────────────
  */
@@ -73,6 +75,9 @@ const CSS = `
 .edb_link { border: none; background: none; padding: 0; color: #1d4ed8; cursor: pointer; font: inherit; white-space: nowrap; }
 .edb_link:hover { text-decoration: underline; }
 .edb_empty { text-align: center; color: #9ca3af; padding: 32px 0; }
+.edb_others { font-size: 11px; color: #6b7280; margin-top: 2px; }
+.edb_others a { color: #1d4ed8; margin-right: 8px; white-space: nowrap; }
+.edb_check { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #374151; height: 31px; cursor: pointer; }
 @media (max-width: 900px) { .edb_wrap { padding: 12px 16px 16px; } }
 `;
 
@@ -113,7 +118,7 @@ const EstateDb = () => {
     useListUrlSync(listParams, 1, 20, []);
 
     const tableWrapRef = useRef<HTMLDivElement>(null);
-    const { rows, total, meta, loading, error, onScroll } = usePagedList<EstateRow>({
+    const { rows, total, meta, loading, error, onScroll } = usePagedList<EstateListRow>({
         request: 'estate_list', params: listParams, scrollRef: tableWrapRef, fallback: noFallback, scrollEnabled: view === 'list',
     });
     const info = meta.kpi ? (meta as unknown as EstateListMeta) : null;
@@ -129,7 +134,7 @@ const EstateDb = () => {
     const mark = (key: SortKey) => (sort.sort === key ? (sort.dir === 'asc' ? '▲' : '▼') : '');
 
     const kpi = (label: string, value: number, tone: string, patch: Partial<EstateFilter>) => (
-        <button type="button" className="edb_kpi_card" title="押すとこの条件で絞ります" onClick={() => apply({ ...EMPTY_FILTER, ...patch })}>
+        <button type="button" className="edb_kpi_card" title="押すとこの条件で絞ります" onClick={() => apply({ ...EMPTY_FILTER, group: filter.group, ...patch })}>
             <div className="edb_kpi_label">{label}</div>
             <div className={`edb_kpi_value${tone ? ` is_${tone}` : ''}`}>{value.toLocaleString()}</div>
         </button>
@@ -197,6 +202,10 @@ const EstateDb = () => {
                         <input type="search" className="form-control form-control-sm" style={{ width: 200 }} value={filter.q} aria-label="言葉"
                             onChange={(e) => setFilter((f) => ({ ...f, q: e.target.value }))} onKeyDown={(e) => { if (e.key === 'Enter') apply(); }} />
                     </div>
+                    <label className="edb_check" title="同じ土地が複数のサイトに出ているときは、いちばん安い掲載を1行だけ出します">
+                        <input type="checkbox" checked={filter.group !== 'off'} onChange={(e) => apply({ group: e.target.checked ? '' : 'off' })} />
+                        同じ土地をまとめる
+                    </label>
                     <button type="button" className="btn btn-sm btn-primary" onClick={() => apply()}>表示</button>
                     <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => apply({ ...EMPTY_FILTER })}>条件を消す</button>
                 </div>
@@ -206,7 +215,7 @@ const EstateDb = () => {
                         <button key={v} type="button" role="tab" aria-selected={view === v} className={`edb_tab${view === v ? ' is_active' : ''}`}
                             onClick={() => setView(v)}>{label}</button>
                     ))}
-                    {view === 'list' && <span className="edb_count"><b>{total.toLocaleString()}</b> 件</span>}
+                    {view === 'list' && <span className="edb_count"><b>{total.toLocaleString()}</b> 件{cond.group !== 'off' && '（同じ土地はまとめて1件）'}</span>}
                 </div>
 
                 {error !== '' && <div className="edb_error" role="alert">{error}</div>}
@@ -245,6 +254,16 @@ const EstateDb = () => {
                                                 {r.title || '（物件名なし）'}
                                             </a>
                                             <div className="edb_sub">{siteLabel(r.site)}{r.buildingCondition ? `・建築条件 ${r.buildingCondition}` : ''}</div>
+                                            {r.others.length > 0 && (
+                                                <div className="edb_others">
+                                                    ほかに掲載：
+                                                    {r.others.map((o) => (
+                                                        <a key={o.id} href={o.url} target="_blank" rel="noopener noreferrer" title={`${siteLabel(o.site)}で開く`}>
+                                                            {siteLabel(o.site)} {o.priceText}{o.status !== 'active' ? `（${STATUS_LABEL[o.status] ?? o.status}）` : ''}
+                                                        </a>
+                                                    ))}
+                                                </div>
+                                            )}
                                         </td>
                                         <td className="edb_td" style={{ minWidth: 200 }}>
                                             {r.address}
@@ -272,6 +291,7 @@ const EstateDb = () => {
                 <div className="edb_caution">
                     価格・坪数で絞るときは、幅のある物件（分譲地など）は下限で比べます。価格や面積の分からない物件は、その条件を付けると出ません。
                     物件名を押すとポータルの詳しいページが開きます。「新着」「値下げ」の印は直近7日のものです。
+                    「同じ土地をまとめる」では、所在地・面積・価格が同じとみられる複数のサイトの掲載を1件にし、いちばん安い掲載を出します（ほかの掲載は物件名の下）。
                 </div>
             </div>
 

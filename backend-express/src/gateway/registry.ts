@@ -79,6 +79,7 @@ import { runLandSummary } from '../features/landAcquisition/analysis';
 import { runEstateImport } from '../features/estateDb/import';
 import { runEstateImportStatus, runEstateReportError } from '../features/estateDb/status';
 import { runEstateList, runEstateMapPoints, runEstatePriceHistory } from '../features/estateDb/list';
+import { runEstatePatrolList, runEstatePatrolSave } from '../features/estateDb/patrol';
 import { runLandImport } from '../features/landAcquisition/importLegacy';
 import {
   runLandAnalysis, runLandKpiSave, runLandManualSave, runLandOptionSave, runLandReview, runLandReviewSave, runLandSettingSave,
@@ -4601,6 +4602,31 @@ register({
   auth: 'staff',
   handler: async (ctx) => {
     const result = await runEstatePriceHistory(ctx.body);
+    if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+    return result.body;
+  },
+});
+
+/**
+ * v2.2.366 土地情報DB の巡回リスト（features/estateDb/patrol.ts）。
+ * 読むのは拡張機能のポップアップと「土地情報の取り込み状況」（ログインしていれば誰でも）。直すのは Master だけ（画面も Master だけ）。
+ * ⚠️ ① に PHP ハンドラは無い（express_proxy.php の2つのリストと、GET は db.php の GET_ALLOWED_REQUESTS に入れてある）。
+ */
+register({
+  request: 'estate_patrol_list',
+  summary: '土地情報DB: 巡回リスト（各 URL を最後に取り込んだ日時と社員つき）',
+  phpSource: '（新規。PHP版なし）',
+  auth: 'staff',
+  handler: async () => runEstatePatrolList(),
+});
+register({
+  request: 'estate_patrol_save',
+  summary: '【書き込み】土地情報DB: 巡回リストの追加・編集（action save）・削除（action delete）。応答は直したあとの一覧',
+  phpSource: '（新規。PHP版なし）',
+  auth: 'master',
+  handler: async (ctx) => {
+    if (ctx.staff === null) return null;
+    const result = await runEstatePatrolSave(ctx.staff, ctx.body);
     if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
     return result.body;
   },

@@ -81,6 +81,8 @@ const GET_ALLOWED_REQUESTS = [
     'estate_import_status',
     // ⚠️ v2.2.365 土地情報DB の画面（② 専用・ログインしていれば誰でも）
     'estate_list', 'estate_map_points', 'estate_price_history',
+    // ⚠️ v2.2.366 土地情報DB の巡回リスト（② 専用。直す estate_patrol_save は POST なのでここには入れない）
+    'estate_patrol_list',
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
