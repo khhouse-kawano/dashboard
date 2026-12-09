@@ -166,6 +166,20 @@ UPDATE analysis_api_key SET revoked_at = NOW() WHERE id = <止めるid>;
 
 ---
 
+## 更新するとき（v2.2.371：自由な分析の道具を足した）
+
+APIキーはそのまま使えます。依存パッケージ（node_modules）も変わっていないので、**`dist` だけ差し替えます**。
+
+1. 開発の PC で `cd mcp-server` → `npm run build`。
+2. できた `dist` フォルダを zip にして本人へ渡す。
+3. 本人の PC で、Claude Desktop を終了する（タスクトレイの Claude も「終了」）。
+4. `%LOCALAPPDATA%\khg-analysis-mcp\dist` を、渡した `dist` で丸ごと置き換える。
+5. Claude Desktop を起動し、次のように聞く。
+   - `自由)注文営業の担当店舗ごとの顧客数を多い順に5つ` → `run_sql` が使われ、表と流した SQL が返れば完了。
+   - `固定)注文事業の歩留まりを教えて` → 今までの `get_funnel` などが使われる。
+
+---
+
 ## ⚠️ 申し送り
 
 | # | 内容 |

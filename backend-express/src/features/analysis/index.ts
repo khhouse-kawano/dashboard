@@ -23,6 +23,11 @@ import {
   UNSYNCED_DIMENSION_KEYS,
   unsyncedDimensionLabel,
 } from './query';
+import { describeAnalytics, latestRebuild, MAX_DETAIL_TABLES } from '../analytics/schema';
+import { checkSql, MAX_ROWS as MAX_SQL_ROWS } from '../analytics/sqlGuard';
+import { runReadOnly } from '../analytics/readonly';
+import { isAnalyticsConfigured } from '../analytics/rebuild';
+import { AppError } from '../../errors/AppError';
 import { defineFeature } from '../../core/feature';
 import { route } from '../../core/route';
 import { booleanQuery, optionalText } from '../../core/schema';
@@ -236,6 +241,30 @@ const unsyncedQuery = z.object({
   from: monthString.optional(),
   to: monthString.optional(),
 });
+
+/** v2.2.371：分析DB のテーブルの説明。tables を付けないと一覧 */
+const schemaQuery = z.object({
+  tables: z
+    .union([z.string(), z.array(z.string())])
+    .optional()
+    .transform((raw) =>
+      (raw === undefined ? [] : Array.isArray(raw) ? raw : raw.split(','))
+        .map((v) => v.trim())
+        .filter((v) => v !== '')
+    )
+    .pipe(z.array(z.string().max(64)).max(MAX_DETAIL_TABLES, `tables は ${MAX_DETAIL_TABLES} 個までです`)),
+});
+
+/** v2.2.371：分析DB に流す SQL（SELECT だけ） */
+const sqlBody = z.object({
+  sql: z.string().min(1, 'sql が空です').max(20000, 'sql は 20,000 文字までです'),
+  maxRows: z.coerce.number().int().min(1).max(MAX_SQL_ROWS).optional(),
+});
+
+/** 分析DB が使えないときは先に断る（環境変数が無い＝まだ作っていない） */
+const requireAnalytics = (): void => {
+  if (!isAnalyticsConfigured()) throw new AppError(503, 'INTERNAL_ERROR', '分析DB が用意されていません（② の環境変数が無い）。');
+};
 
 // ---------------------------------------------------------------------------
 // ルート定義
@@ -757,6 +786,88 @@ export const analysis = defineFeature({
           status: 'ok',
         });
         return glossaryOf(q.division);
+      },
+    }),
+
+    'GET /schema': route({
+      summary: '分析DB（個人情報を除いた本番の写し）のテーブル一覧、または指定したテーブルの列と使えない列（v2.2.371）',
+      auth: 'analysisKey',
+      query: schemaQuery,
+      handler: async ({ query: q, ctx }) => {
+        const startedAt = Date.now();
+        try {
+          requireAnalytics();
+          const result = await describeAnalytics(q.tables);
+          recordAnalysisQuery(ctx.req, {
+            endpoint: 'schema',
+            filters: q.tables.length > 0 ? { tables: q.tables.join(',') } : {},
+            rowCount: result.tables.length,
+            durationMs: Date.now() - startedAt,
+            status: 'ok',
+          });
+          return result;
+        } catch (error) {
+          recordAnalysisQuery(ctx.req, {
+            endpoint: 'schema',
+            filters: q.tables.length > 0 ? { tables: q.tables.join(',') } : {},
+            durationMs: Date.now() - startedAt,
+            status: error instanceof AppError && error.statusCode === 400 ? 'bad_request' : 'error',
+            errorMessage: error instanceof Error ? error.message : String(error),
+          });
+          throw error;
+        }
+      },
+    }),
+
+    'POST /sql': route({
+      summary: '分析DB に SELECT を1文流して結果を返す（読み取り専用・15 秒・既定 200 行・上限 5,000 行。v2.2.371）',
+      auth: 'analysisKey',
+      body: sqlBody,
+      handler: async ({ body, ctx }) => {
+        const startedAt = Date.now();
+        let executedSql: string | undefined;
+        try {
+          requireAnalytics();
+          const checked = checkSql(body.sql, body.maxRows);
+          executedSql = checked.sql;
+          const result = await runReadOnly(checked.sql, checked.maxRows);
+          const rebuilt = await latestRebuild();
+          recordAnalysisQuery(ctx.req, {
+            endpoint: 'sql',
+            rowCount: result.rows.length,
+            durationMs: Date.now() - startedAt,
+            status: 'ok',
+            sqlText: body.sql,
+            executedSql,
+          });
+          return {
+            meta: {
+              '流した SQL': executedSql,
+              行数: result.rows.length,
+              ...(result.truncated ? { 注意: `${checked.maxRows} 行で打ち切った（続きがある）。GROUP BY で集計するか、条件で絞ってください。` } : {}),
+              データの日時: rebuilt ? `${rebuilt.finishedAt}（日本時間）に作り直した写し。今日の分は入っていない` : '不明',
+              所要ミリ秒: Date.now() - startedAt,
+            },
+            columns: result.columns,
+            rows: result.rows,
+          };
+        } catch (error) {
+          // ⚠️ DB の理由文（列が無い・構文が違う・時間切れ）はそのまま返す。Claude が読んで直せるように
+          const message = error instanceof Error ? error.message : String(error);
+          const dbError =
+            typeof (error as { sqlMessage?: unknown })?.sqlMessage === 'string' ||
+            (error as { code?: unknown })?.code === 'PROTOCOL_SEQUENCE_TIMEOUT';
+          recordAnalysisQuery(ctx.req, {
+            endpoint: 'sql',
+            durationMs: Date.now() - startedAt,
+            status: error instanceof AppError || dbError ? 'bad_request' : 'error',
+            errorMessage: message,
+            sqlText: body.sql,
+            executedSql,
+          });
+          if (dbError) throw AppError.badRequest(`分析DB がエラーを返しました：${message}`, { '流した SQL': executedSql });
+          throw error;
+        }
       },
     }),
 
