@@ -76,6 +76,7 @@ import {
   runLandVendorDelete, runLandVendorGet, runLandVendorList, runLandVendorSave, type LandResult,
 } from '../features/landAcquisition';
 import { runLandSummary } from '../features/landAcquisition/analysis';
+import { runEstateImport } from '../features/estateDb/import';
 import { runLandImport } from '../features/landAcquisition/importLegacy';
 import {
   runLandAnalysis, runLandKpiSave, runLandManualSave, runLandOptionSave, runLandReview, runLandReviewSave, runLandSettingSave,
@@ -4527,5 +4528,23 @@ register({
   handler: async (ctx) => {
     if (!CALL_STATUS_AUTHORITY.includes(ctx.staff?.brand ?? '')) return forbidden(ctx);
     return callStatusResult(ctx, await saveInsideStaff(ctx.body));
+  },
+});
+
+/**
+ * v2.2.363 土地情報DB：拡張機能（estate-collector/）が、社員の開いたポータルの一覧ページの物件を送る（features/estateDb/）。
+ * ⚠️ 権限では絞らない（拡張機能を入れてログインしていれば誰でも）。見た社員は staff.id で記録する。
+ * ⚠️ ① に PHP ハンドラは無い（express_proxy.php の2つのリストに入れてある）。
+ */
+register({
+  request: 'estate_import',
+  summary: '【書き込み】土地情報DB: 一覧ページ1枚分の物件を取り込む（層A→層B・価格などの変化を履歴に。物件ごとに new／updated／same）',
+  phpSource: '（新規。PHP版なし）',
+  auth: 'staff',
+  handler: async (ctx) => {
+    if (ctx.staff === null) return null;
+    const result = await runEstateImport(ctx.staff, ctx.body);
+    if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+    return result.body;
   },
 });

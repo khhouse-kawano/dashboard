@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "土地情報DB 取り込み",
+  "version": "0.1.0",
+  "description": "社員が開いたポータルの土地の一覧ページに表示されている物件を、社内の Dashboard（土地情報DB）へ送ります。自動では動きません。",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://www.athome.co.jp/*",
+    "https://khg-marketing.info/dashboard/*",
+    "http://localhost:8080/*",
+    "http://localhost:3000/*",
+    "http://localhost:3100/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "土地情報DB 取り込み", "default_popup": "popup.html" },
+  "content_scripts": [
+    {
+      "matches": ["https://www.athome.co.jp/tochi/*/list/*"],
+      "js": ["listing.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://khg-marketing.info/dashboard/*", "http://localhost:3000/*", "http://localhost:3100/*"],
+      "js": ["dashboardToken.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
