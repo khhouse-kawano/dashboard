@@ -20,6 +20,8 @@ import { transformValue } from './transform';
  * ⚠️ 入れ替えはブルーグリーン：analytics_build に作り終えてから、RENAME TABLE 1文で analytics と入れ替える（途中で読む人は前の版を読む）。
  * ⚠️ 読み取り専用のユーザー analytics_ro（SELECT だけ・analytics.* だけ・1文 15 秒まで・同時 5 接続まで）を毎回そろえ直す。
  * ⚠️ 1つのテーブルで失敗しても、ほかのテーブルは続ける（status = ok_with_errors。失敗したテーブルは前の版も残らない）。
+ * ⚠️ v2.2.371：同時に2回流されたら2回目は断る（分析DB の GET_LOCK。別のプロセスの CLI どうしでも効く）。
+ *   途中で止まった running の行は、次に始めたときに aborted にする。進み具合はテーブルごとに rebuild_log とログに出す。
  * ─────────────────────────────────────────────
  */
 
@@ -99,7 +101,7 @@ const ensureMeta = async (admin: Connection): Promise<void> => {
     id INT AUTO_INCREMENT PRIMARY KEY,
     started_at DATETIME NOT NULL COMMENT '始めた日時（日本時間）',
     finished_at DATETIME NULL COMMENT '終えた日時（日本時間）',
-    status VARCHAR(16) NOT NULL COMMENT 'running / ok / ok_with_errors / error',
+    status VARCHAR(16) NOT NULL COMMENT 'running / ok / ok_with_errors / error / aborted（途中で止まった）',
     table_count INT NULL,
     row_count BIGINT NULL,
     duration_ms INT NULL,
@@ -151,8 +153,10 @@ const copyTable = async (
   const columnsDdl = plan.map((p) => columnDdl(admin, p.col, p.method));
   const create = (defs: string[]): Promise<unknown> =>
     admin.query(`CREATE TABLE ${qualified(BUILD_DB, table)} (${defs.join(', ')}) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT=${admin.escape(tableComment.slice(0, 2048))}`);
+  // ⚠️ v2.2.371：代理キーの列には索引を足す（表をまたいで JOIN するため。無いと 15 秒の上限に掛かる）
+  const pseudoKeys = plan.filter((p) => p.method === 'pseudo').map((p) => `KEY ${id(`ak_${p.col.Field}`)} (${id(p.col.Field)})`);
   // ⚠️ 索引が作れない（長すぎるなど）ときは、索引なしで作る（読むのが遅くなるだけ）
-  await create([...columnsDdl, ...indexDdl(indexes, kept)]).catch(async (error: unknown) => {
+  await create([...columnsDdl, ...indexDdl(indexes, kept), ...pseudoKeys]).catch(async (error: unknown) => {
     logger.warn(`analytics: ${table} の索引を写せないので索引なしで作ります（${error instanceof Error ? error.message : String(error)}）`);
     await create(columnsDdl);
   });
@@ -234,6 +238,14 @@ export const rebuildAnalytics = async (only?: readonly string[]): Promise<Rebuil
   try {
     admin = await connectAnalyticsAdmin();
     await ensureMeta(admin);
+    // ⚠️ 接続が切れるとロックも外れる（プロセスが止まっても残らない）
+    const [[lock]] = await admin.query<RowDataPacket[]>("SELECT GET_LOCK('analytics_rebuild', 0) AS got");
+    if (Number(lock?.got) !== 1) {
+      result.status = 'skipped';
+      result.error = 'ほかの作り直しが動いている最中';
+      return result;
+    }
+    await admin.query(`UPDATE ${qualified(META_DB, 'rebuild_log')} SET status = 'aborted', finished_at = ? WHERE status = 'running'`, [jstNow()]);
     const [ins] = await admin.query<mysql.ResultSetHeader>(`INSERT INTO ${qualified(META_DB, 'rebuild_log')} (started_at, status) VALUES (?, 'running')`, [jstNow()]);
     logId = ins.insertId;
 
@@ -249,7 +261,7 @@ export const rebuildAnalytics = async (only?: readonly string[]): Promise<Rebuil
     const [statuses] = await source.query<TableStatus[]>('SHOW TABLE STATUS');
     const commentOf = new Map(statuses.map((s) => [s.Name, s.Comment ?? '']));
 
-    for (const table of targets) {
+    for (const [index, table] of targets.entries()) {
       try {
         const policy = MASK_POLICY[table];
         const [cols] = await source.query<SourceColumn[]>(`SHOW FULL COLUMNS FROM ${id(table)}`);
@@ -267,8 +279,11 @@ export const rebuildAnalytics = async (only?: readonly string[]): Promise<Rebuil
             return { col: c, method: method === 'keep' && !business && text && !SCAN_SKIP_RE.test(c.Field) ? 'scrub' as const : method };
           });
         if (plan.length === 0) continue;
-        result.rows += await copyTable(admin, source, table, plan, indexes, commentOf.get(table) ?? '');
+        const copied = await copyTable(admin, source, table, plan, indexes, commentOf.get(table) ?? '');
+        result.rows += copied;
         result.tables += 1;
+        logger.info(`analytics: [${index + 1}/${targets.length}] ${table} ${copied} 行`);
+        await admin.query(`UPDATE ${qualified(META_DB, 'rebuild_log')} SET table_count = ?, row_count = ? WHERE id = ?`, [result.tables, result.rows, logId]);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         result.tableErrors.push({ table, message: message.slice(0, 500) });
