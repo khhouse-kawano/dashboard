@@ -78,6 +78,7 @@ import {
 import { runLandSummary } from '../features/landAcquisition/analysis';
 import { runEstateImport } from '../features/estateDb/import';
 import { runEstateImportStatus, runEstateReportError } from '../features/estateDb/status';
+import { runEstateList, runEstateMapPoints, runEstatePriceHistory } from '../features/estateDb/list';
 import { runLandImport } from '../features/landAcquisition/importLegacy';
 import {
   runLandAnalysis, runLandKpiSave, runLandManualSave, runLandOptionSave, runLandReview, runLandReviewSave, runLandSettingSave,
@@ -4573,4 +4574,34 @@ register({
   phpSource: '（新規。PHP版なし）',
   auth: 'master',
   handler: async () => runEstateImportStatus(),
+});
+
+/**
+ * v2.2.365 土地情報DB の画面（components/estateDb/EstateDb.tsx。左のメニュー「土地情報DB」）。features/estateDb/list.ts。
+ * ⚠️ ログインしていれば誰でも（全事業）。⚠️ ① に PHP ハンドラは無い（express_proxy.php の2つのリストと db.php の GET_ALLOWED_REQUESTS に入れてある）。
+ */
+register({
+  request: 'estate_list',
+  summary: '土地情報DB: 物件の一覧（site・city・type・status・価格・坪数・recent・q で絞る。offset・limit。KPI・市区町村は offset 0 のときだけ）',
+  phpSource: '（新規。PHP版なし）',
+  auth: 'staff',
+  handler: async (ctx) => runEstateList(ctx.body),
+});
+register({
+  request: 'estate_map_points',
+  summary: '土地情報DB: 地図の点（一覧と同じ絞り込み・経緯度のある物件だけ）',
+  phpSource: '（新規。PHP版なし）',
+  auth: 'staff',
+  handler: async (ctx) => runEstateMapPoints(ctx.body),
+});
+register({
+  request: 'estate_price_history',
+  summary: '土地情報DB: 1物件の履歴（新着・値下げ・値上げ・再掲載・項目の変化。id）',
+  phpSource: '（新規。PHP版なし）',
+  auth: 'staff',
+  handler: async (ctx) => {
+    const result = await runEstatePriceHistory(ctx.body);
+    if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+    return result.body;
+  },
 });

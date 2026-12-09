@@ -138,6 +138,8 @@ const tail = (): MenuDef[] => [...under(COMPETITOR_HEADING, COMPETITOR_ITEMS), .
 /** 数値管理・顧客管理の後ろに足す（3事業で同じ） */
 const NUMBERS_MOVED = [market, loanRates, dailyReports, staffContractRate, ranking, duplicateInquiry, accessAnalysis];
 const NUMBERS_MOVED_TAIL = [introductorySummary, eventSummary, googleReview];
+/** v2.2.365 土地情報DB（拡張機能で集めた土地の一覧・地図。全事業・ログインしていれば誰でも） */
+const estateDb = moved({ key: 'estateDb', label: '土地情報DB', path: '/estateDb', icon: 'fa-location-dot' });
 const CUSTOMERS_MOVED = [blackList, afterInterview, ambassadorInquiry, introductoryInquiry, eventInquiry, festa];
 const EVENTS = 'イベント管理';
 
@@ -146,7 +148,7 @@ export const MENU_DEFAULTS: Record<MenuCategory, MenuDef[]> = {
         ...under(NUMBERS, [claudeAnalysis, company, teamSummary, marketing, rank, map, ...NUMBERS_MOVED, callStatusOf('/callStatusOrder'), ...NUMBERS_MOVED_TAIL]),
         ...under(CUSTOMERS, [list, database,
             { key: 'insideSales', label: 'ISカレンダー', path: '/insideSales', icon: 'fa-headset', exact: false, authority: ['insideSales', 'Master'], admin: true },
-            ...CUSTOMERS_MOVED]),
+            estateDb, ...CUSTOMERS_MOVED]),
         ...under(BUDGET, [shop, customer, budget]),
         ...under(KPI, [shopTrend, customerTrend]),
         ...under(EVENTS, [
@@ -160,7 +162,7 @@ export const MENU_DEFAULTS: Record<MenuCategory, MenuDef[]> = {
     ],
     spec: [
         ...under(NUMBERS, [claudeAnalysis, company, teamSummary, marketing, rank, map, ...NUMBERS_MOVED, callStatusOf('/callStatusSpec'), ...NUMBERS_MOVED_TAIL]),
-        ...under(CUSTOMERS, [list, database, { key: 'property', label: '物件DB', path: '/property', icon: 'fa-house', sp: false, exact: false }, ...CUSTOMERS_MOVED]),
+        ...under(CUSTOMERS, [list, database, { key: 'property', label: '物件DB', path: '/property', icon: 'fa-house', sp: false, exact: false }, estateDb, ...CUSTOMERS_MOVED]),
         ...under(BUDGET, [shop, customer, budget]),
         ...under(KPI, [shopTrend, customerTrend]),
         ...under(EVENTS, [ownersHouse, eventForm]),
@@ -174,6 +176,7 @@ export const MENU_DEFAULTS: Record<MenuCategory, MenuDef[]> = {
             { key: 'callq_used', label: '今日の架電キュー', path: '/usedCallQueue', icon: 'fa-phone-volume' },
             { ...list, key: 'list_renove', path: '/list?shop=renove' },
             database,
+            estateDb,
             ...CUSTOMERS_MOVED,
         ]),
         ...under(BUDGET, [budget]),
@@ -189,6 +192,7 @@ export const MENU_DEFAULTS: Record<MenuCategory, MenuDef[]> = {
             // ⚠️ ?view= の付いた「移行中」の画面は URL が同じときだけ。ほかは条件が付いても選ばれた表示（媒介獲得台帳など）
             exact: i.path.includes('?'),
         }))),
+        ...under('土地情報', [estateDb]),
         ...tail(),
     ],
 };

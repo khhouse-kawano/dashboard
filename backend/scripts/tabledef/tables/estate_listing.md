@@ -7,6 +7,7 @@ source: 改修
 土地情報DB の層B（共通の表）。アットホーム・SUUMO・HOME'S の土地の物件を、検索・地図・突き合わせに使う項目だけ正規化して1サイトの1物件＝1行で持つ（v2.2.363。段階1はアットホームだけ）。site と site_listing_id で重複をまとめる。
 書くのは ② features/estateDb/import.ts（request estate_import）。サイトの表（estate_athome など）と同じトランザクションで書き、変化は estate_listing_history に残す。数値への直し方は features/estateDb/normalize.ts。
 ⚠️ 社員が開いた一覧ページの物件しか集まらない。見えなくなった物件を「終了」とは決めない（要確認への切り替えは段階4）。
+画面は「土地情報DB」（components/estateDb/EstateDb.tsx。v2.2.365）。② features/estateDb/list.ts の estate_list・estate_map_points・estate_price_history で読む。
 
 ## 列
 - id: 連番（estate_listing_history.listing_id が指す）
@@ -36,9 +37,9 @@ source: 改修
 - rights: 権利（表記のある物件だけ）
 - current_status: 現況（表記のある物件だけ）
 - company: 掲載会社
-- lat: 緯度（段階3で付ける）
-- lng: 経度（段階3で付ける）
-- geo_source: 経緯度の出どころ（none まだ無い／address 住所から推定／site サイトの値）
+- lat: 緯度（v2.2.365〜。② features/estateDb/geocode.ts が「都道府県＋市区町村＋町名」から国土地理院の住所検索で付ける。町名が空の物件には付けない）
+- lng: 経度（lat と同じ）
+- geo_source: 経緯度の出どころ（none まだ無い／address 住所から推定＝町の中心／site サイトの値）。取り込みで住所（都道府県・市区町村・町名）が変わると、address の経緯度は消して none に戻す（付け直す）
 - property_group_id: 名寄せの単位（同じ土地が複数のサイトに出ているのをまとめる。段階4）
 - status: 状態（active 掲載中／check 要確認／ended 終了）。取り込まれると active に戻る
 - first_seen_at: 初めて取り込んだ日時（日本時間）

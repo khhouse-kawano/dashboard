@@ -11,6 +11,7 @@ import { startIeloveMatch } from './features/realty/ieloveMatch';
 import { startSyncLogMaintenance } from './features/syncLog';
 import { startHotleadScheduler } from './features/hotlead/importer';
 import { startInquiryDupScheduler } from './features/inquiryDup/refresh';
+import { startEstateGeocodeScheduler } from './features/estateDb/geocode';
 import { startAccessLogMaintenance } from './features/accessLog';
 import { gatewaySummary, logGatewayRoutes } from './gateway';
 import { logger } from './utils/logger';
@@ -59,6 +60,8 @@ const bootstrap = async (): Promise<void> => {
     startAccessLogMaintenance();
     // 反響の重複判定の表（v2.2.276。起動時と10分ごと。⚠️ 一覧・詳細を読むたびにも指紋で確かめる）
     startInquiryDupScheduler();
+    // 土地情報DB の住所からの経緯度（v2.2.365。国土地理院。5分ごと・1秒に1件まで。ESTATE_GEOCODE=off で止める）
+    startEstateGeocodeScheduler();
     // Claudeによる分析（v2.2.217）。再起動で消えた実行中の分析を失敗にする（画面が待ち続けないように）
     failInterruptedJobs()
       .then((count) => { if (count > 0) logger.warn(`ai_analysis: 再起動で中断された分析 ${count} 件を失敗にしました`); })

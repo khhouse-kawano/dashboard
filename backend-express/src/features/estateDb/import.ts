@@ -139,7 +139,7 @@ const upsertListing = async (
   tx: Tx, site: Site, siteListingId: string, row: CommonRow, staffId: number, now: string, partial: boolean,
 ): Promise<ItemResult> => {
   const [existing] = await tx.query<ExistingRow>(
-    `SELECT id, status, ${TRACKED.join(', ')}, price_min FROM estate_listing WHERE site = ? AND site_listing_id = ? FOR UPDATE`,
+    `SELECT id, status, ${TRACKED.join(', ')}, price_min, pref, city, town, geo_source FROM estate_listing WHERE site = ? AND site_listing_id = ? FOR UPDATE`,
     [site, siteListingId],
   );
   const values = COMMON_COLUMNS.map((c) => row[c]);
@@ -178,9 +178,12 @@ const upsertListing = async (
   }
 
   const isUpdated = relisted || priceMoved || changed.length > 0;
+  // v2.2.365 住所（町名まで）が変わったら、住所から付けた経緯度は付け直す（geocode.ts が拾う）
+  const moved = existing.geo_source === 'address' && (['pref', 'city', 'town'] as const).some((c) => existing[c] !== row[c]);
   await tx.execute(
     `UPDATE estate_listing SET ${COMMON_COLUMNS.map((c) => `${c} = ?`).join(', ')},
        status = 'active', last_seen_at = ?, last_seen_staff_id = ?${isUpdated ? ', updated_at = ?' : ''}
+       ${moved ? ", lat = NULL, lng = NULL, geo_source = 'none'" : ''}
      WHERE id = ?`,
     [...values, now, staffId, ...(isUpdated ? [now] : []), existing.id],
   );
