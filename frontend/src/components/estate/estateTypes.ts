@@ -175,5 +175,3 @@ export const EMPTY_FILTER: EstateFilter = { site: '', city: '', type: '', status
 
 /** 万円の表示（1820 → 1,820万円） */
 export const manYen = (v: number | null): string => (v === null ? '-' : `${v.toLocaleString()}万円`);
-/** 日時の表示（日付だけ） */
-export const dayOf = (s: string | null): string => (s ? s.slice(0, 10) : '');

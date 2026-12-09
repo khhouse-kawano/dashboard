@@ -22,7 +22,7 @@ import {
  *   ② estate_list（GET。30件ずつ・表の下までスクロールで続き。usePagedList → shared/hooks/useNearBottom）／
  *   estate_map_points（地図の点。地図の中心と zoom を送り、その周りだけ）／estate_price_history（履歴の小窓）。
  *
- * ⚠️ 表と地図は view（'table' | 'map'。はじめは table）で切り替える。読むのは見ているほうだけ。
+ * ⚠️ 一覧（表）と地図は view（'table' | 'map'。はじめは table）で切り替える。読むのは見ているほうだけ。⚠️ v2.2.368 ボタンの名前は「一覧」（以前は「表」）。
  * ⚠️ 絞り込み・並べ替えは画面の URL にも出す（キーは ② に送るキーと同じ。既定の並び（最後に見た日の新しい順）と空の条件は出さない）。
  *   ⚠️ 地図の中心は URL に出さない（動かすたびに URL が変わるため）。
  * ⚠️ ② だけの表なので予備（POST）は無い。届かないときは「読み込めませんでした」と出す。
@@ -73,7 +73,6 @@ const CSS = `
 .edb_td { border-bottom: 1px solid #f1f5f9; padding: 7px 10px; vertical-align: top; }
 .edb_row:hover > .edb_td { background: #f8fafc; }
 .edb_num { white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
-.edb_time { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .edb_title { font-weight: 700; color: #1d4ed8; overflow-wrap: anywhere; }
 .edb_sub { font-size: 11px; color: #9ca3af; overflow-wrap: anywhere; }
 .edb_pill { display: inline-block; border-radius: 999px; font-size: 10.5px; font-weight: 700; padding: 0 7px; margin-right: 4px; white-space: nowrap; }
@@ -286,7 +285,7 @@ const Estate = () => {
                 </div>
 
                 <div className="edb_tabs" role="tablist">
-                    {([['table', '表'], ['map', '地図']] as [View, string][]).map(([v, label]) => (
+                    {([['table', '一覧'], ['map', '地図']] as [View, string][]).map(([v, label]) => (
                         <button key={v} type="button" role="tab" aria-selected={view === v} className={`edb_tab${view === v ? ' is_active' : ''}`}
                             onClick={() => setView(v)}>
                             <i className={`fa-solid ${v === 'table' ? 'fa-table-list' : 'fa-map-location-dot'} me-1`} aria-hidden="true" />{label}

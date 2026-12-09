@@ -3,7 +3,7 @@ import DataLoading from '../../shared/ui/DataLoading';
 import SortableTh from '../../shared/ui/SortableTh';
 import type { ColumnDef } from '../../shared/hooks/useColumnVisibility';
 import PortalBadge from './PortalBadge';
-import { STATUS_LABEL, TYPE_LABEL, dayOf, siteLabel, type EstateListRow, type EstatePick } from './estateTypes';
+import { STATUS_LABEL, TYPE_LABEL, siteLabel, type EstateListRow, type EstatePick } from './estateTypes';
 
 /**
  * 土地情報の表（v2.2.367 新規。Estate.tsx から分けた）。⚠️ 描くだけ。読み込み・並べ替え・選ぶのは呼ぶ側。
@@ -11,13 +11,14 @@ import { STATUS_LABEL, TYPE_LABEL, dayOf, siteLabel, type EstateListRow, type Es
  * ─────────────────────────────────────────────
  * ⚠️ 列は COLUMNS（表示する項目のチェックボックスで出し入れ。shared/hooks/useColumnVisibility.ts）。物件と選ぶ欄は外せない。
  * ⚠️ 並べ替えのできる列は sortKey を持つ（② の sort と同じキー）。
+ * ⚠️ v2.2.368 初めて見た日・最後に見た日の列は出さない（2026-12-09 の指示）。並びの既定（最後に見た日の新しい順）と URL の sort=lastSeen・firstSeen はそのまま使える。
  * ⚠️ 見た目の CSS は Estate.tsx の edb_。
  * ─────────────────────────────────────────────
  */
 export type EstateSortKey = 'lastSeen' | 'firstSeen' | 'price' | 'tsubo' | 'tsuboPrice';
 export type EstateColumnKey =
     | 'title' | 'portal' | 'address' | 'access' | 'price' | 'tsubo' | 'landArea' | 'tsuboPrice' | 'ratio'
-    | 'company' | 'condition' | 'status' | 'firstSeen' | 'lastSeen' | 'others' | 'history';
+    | 'company' | 'condition' | 'status' | 'others' | 'history';
 
 type EstateColumn = ColumnDef<EstateColumnKey> & { sortKey?: EstateSortKey; num?: boolean; minWidth?: number };
 
@@ -34,8 +35,6 @@ export const ESTATE_COLUMNS: EstateColumn[] = [
     { key: 'company', label: '掲載会社', minWidth: 140 },
     { key: 'condition', label: '建築条件', hidden: true },
     { key: 'status', label: '状態', hidden: true },
-    { key: 'firstSeen', label: '初めて見た日', sortKey: 'firstSeen' },
-    { key: 'lastSeen', label: '最後に見た日', sortKey: 'lastSeen' },
     { key: 'others', label: 'ほかに掲載', minWidth: 130 },
     { key: 'history', label: '履歴' },
 ];
@@ -77,8 +76,6 @@ const cell = (key: EstateColumnKey, r: EstateListRow, onHistory: (id: number) =>
         case 'company': return r.company;
         case 'condition': return r.buildingCondition || '-';
         case 'status': return STATUS_LABEL[r.status] ?? r.status;
-        case 'firstSeen': return dayOf(r.firstSeenAt);
-        case 'lastSeen': return dayOf(r.lastSeenAt);
         case 'others':
             return r.others.length === 0 ? '' : (
                 <div className="edb_others">
@@ -135,7 +132,7 @@ const EstateTable: React.FC<Props> = ({ rows, loading, error, columns, mark, onS
                                 <input type="checkbox" checked={picked.has(r.id)} aria-label={`${r.title || '物件'}を選ぶ`} onChange={() => onTogglePick(toPick(r))} />
                             </td>
                             {columns.map((c) => (
-                                <td key={c.key} className={`edb_td${c.num ? ' edb_num' : ''}${c.sortKey === 'firstSeen' || c.sortKey === 'lastSeen' ? ' edb_time' : ''}`}
+                                <td key={c.key} className={`edb_td${c.num ? ' edb_num' : ''}`}
                                     style={c.minWidth ? { minWidth: c.minWidth } : undefined}>
                                     {cell(c.key, r, onHistory)}
                                 </td>
