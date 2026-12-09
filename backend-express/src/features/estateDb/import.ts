@@ -1,0 +1,238 @@
+/**
+ * v2.2.363 土地情報DB：拡張機能が送る一覧ページ1枚分の物件を取り込む（request: estate_import）。
+ *
+ * 1回の送信を1つのトランザクションで：層A（ポータル別の表）→ 層B（estate_listing）→ 変化があれば履歴 → 取り込みの記録。
+ * site＋物件番号で INSERT／UPDATE するので、同じページを何度送っても行は増えない（履歴も変化が無ければ増えない）。
+ */
+import type { RowDataPacket } from 'mysql2/promise';
+import { withTransaction, type Tx } from '../../db/pool';
+import type { AuthenticatedStaff } from '../../types/staff';
+import {
+  parseLandArea, parsePrice, parseRatios, parseTsuboPrice, prefFromPageUrl, splitAddress, stripQuery,
+} from './normalize';
+import { importSchema, itemSchema, MAX_ITEMS, type EstateItem } from './schema';
+import { SITE_ADAPTERS, type Site } from './sites';
+
+export interface EstateResult {
+  httpStatus: number;
+  body: unknown;
+}
+const fail = (httpStatus: number, message: string): EstateResult => ({ httpStatus, body: { status: 'error', message } });
+
+const nowJst = (): string => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 19).replace('T', ' ');
+
+/** 層B の1行のうち、取り込みで書く列（正規化した値） */
+interface CommonRow {
+  url: string;
+  title: string;
+  property_type_raw: string;
+  property_type: string;
+  price_text: string;
+  price_min: number | null;
+  price_max: number | null;
+  land_area_text: string;
+  land_m2_min: number | null;
+  land_m2_max: number | null;
+  tsubo_price: number | null;
+  coverage_ratio: number | null;
+  floor_area_ratio: number | null;
+  address_raw: string;
+  pref: string;
+  city: string;
+  town: string;
+  access: string;
+  use_district: string;
+  building_condition: string;
+  transaction_type: string;
+  rights: string;
+  current_status: string;
+  company: string;
+}
+const COMMON_COLUMNS = [
+  'url', 'title', 'property_type_raw', 'property_type', 'price_text', 'price_min', 'price_max', 'land_area_text', 'land_m2_min',
+  'land_m2_max', 'tsubo_price', 'coverage_ratio', 'floor_area_ratio', 'address_raw', 'pref', 'city', 'town', 'access',
+  'use_district', 'building_condition', 'transaction_type', 'rights', 'current_status', 'company',
+] as const satisfies ReadonlyArray<keyof CommonRow>;
+
+/**
+ * 変化として履歴に残す列（URL・正規化で作った列は見ない。元の表記が変われば一緒に変わる）。
+ * ⚠️ 価格（price_min）は値下げ・値上げとして別の行にする。
+ */
+const TRACKED = [
+  'title', 'property_type_raw', 'price_text', 'land_area_text', 'tsubo_price', 'coverage_ratio', 'floor_area_ratio', 'address_raw',
+  'access', 'use_district', 'building_condition', 'transaction_type', 'rights', 'current_status', 'company',
+] as const satisfies ReadonlyArray<keyof CommonRow>;
+
+const toCommon = (site: Site, item: EstateItem, prefHint: string): CommonRow => {
+  const price = parsePrice(item.priceText);
+  const land = parseLandArea(item.landAreaText);
+  const ratios = parseRatios(item.coverageText, item.floorAreaText);
+  const address = splitAddress(item.addressRaw, prefHint);
+  return {
+    url: item.url,
+    title: item.title,
+    property_type_raw: item.propertyType,
+    property_type: SITE_ADAPTERS[site].propertyType(item),
+    price_text: item.priceText,
+    price_min: price.min,
+    price_max: price.max,
+    land_area_text: item.landAreaText,
+    land_m2_min: land.min,
+    land_m2_max: land.max,
+    tsubo_price: parseTsuboPrice(item.tsuboPriceText),
+    coverage_ratio: ratios.coverage,
+    floor_area_ratio: ratios.floor,
+    address_raw: item.addressRaw,
+    pref: address.pref,
+    city: address.city,
+    town: address.town,
+    access: item.access,
+    use_district: item.useDistrict,
+    building_condition: item.buildingCondition,
+    transaction_type: item.transactionType,
+    rights: item.rights,
+    current_status: item.currentStatus,
+    company: item.company,
+  };
+};
+
+interface ExistingRow extends RowDataPacket {
+  id: number;
+  status: string;
+  [column: string]: unknown;
+}
+
+/** DECIMAL は文字列で返るので、数値の列は数値にしてから比べる（1820.0 と 1820 を同じにする） */
+const same = (a: unknown, b: unknown): boolean => {
+  if (a === null || a === undefined || b === null || b === undefined) return (a ?? null) === (b ?? null);
+  if (typeof b === 'number' || typeof a === 'number') return Number(a) === Number(b);
+  return String(a) === String(b);
+};
+const numOrNull = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
+
+export type ItemOutcome = 'new' | 'updated' | 'same';
+export interface ItemResult {
+  id: string;
+  result: ItemOutcome;
+  priceDown: boolean;
+}
+
+const countOf = (results: ItemResult[], outcome: ItemOutcome): number => results.filter((r) => r.result === outcome).length;
+
+const insertHistory = async (
+  tx: Tx, listingId: number, changeType: string, priceBefore: number | null, priceAfter: number | null,
+  before: Record<string, unknown> | null, after: Record<string, unknown> | null, staffId: number, now: string,
+): Promise<void> => {
+  await tx.execute(
+    `INSERT INTO estate_listing_history
+       (listing_id, change_type, price_before, price_after, before_json, after_json, staff_id, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [listingId, changeType, priceBefore, priceAfter, before && JSON.stringify(before), after && JSON.stringify(after), staffId, now],
+  );
+};
+
+/** 層B に1件書き、変化を履歴に残す */
+const upsertListing = async (
+  tx: Tx, site: Site, siteListingId: string, row: CommonRow, staffId: number, now: string,
+): Promise<ItemResult> => {
+  const [existing] = await tx.query<ExistingRow>(
+    `SELECT id, status, ${TRACKED.join(', ')}, price_min FROM estate_listing WHERE site = ? AND site_listing_id = ? FOR UPDATE`,
+    [site, siteListingId],
+  );
+  const values = COMMON_COLUMNS.map((c) => row[c]);
+
+  if (existing === undefined) {
+    const result = await tx.execute(
+      `INSERT INTO estate_listing (site, site_listing_id, ${COMMON_COLUMNS.join(', ')}, status, first_seen_at, last_seen_at, last_seen_staff_id, updated_at)
+       VALUES (?, ?, ${COMMON_COLUMNS.map(() => '?').join(', ')}, 'active', ?, ?, ?, ?)`,
+      [site, siteListingId, ...values, now, now, staffId, now],
+    );
+    await insertHistory(tx, result.insertId, 'new', null, row.price_min, null, null, staffId, now);
+    return { id: siteListingId, result: 'new', priceDown: false };
+  }
+
+  const beforePrice = numOrNull(existing.price_min);
+  const priceMoved = beforePrice !== null && row.price_min !== null && beforePrice !== row.price_min;
+  const changed = TRACKED.filter((c) => !same(existing[c], row[c]) && !(priceMoved && c === 'price_text'));
+  const relisted = existing.status !== 'active';
+
+  if (relisted) await insertHistory(tx, existing.id, 'relisted', null, row.price_min, { status: existing.status }, { status: 'active' }, staffId, now);
+  if (priceMoved) {
+    await insertHistory(
+      tx, existing.id, row.price_min! < beforePrice ? 'price_down' : 'price_up', beforePrice, row.price_min,
+      { price_text: existing.price_text }, { price_text: row.price_text }, staffId, now,
+    );
+  }
+  if (changed.length > 0) {
+    await insertHistory(
+      tx, existing.id, 'changed', null, null,
+      Object.fromEntries(changed.map((c) => [c, existing[c]])), Object.fromEntries(changed.map((c) => [c, row[c]])), staffId, now,
+    );
+  }
+
+  const isUpdated = relisted || priceMoved || changed.length > 0;
+  await tx.execute(
+    `UPDATE estate_listing SET ${COMMON_COLUMNS.map((c) => `${c} = ?`).join(', ')},
+       status = 'active', last_seen_at = ?, last_seen_staff_id = ?${isUpdated ? ', updated_at = ?' : ''}
+     WHERE id = ?`,
+    [...values, now, staffId, ...(isUpdated ? [now] : []), existing.id],
+  );
+  return {
+    id: siteListingId,
+    result: isUpdated ? 'updated' : 'same',
+    priceDown: priceMoved && row.price_min! < beforePrice,
+  };
+};
+
+export const runEstateImport = async (staff: AuthenticatedStaff, body: unknown): Promise<EstateResult> => {
+  const parsed = importSchema.safeParse(body);
+  if (!parsed.success) return fail(400, parsed.error.issues[0]?.message ?? '入力が正しくありません。');
+  const { site, pageUrl, extVersion, parserVersion } = parsed.data;
+
+  let rawItems: unknown;
+  try {
+    rawItems = JSON.parse(parsed.data.items);
+  } catch {
+    return fail(400, 'items が JSON の文字列ではありません。');
+  }
+  if (!Array.isArray(rawItems)) return fail(400, 'items は配列にしてください。');
+  if (rawItems.length > MAX_ITEMS) return fail(400, `1回に送れるのは ${MAX_ITEMS} 件までです。`);
+
+  // 形の合わない物件は飛ばす（数だけ返す）。同じ物件番号が2回あれば後のものを使う
+  const items = new Map<string, EstateItem>();
+  let skipped = 0;
+  for (const raw of rawItems) {
+    const item = itemSchema.safeParse(raw);
+    if (item.success) items.set(item.data.siteListingId, item.data);
+    else skipped += 1;
+  }
+
+  const prefHint = prefFromPageUrl(pageUrl);
+  const now = nowJst();
+  const adapter = SITE_ADAPTERS[site];
+  const results = await withTransaction(async (tx) => {
+    const out: ItemResult[] = [];
+    for (const raw of items.values()) {
+      const item = { ...raw, url: stripQuery(raw.url) };
+      await adapter.upsertSiteRow(tx, item, staff.id, now);
+      out.push(await upsertListing(tx, site, item.siteListingId, toCommon(site, item, prefHint), staff.id, now));
+    }
+    await tx.execute(
+      `INSERT INTO estate_import_log
+         (staff_id, site, page_url, item_count, new_count, updated_count, ext_version, parser_version, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [staff.id, site, pageUrl, out.length, countOf(out, 'new'), countOf(out, 'updated'), extVersion, parserVersion, now],
+    );
+    return out;
+  });
+
+  return {
+    httpStatus: 200,
+    body: {
+      status: 'success',
+      site,
+      counts: { received: rawItems.length, skipped, new: countOf(results, 'new'), updated: countOf(results, 'updated'), same: countOf(results, 'same') },
+      items: results,
+    },
+  };
+};

@@ -1,0 +1,157 @@
+/**
+ * background（service worker）。content script が読んだ物件を自社の API へ送る。
+ *
+ * ⚠️ fetch の送り先は ENDPOINTS（① の入口）だけ。ポータルのページや API は読みに行かない。
+ * ⚠️ 送れなかった送信は chrome.storage に貯め、次に送れたとき（またはポップアップの「送り直す」）にまとめて送る。
+ *   タイマーでの自動の送り直しはしない。
+ * ⚠️ ① を通ると本文の {} が [] になるため、物件の配列は JSON の文字列で送る（② で parse）。
+ */
+import { ENDPOINTS, MAX_QUEUE } from './shared/config';
+import { loadStore, nowJst, saveStore, todayJst, type Payload, type Store } from './shared/store';
+import type { ItemResult, Message } from './shared/types';
+
+const EXT_VERSION = chrome.runtime.getManifest().version;
+
+type PostResult =
+  | { ok: true; items: ItemResult[] }
+  /** retry：あとで送り直すか（入力の誤りなど、送り直しても通らないものは false） */
+  | { ok: false; retry: boolean; message: string };
+
+const post = async (payload: Payload, store: Store): Promise<PostResult> => {
+  const token = store.tokens[payload.env];
+  if (!token) return { ok: false, retry: true, message: 'Dashboard を開いてログインしてください' };
+  let res: Response;
+  try {
+    res = await fetch(ENDPOINTS[payload.env], {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Token: token },
+      body: JSON.stringify({
+        request: 'estate_import',
+        site: payload.site,
+        pageUrl: payload.pageUrl,
+        extVersion: payload.extVersion,
+        parserVersion: payload.parserVersion,
+        items: JSON.stringify(payload.items),
+      }),
+    });
+  } catch {
+    return { ok: false, retry: true, message: '送信先に接続できませんでした' };
+  }
+  const body = (await res.json().catch(() => null)) as { status?: string; message?: string; items?: ItemResult[] } | null;
+  if (res.ok && body?.status === 'success') return { ok: true, items: body.items ?? [] };
+  if (res.status === 401) return { ok: false, retry: true, message: 'Dashboard にログインし直してください' };
+  const message = `送信に失敗しました（${res.status}${body?.message ? `：${body.message}` : ''}）`;
+  return { ok: false, retry: res.status !== 400, message };
+};
+
+const updateBadge = (store: Store) => {
+  let text = '';
+  let color = '#2e7d32';
+  if (store.health && !store.health.ok) {
+    text = '!';
+    color = '#c62828';
+  } else if (store.queue.length > 0) {
+    text = String(store.queue.length);
+    color = '#ef6c00';
+  } else if (store.stats.date === todayJst()) {
+    const total = Object.values(store.stats.perSite).reduce((a, b) => a + (b ?? 0), 0);
+    text = total > 999 ? '999+' : total > 0 ? String(total) : '';
+  }
+  void chrome.action.setBadgeText({ text });
+  void chrome.action.setBadgeBackgroundColor({ color });
+};
+
+/** 送れた件数を今日の分に足す */
+const countSent = (store: Store, payload: Payload) => {
+  const today = todayJst();
+  if (store.stats.date !== today) store.stats = { date: today, perSite: {} };
+  store.stats.perSite[payload.site] = (store.stats.perSite[payload.site] ?? 0) + payload.items.length;
+  store.lastSentAt = nowJst();
+};
+
+/** 貯めた送信を古い順に送る。1つでも送り直しが要る失敗があればそこで止める */
+const flushQueue = async (store: Store) => {
+  while (store.queue.length > 0) {
+    const result = await post(store.queue[0], store);
+    if (!result.ok && result.retry) {
+      store.lastError = { at: nowJst(), message: result.message };
+      return;
+    }
+    if (result.ok) countSent(store, store.queue[0]);
+    else store.lastError = { at: nowJst(), message: result.message };
+    store.queue.shift();
+  }
+};
+
+/** 送る処理を1つずつ順に行う（同時に動くと貯めた送信を二重に送る・消す） */
+let chain: Promise<unknown> = Promise.resolve();
+const serial = <T>(fn: () => Promise<T>): Promise<T> => {
+  const next = chain.then(fn, fn);
+  chain = next.catch(() => undefined);
+  return next;
+};
+
+const sendPayload = (payload: Omit<Payload, 'env'>): Promise<ItemResult[] | null> =>
+  serial(async () => {
+    const store = await loadStore();
+    const full: Payload = { ...payload, env: store.env };
+    const result = await post(full, store);
+    let items: ItemResult[] | null = null;
+    if (result.ok) {
+      items = result.items;
+      countSent(store, full);
+      store.lastError = null;
+      await flushQueue(store);
+    } else {
+      store.lastError = { at: nowJst(), message: result.message };
+      if (result.retry) store.queue = [...store.queue, full].slice(-MAX_QUEUE);
+    }
+    await saveStore({ queue: store.queue, stats: store.stats, lastError: store.lastError, lastSentAt: store.lastSentAt });
+    updateBadge(store);
+    return items;
+  });
+
+const retryQueue = (): Promise<void> =>
+  serial(async () => {
+    const store = await loadStore();
+    if (store.queue.length === 0) return;
+    store.lastError = null;
+    await flushQueue(store);
+    await saveStore({ queue: store.queue, stats: store.stats, lastError: store.lastError, lastSentAt: store.lastSentAt });
+    updateBadge(store);
+  });
+
+chrome.runtime.onMessage.addListener((message: Message | { type: 'flush' }, _sender, sendResponse) => {
+  switch (message.type) {
+    case 'import':
+      void sendPayload({
+        site: message.site,
+        pageUrl: message.pageUrl,
+        extVersion: EXT_VERSION,
+        parserVersion: message.parserVersion,
+        items: message.items,
+      }).then((items) => sendResponse({ items }));
+      return true; // 応答を非同期で返す（段階2でページへの目印に使う）
+    case 'health':
+      void (async () => {
+        const health = { at: nowJst(), ok: message.ok, site: message.site, pageUrl: message.pageUrl, count: message.count, reason: message.reason };
+        await saveStore({ health });
+        updateBadge(await loadStore());
+      })();
+      return false;
+    case 'token':
+      void (async () => {
+        const { tokens } = await loadStore();
+        const next = { ...tokens };
+        if (message.token) next[message.env] = message.token;
+        else delete next[message.env];
+        await saveStore({ tokens: next });
+      })();
+      return false;
+    case 'flush':
+      void retryQueue().then(() => sendResponse({ done: true }));
+      return true;
+  }
+});
+
+void loadStore().then(updateBadge);

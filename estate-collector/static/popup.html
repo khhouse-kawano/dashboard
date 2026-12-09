@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>土地情報DB 取り込み</title>
+<style>
+  body { width: 320px; margin: 0; font: 13px/1.5 "Hiragino Sans", "Meiryo", sans-serif; color: #333; }
+  header { padding: 10px 14px; background: #1a5fb4; color: #fff; font-weight: bold; }
+  header small { font-weight: normal; opacity: .8; margin-left: 6px; }
+  section { padding: 8px 14px; border-bottom: 1px solid #eee; }
+  h2 { font-size: 11px; color: #888; margin: 0 0 4px; font-weight: normal; }
+  .ok { color: #2e7d32; }
+  .ng { color: #c62828; }
+  .warn { color: #ef6c00; }
+  ul { margin: 0; padding: 0; list-style: none; }
+  li { display: flex; justify-content: space-between; }
+  button, select { font: inherit; padding: 3px 8px; border: 1px solid #ccc; border-radius: 6px; background: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .note { font-size: 11px; color: #777; background: #f6f8fa; }
+  .url { font-size: 11px; color: #777; word-break: break-all; }
+</style>
+</head>
+<body>
+  <header>土地情報DB 取り込み<small id="version"></small></header>
+  <section>
+    <div class="row"><h2>送り先</h2><select id="env"></select></div>
+    <div id="login"></div>
+  </section>
+  <section>
+    <h2>今日送った件数</h2>
+    <ul id="stats"></ul>
+  </section>
+  <section id="queueBox">
+    <div class="row"><span id="queue"></span><button id="flush">送り直す</button></div>
+  </section>
+  <section>
+    <h2>最後のエラー</h2>
+    <div id="error"></div>
+  </section>
+  <section>
+    <h2>読み取りの状態（最後に開いた一覧ページ）</h2>
+    <div id="health"></div>
+  </section>
+  <section class="note">自動では動きません。社員がポータルの一覧ページを開いたときに、そのページに表示されている物件だけを送ります。</section>
+  <script src="popup.js"></script>
+</body>
+</html>

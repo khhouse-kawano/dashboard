@@ -1,0 +1,16 @@
+{
+  "name": "estate-collector",
+  "version": "0.1.0",
+  "private": true,
+  "description": "土地情報DB：社員が開いたポータルの土地の一覧ページを読み、Dashboard へ送る Chrome 拡張機能（Manifest V3）",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "zip": "node build.mjs --zip"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.1.0",
+    "esbuild": "^0.28.0",
+    "typescript": "^5.9.0"
+  }
+}
