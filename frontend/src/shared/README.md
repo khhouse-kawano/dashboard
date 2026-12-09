@@ -14,7 +14,16 @@
 | `hooks/useGatewayGet.ts` | ② の GET を1本送って結果を持つ（条件が変わったら読み直す・古い応答で上書きしない）。`fallback` を渡すと、② に届かないときに今までの POST などで読む（`via` でどちらか分かる）（v2.2.336〜） | ISカレンダー・4半期サマリー・マーケティング用・反響MAP・チームサマリーの反響MAP・チームサマリーの Meta 広告・チームサマリーの市況情報・営業別契約率 |
 | `hooks/useDebounce.ts` | 入力欄の値を、打ち終わって少し待ってから確定させる（`inputValue` は欄に、`debouncedValue` は絞り込み・通信に使う）。1文字ごとに読みに行かない。v2.2.346 で database/useDebounce.ts から移した（あちらは渡し直しているだけ） | 顧客DB（注文・建売・中古・仲介業者・物件）・SatBaseデータベース・仕入案件一覧・業者マスタ |
 | `hooks/useInView.ts` | 要素が画面に見えたら true（一度見えたら true のまま）。スクロールの枠の中なら `root` にその枠を渡す。`active` が false のあいだは見張らない（上の部品の読み込み中など）。見えるまで読み込まないときに使う（v2.2.352〜） | チームサマリーの反響MAP・Meta 広告・市況情報・競合サマリー |
+| `hooks/useColumnVisibility.ts` | 表に出す列をチェックボックスで選ぶ（`ColumnDef` の `hidden` ははじめ出さない・`fixed` は外せない）。選び方は人ごとに user_state の `columns.<画面>` に残す（名前は shared/userState/keys.ts と ② の USER_STATE_KEYS に足す）。選ぶ欄は `ui/ColumnToggle.tsx`（v2.2.367〜） | 土地情報 |
 | `hooks/useSortable.ts` | 見出しを押して表を並べ替える（同じ列でもう一度押すと逆・空は最後・先頭の合計の行を固定できる）。v2.2.344 で teamSummary/teamSummaryRules.ts から移した（あちらは渡し直しているだけ） | チームサマリー・マーケティング用・Meta 広告の表（meta/MetaAdsTable.tsx）・アクセス記録（画面ごと・担当者ごと）・チームサマリーの市況情報 |
+
+## browser
+
+ブラウザの操作（v2.2.367〜）。
+
+| ファイル | 何をするか | 使っている画面 |
+|---|---|---|
+| `browser/openTabs.ts` | いくつものページを新しいタブでまとめて開く（`max` 件まで）。ブラウザのポップアップの止めにかかった数（`blocked`）と開かなかった数（`skipped`）を返す。⚠️ 人がボタンを押したときだけ呼ぶ | 土地情報 |
 
 ## chart
 
@@ -40,7 +49,7 @@
 
 | ファイル | 何をするか | 使っている画面 |
 |---|---|---|
-| `staffContract/staffContractRules.ts` | 型・部門（`DEPARTMENTS`・開いている事業から決める `departmentOf`）・見られる人（`canViewStaffContract`＝一般以外。⚠️ ② の同じ名前の関数と同じ条件）・② に送る条件（`staffContractParams`）・今の期と期間の選択肢（`staffContractTerm`）・歩留まり（`rate`。分母0は null）と表示（`percent`）・並べ替え（`sortStaffRows`）・合計（`staffTotalsOf`） | 営業別契約率 |
+| `staffContract/staffContractRules.ts` | 型・部門（`DEPARTMENTS`・開いている事業から決める `departmentOf`）・見られる人（`canViewStaffContract`＝一般以外。⚠️ ② の同じ名前の関数と同じ条件）・② に送る条件（`staffContractParams`）・今の期と期間の選択肢（`staffContractTerm`）・並べ替え（`sortStaffRows`）・合計（`staffTotalsOf`）。⚠️ `rate`・`percent` は v2.2.367 から `format/ratio.ts` を渡し直しているだけ（レガシー） | 営業別契約率 |
 | `staffContract/staffContractApi.ts` | GET の読み込み（`useStaffContractRate`。useGatewayGet。予備は無い＝① に PHP 版が無いため） | 営業別契約率 |
 
 ## format
@@ -49,6 +58,7 @@
 
 | ファイル | 何をするか | 使っている画面 |
 |---|---|---|
+| `format/ratio.ts` | 歩留まり（○○率）の割り算 `rate`（小数1桁の %。分母0は null）と表示 `percent`（'12.5%'／'—'）・2つをまとめた `pctOf`。⚠️ 丸めの違う古い関数（toFixed だけ・切り上げ・整数）は数字が 0.1 ずれるので、同じ丸めのものだけ置き換える（v2.2.367〜） | 営業別契約率・紹介キャンペーンサマリー・重複反響サマリー |
 | `format/mediumLabel.ts` | 反響媒体の「公式LINE」を「ALLGRIT」と表示する（`mediumLabel`）。絞り込みで両方を同じ媒体として比べる（`mediumIncludes`） | 反響一覧（注文・建売・中古）・重複の札・顧客DB（注文・建売・中古）・顧客の編集（反響媒体・商談ステップ）・物件の登録／集計・反響MAP・販促媒体別広告費・店舗別広告費・店舗別反響推移・販促媒体別反響推移（注文・建売）・予算の表・予算の経理・失注一覧・顧客の一覧の小窓・商談記録・重複反響の集計・Claude による分析のグラフ |
 
 ## map
@@ -111,6 +121,7 @@ Meta 広告（自社）の成果（v2.2.355〜）。
 
 | ファイル | 何をするか | 使っている画面 |
 |---|---|---|
+| `ui/ColumnToggle.tsx` | 「表示する項目」のチェックボックスの並び（`fixed` の列は出さない・「はじめに戻す」）。描くだけで、どの列を出すかは `hooks/useColumnVisibility.ts`。接頭辞 `clt_`（v2.2.367〜） | 土地情報 |
 | `ui/DataLoading.tsx` | 「データ取得中」の表示（文字・表の行・枠） | 全社報告用フォーマット・ISカレンダー・4半期サマリー・マーケティング用・Meta 広告の表・アクセス記録・マーケット情報・チームサマリーの市況情報・競合サマリー・営業別契約率 |
 | `ui/SortableTh.tsx` | 押すと並べ替える表の見出し（th）。並べ替えていない列は薄い ⇅、並べ替えている列は青の ▲▼。Enter・スペースでも押せる。見た目は呼ぶ側の th のクラスのまま（v2.2.355〜）。見出しが2段のときは `rowSpan`（v2.2.358〜） | Meta 広告の表・アクセス記録・チームサマリーの市況情報・競合サマリーの表・営業別契約率 |
 | `ui/ControlCard.tsx` | 画面の上のタイトルと操作カード（顧客DB と同じ見た目。中は `<div className="m-1"><select className="target">`・`rk_btn`）。⚠️ 右端は Active users の小窓に隠れるので、件数などはタイトルの右（`extra`）に出す（v2.2.336〜）。v2.2.342〜 `title` は省略できる（メニューにある画面は共通のラベルが名前を出すので付けない） | ISカレンダー・4半期サマリー・インサイドセールス・マーケティング用・反響MAP・競合サマリー・営業別契約率 |

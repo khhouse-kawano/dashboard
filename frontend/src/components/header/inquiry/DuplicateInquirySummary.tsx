@@ -5,6 +5,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import apiClient from '../../../utils/apiClient';
 import { setStyleClass } from '../../../utils/setStyleClass';
 import { mediumLabel } from '../../../shared/format/mediumLabel';
+import { percent, rate } from '../../../shared/format/ratio';
 
 /**
  * 重複反響サマリー（ヘッダー → 反響管理 → 重複反響サマリー）。v2.2.193 新規。
@@ -67,10 +68,7 @@ const brandColorOf = (brand: string): string => {
     return typeof color === 'string' && color !== '' ? color : '#8898aa';
 };
 
-/** 率。⚠️ 分母0は null（⚠️ 0% と出さない） */
-const rate = (count: number, denominator: number): number | null =>
-    denominator === 0 ? null : Math.round((count / denominator) * 1000) / 10;
-const percent = (value: number | null) => (value === null ? '—' : `${value.toFixed(1)}%`);
+// ⚠️ 率（rate。分母0は null）と表示（percent）は v2.2.367 から shared/format/ratio.ts
 
 /** 月の選択肢。⚠️ 当月から過去36ヶ月。⚠️ `new Date(y, m, 1)` で作る（文字列から作ると月がずれることがある） */
 const MONTHS = (() => {

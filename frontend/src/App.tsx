@@ -39,6 +39,7 @@ import Dev from "./components/Dev";
 import Header from "./components/header/Header";
 import HeaderPage from "./components/header/HeaderPage";
 import { HEADER_SCREENS } from "./components/header/headerScreens";
+import EstateDbRedirect from "./components/estate/EstateDbRedirect";
 import CustomerTrendRouter from "./components/customerTrend/CustomerTrendRouter";
 import MapRouter from "./components/map/MapRouter";
 import { useIsSp } from './utils/isSp';
@@ -237,6 +238,8 @@ function AppInner() {
             <Route path="/loanRates" element={<LoanRates />} />
             {/* ⚠️ v2.2.241: ヘッダーのメニューの画面（⚠️ それまではヘッダーのモーダル）。⚠️ 一覧・URL・見られる人は header/headerScreens.tsx
                 ⚠️ key に path を渡す（⚠️ 渡さないと、架電状況の注文 → 建売のように同じ部品のページへ移ったとき、前の画面の状態が残って取り直さない） */}
+            {/* ⚠️ v2.2.367 土地情報DB（/estateDb）は /estate へ（条件はそのまま） */}
+            <Route path="/estateDb" element={<EstateDbRedirect />} />
             {HEADER_SCREENS.filter((s) => s.path).map((s) => (
               <Route key={s.path} path={s.path} element={<HeaderPage key={s.path} screen={s} />} />
             ))}
