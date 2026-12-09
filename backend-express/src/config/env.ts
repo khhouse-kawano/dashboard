@@ -98,6 +98,24 @@ export const env = {
   ownersHouseImgDir: process.env.OWNERS_HOUSE_IMG_DIR ?? '/data/owners_house',
   ownersHouseImgBase: process.env.OWNERS_HOUSE_IMG_BASE ?? 'https://api.khg-marketing.info/owners_house/img/',
 
+  /**
+   * 分析DB（v2.2.370。features/analytics/）。② VPS の別コンテナ analytics-db に、個人情報を除いた写しを毎晩作る。
+   * ⚠️ ANALYTICS_DB_HOST・ANALYTICS_DB_ADMIN_PASSWORD・ANALYTICS_RO_PASSWORD・ANALYTICS_PSEUDO_SALT のどれかが空なら何もしない（起動は止めない）。
+   * ⚠️ 値は .env にのみ書く（本番は .env.prod、ローカルは docker-compose.yml のダミー値）。⚠️ 画面・ログに出さない。
+   * ⚠️ ANALYTICS_PSEUDO_SALT は一度決めたら変えない（変えると代理キーが前の日と合わなくなる）。16文字以上。
+   * ⚠️ ANALYTICS_REBUILD=off で毎晩の作り直しを止める。ANALYTICS_REBUILD_HOUR は日本時間の時（既定 3 時）。
+   */
+  analytics: {
+    host: (process.env.ANALYTICS_DB_HOST ?? '').trim(),
+    port: numberEnv('ANALYTICS_DB_PORT', 3306),
+    adminUser: (process.env.ANALYTICS_DB_ADMIN_USER ?? '').trim() || 'root',
+    adminPassword: process.env.ANALYTICS_DB_ADMIN_PASSWORD ?? '',
+    roPassword: process.env.ANALYTICS_RO_PASSWORD ?? '',
+    pseudoSalt: process.env.ANALYTICS_PSEUDO_SALT ?? '',
+    rebuild: (process.env.ANALYTICS_REBUILD ?? 'on').trim() !== 'off',
+    rebuildHour: numberEnv('ANALYTICS_REBUILD_HOUR', 3),
+  },
+
   /** リクエストボディの上限。PDF等のアップロードを見込んで少し大きめ */
   bodyLimit: process.env.BODY_LIMIT ?? '10mb',
 
