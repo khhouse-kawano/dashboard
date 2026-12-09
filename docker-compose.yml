@@ -93,6 +93,14 @@ services:
       # Google 広告の MCC と広告アカウント（v2.2.361。秘密の値ではない。本番は ② VPS の .env.prod）。⚠️ 鍵が無ければ取り込みをしない
       - GOOGLE_ADS_LOGIN_CUSTOMER_ID=4257187654
       - GOOGLE_ADS_ACCOUNTS=kh:5328991468,khf:9435314784,nagomi:9685918803,jh:1074877394,djh:5586527462,2l:3625423582,pg:4951845723
+      # 分析DB（v2.2.370。下の analytics-db）。⚠️ 開発用のダミー値。本番の値は ② VPS の .env.prod にのみ書く
+      # ⚠️ ローカルでは毎晩の作り直しはしない（ANALYTICS_REBUILD=off）。作るときは src/cli/analyticsRebuild.ts を手で流す
+      - ANALYTICS_DB_HOST=analytics-db
+      - ANALYTICS_DB_PORT=3306
+      - ANALYTICS_DB_ADMIN_PASSWORD=local_analytics_root
+      - ANALYTICS_RO_PASSWORD=local_analytics_ro
+      - ANALYTICS_PSEUDO_SALT=local-analytics-salt-0001
+      - ANALYTICS_REBUILD=off
     env_file:
       # Meta 広告 API のトークンと対象の ID（v2.2.203。META_ACCESS_TOKEN・META_AD_ACCOUNTS）。
       #
@@ -156,7 +164,30 @@ services:
       start_period: 600s
     restart: unless-stopped
 
+  # ------------------------------------------------------------------
+  # 分析DB（v2.2.370。個人情報を除いた写し。本番は ② VPS の別コンテナ）
+  # ⚠️ ローカルは 127.0.0.1:3308 で見られる（analytics_ro / local_analytics_ro で SELECT だけ）
+  # ------------------------------------------------------------------
+  analytics-db:
+    image: mariadb:10.11
+    command:
+      - --innodb-buffer-pool-size=256M
+      - --max-connections=20
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+      - --skip-name-resolve
+    ports:
+      - "127.0.0.1:3308:3306"
+    environment:
+      - MARIADB_ROOT_PASSWORD=local_analytics_root
+    volumes:
+      - analytics-data:/var/lib/mysql
+    mem_limit: 768m
+    restart: unless-stopped
+
 volumes:
   db-data:
+  # ⚠️ v2.2.370: 分析DB（写しなので消えても作り直せる）
+  analytics-data:
   # ⚠️ v2.2.285: オーナーズハウスの画像
   owners-house-img:
