@@ -10,7 +10,7 @@
 
 - ① の PHP は変えない（新しい request は無い。`tracking_touches` は前からある）。
 - **開発者トークンは要らない**（2026-09-09 に Google が廃止）。認証はサービスアカウントの鍵（JSON）だけ。アクセスのレベルは GCP のプロジェクトで Explorer（本番の広告アカウントを読める。1日 2,880 回まで）。
-- サービスアカウントは MCC「国分ハウジンググループ」（452-718-7654）のユーザーに読み取り専用で追加済み（2026-12-08）。
+- サービスアカウントは MCC「国分ハウジンググループ」（425-718-7654）のユーザーに読み取り専用で追加済み（2026-12-08）。
 - 画面に付けるのは **PURE GROWTH の広告の着地だけ**（utm_campaign・utm_medium に `_pt2` が無いもの。アクセス解析の業者別と同じ判定）。Bander は API の利用を申請中。
 
 ## 順序
@@ -54,7 +54,7 @@ ls -la secrets/google-ads
 
 **3-2 .env.prod に2行足す**（秘密ではないが、ほかの設定と同じく .env.prod に書く）
 ```
-GOOGLE_ADS_LOGIN_CUSTOMER_ID=4527187654
+GOOGLE_ADS_LOGIN_CUSTOMER_ID=4257187654
 GOOGLE_ADS_ACCOUNTS=kh:5328991468,khf:9435314784,nagomi:9685918803,jh:1074877394,djh:5586527462,2l:3625423582,pg:4951845723
 ```
 - 左がブランドキー（tracking_sites.brand）、右が広告アカウントID。kh 国分ハウジング／khf かえるホーム／nagomi なごみ工務店／jh ジャスフィーホーム／djh デイジャストハウス／2l ニーエルホーム（2L home）／pg PGハウス九州。
@@ -1005,7 +1005,7 @@ index ac77e50ee..2cbccbaeb 100644
        # かえるホームの物件を渡す API の合い言葉。⚠️ 開発用のダミー値（32文字以上）。本番の値は ② VPS の .env.prod にのみ書く（v2.2.322）
        - KAERU_PROPERTY_API_KEY=localtest-kaeru-property-api-key-0001
 +      # Google 広告の MCC と広告アカウント（v2.2.361。秘密の値ではない。本番は ② VPS の .env.prod）。⚠️ 鍵が無ければ取り込みをしない
-+      - GOOGLE_ADS_LOGIN_CUSTOMER_ID=4527187654
++      - GOOGLE_ADS_LOGIN_CUSTOMER_ID=4257187654
 +      - GOOGLE_ADS_ACCOUNTS=kh:5328991468,khf:9435314784,nagomi:9685918803,jh:1074877394,djh:5586527462,2l:3625423582,pg:4951845723
      env_file:
        # Meta 広告 API のトークンと対象の ID（v2.2.203。META_ACCESS_TOKEN・META_AD_ACCOUNTS）。
