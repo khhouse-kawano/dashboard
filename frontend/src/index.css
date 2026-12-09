@@ -199,6 +199,24 @@ textarea::placeholder {
   height: calc(100vh - var(--pl-h, 0px));
 }
 
+/* ⚠️ v2.2.369 PC は画面全体（window）をスクロールさせない（スクロールバーが3重になっていた）。
+   ⚠️ 右の枠（.pl_main）を「100vh − ヘッダーの高さ − 6px」（App.tsx の paddingTop と同じ）に固定し、はみ出す画面はこの枠の中でスクロールする。
+   ⚠️ 各画面の .content も同じ高さからラベルの分を引く（HeaderPage.tsx の .content.hp_page と同じ式。以前はヘッダーの分を引いておらず 52px はみ出していた）。
+   ⚠️ 画面全体のスクロールを見る・動かす処理は shared/browser/pageScroller.ts を通す（useNearBottom など）。スマホは今までどおり window がスクロールする */
+@media screen and (min-width: 769px) {
+  html,
+  body {
+    overflow: hidden;
+  }
+  .pl_main {
+    height: calc(100vh - var(--header-h, 30px) - 6px);
+    overflow-y: auto;
+  }
+  .pl_main > .content.content {
+    height: calc(100vh - var(--header-h, 30px) - 6px - var(--pl-h, 0px));
+  }
+}
+
 @media screen and (min-width: 769px) {
   .modal_menu_sp {
     display: none;
