@@ -924,6 +924,8 @@ function expressProxyRequests(): array
         'estate_import',
         // ⚠️ 2026-12-09（v2.2.364）。土地情報DB の読み取りエラーの報告（POST）と取り込みの状況（GET・Master。header/system/EstateImportStatus.tsx）。⚠️ ② だけ。両方のリストに入れてある。
         'estate_report_error', 'estate_import_status',
+        // ⚠️ 2026-12-09（v2.2.365）。土地情報DB の画面（GET。components/estateDb/EstateDb.tsx）。⚠️ ② だけ
+        'estate_list', 'estate_map_points', 'estate_price_history',
     ];
 }
 
@@ -1378,6 +1380,8 @@ function expressProxyExclusive(): array
         'estate_import',
         // ⚠️ 2026-12-09（v2.2.364）。⚠️ 落ちたら 502（報告は拡張機能が次のエラーで送り直す。画面は「読み込めません」と出す）。
         'estate_report_error', 'estate_import_status',
+        // ⚠️ 2026-12-09（v2.2.365）。土地情報DB の画面（GET。components/estateDb/EstateDb.tsx）。⚠️ ② だけ
+        'estate_list', 'estate_map_points', 'estate_price_history',
     ];
 }
 

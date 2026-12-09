@@ -79,6 +79,8 @@ const GET_ALLOWED_REQUESTS = [
     'bookmarks',
     // ⚠️ v2.2.364 土地情報DB の取り込みの状況（② 専用・Master。取り込み estate_import・報告 estate_report_error は POST なのでここには入れない）
     'estate_import_status',
+    // ⚠️ v2.2.365 土地情報DB の画面（② 専用・ログインしていれば誰でも）
+    'estate_list', 'estate_map_points', 'estate_price_history',
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
