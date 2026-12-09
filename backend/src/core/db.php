@@ -63,6 +63,8 @@ const GET_ALLOWED_REQUESTS = [
     'quarter_summary',
     // ⚠️ v2.2.344 マーケティング用（② 専用。Master のみ。予備は無い）
     'marketing_quadrant',
+    // ⚠️ v2.2.373 マーケティング用の消化予算（② 専用。Master のみ。予備は無い）
+    'marketing_ad_budget',
     // ⚠️ v2.2.347 カレンダーのイベント内容の候補（② 専用。社内キャンペーンの保存 internal_campaign_save は POST なのでここには入れない）
     'calendar_contents_suggest',
     // ⚠️ v2.2.349 紹介キャンペーンの反響一覧（1ページ分）・サマリー（② 専用。反響一覧の予備は POST の inquiry_introductory）

@@ -58,6 +58,7 @@ import { runShop, runShopPeriod } from '../features/shop';
 import { runInside, runInsideWeek } from '../features/inside';
 import { runQuarterSummary } from '../features/quarterSummary';
 import { runMarketingQuadrant } from '../features/marketing/quadrant';
+import { runMarketingAdBudget } from '../features/marketing/adBudget';
 import { runMenuItems } from '../features/menuItems';
 import { runUserState, runUserStateSave } from '../features/userState';
 import { runBookmarks, runBookmarkSave } from '../features/bookmarks';
@@ -2501,6 +2502,19 @@ register({
   auth: 'master',
   handler: async (ctx) => {
     const result = await runMarketingQuadrant(ctx.body as Record<string, unknown>);
+    if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+    return result.body;
+  },
+});
+
+// ⚠️ v2.2.373 マーケティング用の消化予算（GET。② だけ。Master のみ。features/marketing/adBudget.ts。予備は無い）
+register({
+  request: 'marketing_ad_budget',
+  summary: 'マーケティング用：店舗ごとの消化広告費と反響日起算の総反響・来場・次アポ・契約（division=order/spec/all・startMonth/endMonth=YYYYMM）',
+  phpSource: '（新規。PHP版なし）',
+  auth: 'master',
+  handler: async (ctx) => {
+    const result = await runMarketingAdBudget(ctx.body as Record<string, unknown>);
     if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
     return result.body;
   },
