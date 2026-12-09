@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Form from 'react-bootstrap/Form';
 import apiClient from '../../utils/apiClient';
 import { useListUrlSync } from '../database/listUrl';
+import { percent, rate } from '../../shared/format/ratio';
 
 /**
  * 紹介キャンペーンサマリー（ヘッダー → 紹介キャンペーン → 紹介キャンペーンサマリー）。v2.2.192 新規。
@@ -57,10 +58,7 @@ const isUnset = (key: string) => key === UNSET_SOURCE || key === UNKNOWN_AREA;
 /** マトリクスの列に出す紹介元の最低件数。⚠️ 少ない紹介元まで並べると列が20近くになる */
 const MIN_SOURCE_COLUMN = 5;
 
-/** 率。⚠️⚠️ **分母が0なら null**（⚠️ 0% と出さない。「記録が無い」と「0件」は違う） */
-const rate = (count: number, denominator: number): number | null =>
-    denominator === 0 ? null : Math.round((count / denominator) * 1000) / 10;
-const percent = (value: number | null) => (value === null ? '—' : `${value.toFixed(1)}%`);
+// ⚠️ 率（rate。分母が0なら null）と表示（percent）は v2.2.367 から shared/format/ratio.ts（「記録が無い」と「0件」は違うので 0% と出さない）
 
 /**
  * 月の選択肢。⚠️ 当月から過去36ヶ月。

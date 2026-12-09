@@ -1,0 +1,155 @@
+import React from 'react';
+import DataLoading from '../../shared/ui/DataLoading';
+import SortableTh from '../../shared/ui/SortableTh';
+import type { ColumnDef } from '../../shared/hooks/useColumnVisibility';
+import PortalBadge from './PortalBadge';
+import { STATUS_LABEL, TYPE_LABEL, dayOf, siteLabel, type EstateListRow, type EstatePick } from './estateTypes';
+
+/**
+ * 土地情報の表（v2.2.367 新規。Estate.tsx から分けた）。⚠️ 描くだけ。読み込み・並べ替え・選ぶのは呼ぶ側。
+ *
+ * ─────────────────────────────────────────────
+ * ⚠️ 列は COLUMNS（表示する項目のチェックボックスで出し入れ。shared/hooks/useColumnVisibility.ts）。物件と選ぶ欄は外せない。
+ * ⚠️ 並べ替えのできる列は sortKey を持つ（② の sort と同じキー）。
+ * ⚠️ 見た目の CSS は Estate.tsx の edb_。
+ * ─────────────────────────────────────────────
+ */
+export type EstateSortKey = 'lastSeen' | 'firstSeen' | 'price' | 'tsubo' | 'tsuboPrice';
+export type EstateColumnKey =
+    | 'title' | 'portal' | 'address' | 'access' | 'price' | 'tsubo' | 'landArea' | 'tsuboPrice' | 'ratio'
+    | 'company' | 'condition' | 'status' | 'firstSeen' | 'lastSeen' | 'others' | 'history';
+
+type EstateColumn = ColumnDef<EstateColumnKey> & { sortKey?: EstateSortKey; num?: boolean; minWidth?: number };
+
+export const ESTATE_COLUMNS: EstateColumn[] = [
+    { key: 'title', label: '物件', fixed: true, minWidth: 240 },
+    { key: 'portal', label: 'サイト' },
+    { key: 'address', label: '所在地', minWidth: 160 },
+    { key: 'access', label: '交通', minWidth: 160 },
+    { key: 'price', label: '価格', sortKey: 'price', num: true },
+    { key: 'tsubo', label: '坪数', sortKey: 'tsubo', num: true },
+    { key: 'landArea', label: '土地面積', hidden: true, num: true },
+    { key: 'tsuboPrice', label: '坪単価', sortKey: 'tsuboPrice', num: true },
+    { key: 'ratio', label: '建ぺい／容積', num: true },
+    { key: 'company', label: '掲載会社', minWidth: 140 },
+    { key: 'condition', label: '建築条件', hidden: true },
+    { key: 'status', label: '状態', hidden: true },
+    { key: 'firstSeen', label: '初めて見た日', sortKey: 'firstSeen' },
+    { key: 'lastSeen', label: '最後に見た日', sortKey: 'lastSeen' },
+    { key: 'others', label: 'ほかに掲載', minWidth: 130 },
+    { key: 'history', label: '履歴' },
+];
+
+/** 直近7日の印（新着・値下げ・値上げ） */
+const isRecent = (s: string | null, days = 7): boolean => {
+    if (!s) return false;
+    const t = Date.parse(s.replace(' ', 'T') + '+09:00');
+    return Number.isFinite(t) && Date.now() - t < days * 86400e3;
+};
+
+export const toPick = (r: EstateListRow): EstatePick => ({ id: r.id, site: r.site, url: r.url, title: r.title });
+
+const cell = (key: EstateColumnKey, r: EstateListRow, onHistory: (id: number) => void): React.ReactNode => {
+    switch (key) {
+        case 'title':
+            return (
+                <>
+                    <div>
+                        {isRecent(r.firstSeenAt) && <span className="edb_pill is_new">新着</span>}
+                        {isRecent(r.downAt) && <span className="edb_pill is_down">値下げ</span>}
+                        {isRecent(r.upAt) && <span className="edb_pill is_up">値上げ</span>}
+                        {r.status !== 'active' && <span className="edb_pill is_check">{STATUS_LABEL[r.status] ?? r.status}</span>}
+                        <span className="edb_pill is_type">{TYPE_LABEL[r.propertyType] ?? r.propertyType}</span>
+                    </div>
+                    <a className="edb_title" href={r.url} target="_blank" rel="noopener noreferrer" title={`${siteLabel(r.site)}で開く`}>
+                        {r.title || '（物件名なし）'}
+                    </a>
+                </>
+            );
+        case 'portal': return <PortalBadge site={r.site} withLabel />;
+        case 'address': return r.address;
+        case 'access': return <span className="edb_sub">{r.access}</span>;
+        case 'price': return r.priceText;
+        case 'tsubo': return r.tsubo !== null ? `${r.tsubo.toLocaleString()}坪` : '-';
+        case 'landArea': return r.landAreaText || '-';
+        case 'tsuboPrice': return r.tsuboPrice !== null ? `${r.tsuboPrice.toLocaleString()}万円` : '-';
+        case 'ratio': return `${r.coverage ?? '-'}％／${r.floorArea ?? '-'}％`;
+        case 'company': return r.company;
+        case 'condition': return r.buildingCondition || '-';
+        case 'status': return STATUS_LABEL[r.status] ?? r.status;
+        case 'firstSeen': return dayOf(r.firstSeenAt);
+        case 'lastSeen': return dayOf(r.lastSeenAt);
+        case 'others':
+            return r.others.length === 0 ? '' : (
+                <div className="edb_others">
+                    {r.others.map((o) => (
+                        <a key={o.id} href={o.url} target="_blank" rel="noopener noreferrer" title={`${siteLabel(o.site)}で開く`}>
+                            <PortalBadge site={o.site} size={14} />{o.priceText}{o.status !== 'active' ? `（${STATUS_LABEL[o.status] ?? o.status}）` : ''}
+                        </a>
+                    ))}
+                </div>
+            );
+        case 'history': return <button type="button" className="edb_link" onClick={() => onHistory(r.id)}>履歴</button>;
+        default: return null;
+    }
+};
+
+type Props = {
+    rows: EstateListRow[];
+    loading: boolean;
+    error: string;
+    columns: EstateColumn[];
+    mark: (key: EstateSortKey) => string;
+    onSort: (key: EstateSortKey) => void;
+    picked: ReadonlySet<number>;
+    onTogglePick: (p: EstatePick) => void;
+    /** 読み込んだ行をまとめて選ぶ（true）／外す（false） */
+    onPickRows: (rows: EstateListRow[], pick: boolean) => void;
+    onHistory: (id: number) => void;
+    wrapRef: React.RefObject<HTMLDivElement | null>;
+    onScroll: () => void;
+};
+
+const EstateTable: React.FC<Props> = ({ rows, loading, error, columns, mark, onSort, picked, onTogglePick, onPickRows, onHistory, wrapRef, onScroll }) => {
+    const allPicked = rows.length > 0 && rows.every((r) => picked.has(r.id));
+    const span = columns.length + 1;
+    return (
+        <div className="edb_table_wrap" ref={wrapRef} onScroll={onScroll}>
+            <table className="edb_table">
+                <thead>
+                    <tr>
+                        <th className="edb_th edb_pick_td">
+                            <input type="checkbox" checked={allPicked} disabled={rows.length === 0} aria-label="読み込んだ物件をすべて選ぶ"
+                                title="読み込んだ物件をすべて選ぶ／外す" onChange={() => onPickRows(rows, !allPicked)} />
+                        </th>
+                        {columns.map((c) => (c.sortKey
+                            ? <SortableTh key={c.key} className="edb_th" numClass={c.num ? 'edb_num' : undefined} label={c.label} mark={mark(c.sortKey)}
+                                onClick={() => c.sortKey && onSort(c.sortKey)} />
+                            : <th key={c.key} className={`edb_th${c.num ? ' edb_num' : ''}`}>{c.label}</th>))}
+                    </tr>
+                </thead>
+                <tbody>
+                    {rows.map((r) => (
+                        <tr key={r.id} className={`edb_row${picked.has(r.id) ? ' is_picked' : ''}`}>
+                            <td className="edb_td edb_pick_td">
+                                <input type="checkbox" checked={picked.has(r.id)} aria-label={`${r.title || '物件'}を選ぶ`} onChange={() => onTogglePick(toPick(r))} />
+                            </td>
+                            {columns.map((c) => (
+                                <td key={c.key} className={`edb_td${c.num ? ' edb_num' : ''}${c.sortKey === 'firstSeen' || c.sortKey === 'lastSeen' ? ' edb_time' : ''}`}
+                                    style={c.minWidth ? { minWidth: c.minWidth } : undefined}>
+                                    {cell(c.key, r, onHistory)}
+                                </td>
+                            ))}
+                        </tr>
+                    ))}
+                    {loading && <DataLoading variant="row" colSpan={span} />}
+                    {!loading && rows.length === 0 && error === '' && (
+                        <tr><td className="edb_td edb_empty" colSpan={span}>条件に合う物件はありません</td></tr>
+                    )}
+                </tbody>
+            </table>
+        </div>
+    );
+};
+
+export default EstateTable;

@@ -1,9 +1,9 @@
 /**
- * v2.2.365 土地情報DB の画面（components/estateDb/EstateDb.tsx）が読む GET 3本。
+ * 土地情報の画面（v2.2.365 新規。v2.2.367 から components/estate/Estate.tsx。以前は「土地情報DB」）が読む GET 3本。
  *
  * ─────────────────────────────────────────────
  *   estate_list           一覧を offset／limit で（usePagedList）。KPI・市区町村の選択肢は offset 0 のときだけ
- *   estate_map_points     地図の点（絞り込みは一覧と同じ。経緯度のある物件だけ・軽い形）
+ *   estate_map_points     地図の点（絞り込みは一覧と同じ。経緯度のある物件だけ・軽い形）。v2.2.367〜 地図の中心（lat・lng）と zoom を渡すと、その周りだけ
  *   estate_price_history  1物件の履歴（新着・値下げ・値上げ・再掲載・項目の変化）
  *
  * ⚠️ 絞り込みのキーは画面の URL にも出る（GET 化の決まり）。site・city・type・status・priceMin・priceMax・tsuboMin・tsuboMax・recent・q・group・sort・dir。
@@ -37,6 +37,17 @@ const DEFAULT_LIMIT = 30;
 const MAX_LIMIT = 100;
 /** 地図に出す点の上限 */
 const MAX_POINTS = 5000;
+
+/**
+ * v2.2.367 地図の中心から読む範囲（緯度の片側の幅。度）。zoom がこの値以上なら、この幅。
+ * ⚠️ 地図の見える範囲より少し広く取る（経度は横長の地図に合わせて LNG_RATIO 倍）。画面は中心を幅の 1/4 刻みに丸めて送るので、少し動かしただけでは読み直さない。
+ */
+const SPAN_BY_ZOOM: ReadonlyArray<readonly [number, number]> = [[15, 0.02], [13, 0.08], [11, 0.3], [9, 1.2]];
+const WIDEST_SPAN = 4;
+const LNG_RATIO = 2;
+const latSpanOf = (zoom: number): number => SPAN_BY_ZOOM.find(([z]) => zoom >= z)?.[1] ?? WIDEST_SPAN;
+/** 中心から読むときの点の上限（⚠️ 送る量を抑える。超えたら truncated） */
+const MAX_POINTS_IN_VIEW = 2000;
 
 const jst = (offsetDays = 0): string =>
   new Date(Date.now() + 9 * 3600e3 + offsetDays * 86400e3).toISOString().slice(0, 19).replace('T', ' ');
@@ -283,34 +294,71 @@ interface PointRow extends RowDataPacket {
   url: string;
   title: string;
   price_text: string;
+  price_min: string | null;
   land_m2_min: string | null;
   address_raw: string;
   lat: string;
   lng: string;
   geo_source: string;
 }
+interface BoundsRow extends RowDataPacket { n: number; lat_min: string | null; lat_max: string | null; lng_min: string | null; lng_max: string | null }
 
+/** 地図の中心（緯度・経度・zoom）。⚠️ どれかが読めなければ null（中心で絞らない＝v2.2.366 までと同じ） */
+const viewOf = (p: Record<string, unknown>): { lat: number; lng: number; zoom: number } | null => {
+  const n = (k: string) => { const v = Number(str(p[k], 20)); return str(p[k], 20) !== '' && Number.isFinite(v) ? v : null; };
+  const lat = n('lat');
+  const lng = n('lng');
+  const zoom = n('zoom');
+  if (lat === null || lng === null || zoom === null || Math.abs(lat) > 90 || Math.abs(lng) > 180 || zoom < 0 || zoom > 22) return null;
+  return { lat, lng, zoom };
+};
+
+/**
+ * 地図の点。⚠️ v2.2.367〜 lat・lng・zoom を渡すと、中心から latSpanOf(zoom)（経度はその LNG_RATIO 倍）の中だけを返す。
+ * ⚠️ total は条件に合う件数（位置の無い物件も含む）、bounds は条件に合う位置のある物件の範囲（画面の「条件に合う物件の範囲へ」）。
+ */
 export const runEstateMapPoints = async (body: unknown) => {
-  const { where, params } = buildWhere((body ?? {}) as Record<string, unknown>);
+  const p = (body ?? {}) as Record<string, unknown>;
+  const { where, params } = buildWhere(p);
   const geoWhere = andWhere(where, 'l.lat IS NOT NULL AND l.lng IS NOT NULL');
-  const [points, [count]] = await Promise.all([
+  const view = viewOf(p);
+  const span = view ? latSpanOf(view.zoom) : 0;
+  const pointWhere = view ? andWhere(geoWhere, 'l.lat BETWEEN ? AND ? AND l.lng BETWEEN ? AND ?') : geoWhere;
+  const pointParams = view
+    ? [...params, view.lat - span, view.lat + span, view.lng - span * LNG_RATIO, view.lng + span * LNG_RATIO]
+    : params;
+  const max = view ? MAX_POINTS_IN_VIEW : MAX_POINTS;
+  const [points, [count], [bounds]] = await Promise.all([
     query<PointRow>(
-      `SELECT l.id, l.site, l.url, l.title, l.price_text, l.land_m2_min, l.address_raw, l.lat, l.lng, l.geo_source
-         FROM estate_listing l ${geoWhere} ORDER BY l.last_seen_at DESC LIMIT ${MAX_POINTS + 1}`,
-      params,
+      `SELECT l.id, l.site, l.url, l.title, l.price_text, l.price_min, l.land_m2_min, l.address_raw, l.lat, l.lng, l.geo_source
+         FROM estate_listing l ${pointWhere} ORDER BY l.last_seen_at DESC LIMIT ${max + 1}`,
+      pointParams,
     ),
     query<CountRow>(`SELECT COUNT(*) AS n FROM estate_listing l ${where}`, params),
+    query<BoundsRow>(
+      `SELECT COUNT(*) AS n, MIN(l.lat) AS lat_min, MAX(l.lat) AS lat_max, MIN(l.lng) AS lng_min, MAX(l.lng) AS lng_max FROM estate_listing l ${geoWhere}`,
+      params,
+    ),
   ]);
+  const located = Number(bounds?.n ?? 0);
   return {
     status: 'ok',
     total: Number(count?.n ?? 0),
-    truncated: points.length > MAX_POINTS,
-    points: points.slice(0, MAX_POINTS).map((r) => ({
+    /** 条件に合う位置のある物件の数（地図のどこかに出る数） */
+    located,
+    truncated: points.length > max,
+    /** 読んだ範囲（中心で絞らないときは null） */
+    area: view ? { latMin: view.lat - span, latMax: view.lat + span, lngMin: view.lng - span * LNG_RATIO, lngMax: view.lng + span * LNG_RATIO } : null,
+    bounds: located > 0
+      ? { latMin: Number(bounds.lat_min), latMax: Number(bounds.lat_max), lngMin: Number(bounds.lng_min), lngMax: Number(bounds.lng_max) }
+      : null,
+    points: points.slice(0, max).map((r) => ({
       id: r.id,
       site: r.site,
       url: r.url,
       title: r.title,
       priceText: r.price_text,
+      priceMin: toNum(r.price_min),
       tsubo: r.land_m2_min === null ? null : Math.round(Number(r.land_m2_min) * TSUBO_PER_M2 * 100) / 100,
       address: r.address_raw,
       lat: Number(r.lat),

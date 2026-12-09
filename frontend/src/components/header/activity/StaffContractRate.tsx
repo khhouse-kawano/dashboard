@@ -10,8 +10,9 @@ import { useListUrlSync } from '../../database/listUrl';
 import { useStaffContractRate } from '../../../shared/staffContract/staffContractApi';
 import {
     DEPARTMENTS, Department, REASON_PREFIX, SortOrder, StaffContractQuery, StaffSortKey,
-    departmentOf, percent, rate, sortStaffRows, staffContractParams, staffContractTerm, staffTotalsOf,
+    departmentOf, sortStaffRows, staffContractParams, staffContractTerm, staffTotalsOf,
 } from '../../../shared/staffContract/staffContractRules';
+import { percent, rate } from '../../../shared/format/ratio';
 
 /**
  * 営業別の契約率（左のメニュー「数値管理」→ 営業別契約率）。
@@ -23,7 +24,7 @@ import {
  *   ⚠️ 条件は URL（/staffContractRate?…）にも出し、URL の条件で開く（キーは ② に送るキーと同じ。既定は出さない）。
  *   ⚠️ 既定は今の期（6月〜5月）・開いている事業の部門（建売なら建売、それ以外は注文）。
  * ⚠️ 見られるのは一般（ordinary）以外（v2.2.360〜。headerScreens.tsx の allow・② も同じ）。画面の上に鍵の印を出す。
- * ⚠️ 割り算・並べ替えは shared/staffContract/staffContractRules.ts。
+ * ⚠️ 並べ替え・合計は shared/staffContract/staffContractRules.ts、割り算（rate・percent）は shared/format/ratio.ts（v2.2.367〜）。
  *
  * ⚠️⚠️ **契約数は顧客DBの「契約済み」を現担当で数える**（商談ログでは数えない。記録が少ないため）。契約率の分子もこれ。
  *

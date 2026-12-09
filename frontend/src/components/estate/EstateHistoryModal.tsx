@@ -2,10 +2,10 @@ import React, { useMemo } from 'react';
 import { Modal } from 'react-bootstrap';
 import { useGatewayGet } from '../../shared/hooks/useGatewayGet';
 import DataLoading from '../../shared/ui/DataLoading';
-import { CHANGE_LABEL, FIELD_LABEL, STATUS_LABEL, manYen, siteLabel, type EstateHistory } from './estateDbTypes';
+import { CHANGE_LABEL, FIELD_LABEL, STATUS_LABEL, manYen, siteLabel, type EstateHistory } from './estateTypes';
 
 /**
- * 土地情報DB：1物件の履歴の小窓（v2.2.365）。② estate_price_history（GET）。
+ * 土地情報：1物件の履歴の小窓（v2.2.365）。② estate_price_history（GET）。
  * ⚠️ 新しい順。値下げ・値上げは前後の価格、項目の変化は変わった項目ごとに前→後。⚠️ 見た目の接頭辞は ehm_。
  * ⚠️ v2.2.366 同じ土地のほかの掲載（名寄せ）があれば、履歴の上に出す。
  */

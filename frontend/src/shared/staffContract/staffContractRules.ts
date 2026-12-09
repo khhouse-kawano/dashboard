@@ -1,4 +1,5 @@
 import { fiscalRange, fiscalYearOf, monthsBetween } from '../period/fiscal';
+import { percent, rate } from '../format/ratio';
 
 /**
  * 営業別契約率の数え方・並べ替え・条件（v2.2.360 新規。header/activity/StaffContractRate.tsx から移した）。
@@ -80,13 +81,10 @@ export const staffContractTerm = (now: Date = new Date()) => {
 };
 
 /**
- * 歩留まり（%。小数1桁）。
- * ⚠️⚠️ 分母が0のときは null（`0%` と出さない。「商談の記録が無い」と「商談したが契約が無い」は意味が違う）。
+ * 歩留まり（%。小数1桁）と表示。⚠️⚠️ 分母が0のときは null（`0%` と出さない。「商談の記録が無い」と「商談したが契約が無い」は意味が違う）。
+ * ⚠️ v2.2.367 から本体は shared/format/ratio.ts（ほかの画面と共通）。ここは今までの呼び方のために渡し直しているだけ（レガシー）。新しく使うときは ratio.ts から読む。
  */
-export const rate = (count: number, denominator: number): number | null =>
-    denominator === 0 ? null : Math.round((count / denominator) * 1000) / 10;
-
-export const percent = (value: number | null): string => (value === null ? '—' : `${value.toFixed(1)}%`);
+export { percent, rate };
 
 /** 担当変更理由の列の並べ替えキーの頭（⚠️ 理由名を直接キーにすると name などと衝突する恐れがある） */
 export const REASON_PREFIX = 'reason:';

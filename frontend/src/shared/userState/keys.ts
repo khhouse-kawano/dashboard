@@ -14,6 +14,11 @@ export type UserStateMap = {
     'menu.collapsed': boolean;
     /** 左のメニューの幅（px。ドラッグで変える） */
     'menu.width': number;
+    /**
+     * v2.2.367 表に出す列（{ 列のキー: 出すか }）。⚠️ 書いていない列ははじめの形（列の hidden）。shared/hooks/useColumnVisibility.ts
+     *   ⚠️ 名前は 'columns.<画面>'。画面を足すときはここと ② の USER_STATE_KEYS に足す。
+     */
+    'columns.estate': Record<string, boolean>;
 };
 
 export type UserStateKey = keyof UserStateMap;
