@@ -926,6 +926,8 @@ function expressProxyRequests(): array
         'estate_report_error', 'estate_import_status',
         // ⚠️ 2026-12-09（v2.2.365）。土地情報DB の画面（GET。components/estateDb/EstateDb.tsx）。⚠️ ② だけ
         'estate_list', 'estate_map_points', 'estate_price_history',
+        // ⚠️ 2026-12-09（v2.2.366）。土地情報DB の巡回リスト（GET・ログインした人／POST・Master）。⚠️ ② だけ
+        'estate_patrol_list', 'estate_patrol_save',
     ];
 }
 
@@ -1382,6 +1384,8 @@ function expressProxyExclusive(): array
         'estate_report_error', 'estate_import_status',
         // ⚠️ 2026-12-09（v2.2.365）。土地情報DB の画面（GET。components/estateDb/EstateDb.tsx）。⚠️ ② だけ
         'estate_list', 'estate_map_points', 'estate_price_history',
+        // ⚠️ 2026-12-09（v2.2.366）。土地情報DB の巡回リスト（GET・ログインした人／POST・Master）。⚠️ ② だけ
+        'estate_patrol_list', 'estate_patrol_save',
     ];
 }
 

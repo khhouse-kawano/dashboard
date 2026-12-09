@@ -7,8 +7,8 @@
 
 const TSUBO_M2 = 3.305785;
 
-/** 全角の数字・記号を半角に、桁区切りを除く */
-const toHalf = (s: string): string =>
+/** 全角の数字・記号を半角に、桁区切りを除く（v2.2.366 名寄せの番地でも使う） */
+export const toHalf = (s: string): string =>
   s.replace(/[０-９．，％～－]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/,/g, '');
 
 const RANGE_SEP = /[~〜～]/;
