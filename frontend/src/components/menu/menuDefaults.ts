@@ -124,6 +124,8 @@ const SYSTEM_ITEMS = [
     moved({ key: 'callStatusSettings', label: '架電ステータス', path: '/callStatusSettings', icon: 'fa-list-check', admin: true }),
     moved({ key: 'tableDefinition', label: 'テーブル定義書', path: '/tableDefinition', icon: 'fa-database', admin: true }),
     moved({ key: 'satbase', label: 'SatBaseサマリー', path: '/satbase', icon: 'fa-city', admin: true }),
+    // ⚠️ v2.2.364 土地情報DB の拡張機能の取り込み・読み取りエラー（Master だけ）
+    moved({ key: 'estateImportStatus', label: '土地情報の取り込み状況', path: '/estateImportStatus', icon: 'fa-map-location-dot', admin: true }),
     moved({ key: 'mediaSettings', label: '販促媒体設定', path: '/mediaSettings', icon: 'fa-bullhorn' }),
     // ⚠️ '/ambassador' は '/ambassadorInquiry' を含むので、URL が同じときだけ選ばれた表示
     moved({ key: 'ambassador', label: 'アンバサダー管理', path: '/ambassador', icon: 'fa-id-badge', exact: true }),

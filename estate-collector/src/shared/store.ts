@@ -24,6 +24,8 @@ export interface Store {
   /** 最後に読んだ一覧ページの読み取りの状態 */
   health: { at: string; ok: boolean; site: Site; pageUrl: string; count: number; reason: string } | null;
   lastSentAt: string | null;
+  /** 読み取りエラーを報告したページ（URL → 日付）。同じページは1日1回 */
+  reported: Record<string, string>;
 }
 
 const DEFAULTS: Store = {
@@ -34,6 +36,7 @@ const DEFAULTS: Store = {
   lastError: null,
   health: null,
   lastSentAt: null,
+  reported: {},
 };
 
 export const loadStore = async (): Promise<Store> => {

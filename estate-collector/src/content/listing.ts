@@ -1,12 +1,14 @@
 /**
  * ポータルの一覧ページでだけ動く（manifest の matches で絞る）。表示中のページの DOM を読み、background へ渡す。
+ * v2.2.364 ② の応答（物件ごとの new／updated／same）で、各物件に目印を重ねる（marks.ts）。
  *
  * ⚠️ 絶対に守ること：ページを移動しない・裏で読みに行かない（fetch／XHR／iframe）・自動で再読み込みしない。
- *   ここでするのは「人が開いたページを読む」ことだけ。送るのは background（自社の API だけ）。
+ *   ここでするのは「人が開いたページを読む」ことと、目印の見た目を足すことだけ。送るのは background（自社の API だけ）。
  */
 import { parserFor } from '../parsers';
 import { checkHealth } from '../shared/health';
-import type { Message } from '../shared/types';
+import type { ItemResult, Message } from '../shared/types';
+import { applyMarks } from './marks';
 
 /** DOM が描き直されてから読むまで待つ時間。写真のスライドなどで描き直しが止まらなくても MAX_WAIT_MS で読む */
 const SETTLE_MS = 1500;
@@ -17,21 +19,21 @@ const parser = parserFor(location.hostname);
 if (parser) {
   let pageUrl = location.href;
   let sent = new Set<string>();
+  /** このページで ② から返ってきた物件ごとの結果（描き直されても目印を付け直す） */
+  let results = new Map<string, ItemResult>();
   let timer: number | undefined;
   let firstChangeAt = 0;
   let lastHealth = '';
 
-  const send = (message: Message) => {
-    chrome.runtime.sendMessage(message).catch(() => {
-      // 拡張機能を入れ直した直後など。次に読んだときにまた送る
-    });
-  };
+  const send = <T = unknown>(message: Message): Promise<T | undefined> =>
+    chrome.runtime.sendMessage(message).catch(() => undefined); // 拡張機能を入れ直した直後など。次に読んだときにまた送る
 
   const scan = () => {
     // 同じタブの中で一覧の URL が変わったら（サイト内の画面の切り替え）、別のページとして数え直す
     if (location.href !== pageUrl) {
       pageUrl = location.href;
       sent = new Set();
+      results = new Map();
     }
     firstChangeAt = 0;
     const result = parser.parse(document);
@@ -40,13 +42,23 @@ if (parser) {
     const health = `${pageUrl} ${reason}`;
     if (health !== lastHealth) {
       lastHealth = health;
-      send({ type: 'health', ok: reason === '', site: parser.site, pageUrl, count: result.items.length, reason });
+      void send({
+        type: 'health', ok: reason === '', blocked: Boolean(result.blockedReason), site: parser.site, pageUrl,
+        parserVersion: parser.parserVersion, count: result.items.length, reason,
+      });
     }
+    applyMarks(result.marks, results);
 
     const fresh = result.items.filter((i) => !sent.has(i.siteListingId));
     if (fresh.length === 0) return;
     fresh.forEach((i) => sent.add(i.siteListingId));
-    send({ type: 'import', site: parser.site, pageUrl, parserVersion: parser.parserVersion, items: fresh });
+    const forUrl = pageUrl;
+    void send<{ items: ItemResult[] | null }>({ type: 'import', site: parser.site, pageUrl, parserVersion: parser.parserVersion, items: fresh })
+      .then((response) => {
+        if (!response?.items || forUrl !== pageUrl) return;
+        response.items.forEach((r) => results.set(r.id, r));
+        applyMarks(parser.parse(document).marks, results);
+      });
   };
 
   const schedule = () => {

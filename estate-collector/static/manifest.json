@@ -1,11 +1,13 @@
 {
   "manifest_version": 3,
   "name": "土地情報DB 取り込み",
-  "version": "0.1.0",
-  "description": "社員が開いたポータルの土地の一覧ページに表示されている物件を、社内の Dashboard（土地情報DB）へ送ります。自動では動きません。",
+  "version": "0.2.0",
+  "description": "社員が開いたポータル（アットホーム・SUUMO・HOME'S）の土地の一覧ページに表示されている物件を、社内の Dashboard（土地情報DB）へ送ります。自動では動きません。",
   "permissions": ["storage"],
   "host_permissions": [
     "https://www.athome.co.jp/*",
+    "https://suumo.jp/*",
+    "https://www.homes.co.jp/*",
     "https://khg-marketing.info/dashboard/*",
     "http://localhost:8080/*",
     "http://localhost:3000/*",
@@ -15,7 +17,13 @@
   "action": { "default_title": "土地情報DB 取り込み", "default_popup": "popup.html" },
   "content_scripts": [
     {
-      "matches": ["https://www.athome.co.jp/tochi/*/list/*"],
+      "matches": [
+        "https://www.athome.co.jp/tochi/*/list/*",
+        "https://suumo.jp/tochi/*/sc_*",
+        "https://suumo.jp/jj/bukken/ichiran/JJ010FJ001/*",
+        "https://www.homes.co.jp/tochi/*/list/*"
+      ],
+      "exclude_matches": ["https://suumo.jp/tochi/*/nc_*"],
       "js": ["listing.js"],
       "run_at": "document_idle"
     },

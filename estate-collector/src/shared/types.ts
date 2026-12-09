@@ -2,7 +2,9 @@
  * 読み取りの共通の形（② の features/estateDb/schema.ts の itemSchema と同じ項目）。
  * 数値にするのは ② だけ。拡張機能はサイトの表記をそのまま送る。
  */
-export type Site = 'athome';
+export type Site = 'athome' | 'suumo' | 'homes';
+
+export const SITE_LABEL: Record<Site, string> = { athome: 'アットホーム', suumo: 'SUUMO', homes: "HOME'S" };
 
 export interface ListingItem {
   /** サイトの物件番号（必須。重複判定のキー） */
@@ -38,6 +40,10 @@ export interface ParseResult {
   items: ListingItem[];
   /** 一覧ではなくサイトの認証（ロボットでないことの確認）などの画面のとき、その案内。読み取りが壊れたのとは分けて出す */
   blockedReason?: string;
+  /** 物件番号 → 目印（新着・値下げ・取得済み）を付ける要素（物件名の見出しなど） */
+  marks: Map<string, Element>;
+  /** サイトが出している総件数（読めなければ null）。0 なら「検索の結果が0件」で、読み取りの故障ではない */
+  totalHits?: number | null;
 }
 
 export interface SiteParser {
@@ -57,7 +63,8 @@ export interface ItemResult {
 /** content script → background のメッセージ */
 export type Message =
   | { type: 'import'; site: Site; pageUrl: string; parserVersion: string; items: ListingItem[] }
-  | { type: 'health'; ok: boolean; site: Site; pageUrl: string; count: number; reason: string }
+  /** blocked：サイトの認証の画面（読み取りの故障ではないので ② へは報告しない） */
+  | { type: 'health'; ok: boolean; blocked: boolean; site: Site; pageUrl: string; parserVersion: string; count: number; reason: string }
   | { type: 'token'; env: Env; token: string | null };
 
 export type Env = 'production' | 'local';

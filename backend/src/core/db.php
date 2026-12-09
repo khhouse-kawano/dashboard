@@ -77,6 +77,8 @@ const GET_ALLOWED_REQUESTS = [
     'menu_items', 'user_state',
     // ⚠️ v2.2.342 ブックマーク（② 専用。登録の bookmark_save は POST なのでここには入れない）
     'bookmarks',
+    // ⚠️ v2.2.364 土地情報DB の取り込みの状況（② 専用・Master。取り込み estate_import・報告 estate_report_error は POST なのでここには入れない）
+    'estate_import_status',
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
