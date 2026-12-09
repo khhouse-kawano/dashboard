@@ -7,6 +7,7 @@ import { logger } from '../../utils/logger';
 import { EXCLUDED_TABLE_LIST, MASK_POLICY } from './maskPolicy';
 import { BUSINESS_TABLES, SCAN_SKIP_RE, excludedTableReason, type Method } from './maskRules';
 import { transformValue } from './transform';
+import { createViews } from './views';
 
 /**
  * 分析DB の作り直し（v2.2.370。DRAFT_MCP.md 段階1）。
@@ -194,8 +195,9 @@ const swap = async (admin: Connection): Promise<void> => {
   await admin.query(`CREATE DATABASE IF NOT EXISTS ${id(LIVE_DB)} CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci`);
   await admin.query(`DROP DATABASE IF EXISTS ${id(OLD_DB)}`);
   await admin.query(`CREATE DATABASE ${id(OLD_DB)}`);
+  // ⚠️ テーブルだけ（VIEW は RENAME TABLE で別のデータベースへ動かせない。分析ビューは計算済みの表として作るので analytics に VIEW は置かない）
   const names = async (db: string): Promise<string[]> => {
-    const [rows] = await admin.query<FullTable[]>(`SHOW TABLES FROM ${id(db)}`);
+    const [rows] = await admin.query<FullTable[]>(`SHOW FULL TABLES FROM ${id(db)} WHERE Table_type = 'BASE TABLE'`);
     return rows.map((r) => String(Object.values(r)[0]));
   };
   const renames = [
@@ -294,6 +296,8 @@ export const rebuildAnalytics = async (only?: readonly string[]): Promise<Rebuil
     source = null;
 
     if (result.tables === 0) throw new Error('写せたテーブルが1つも無い（前の版のまま残す）');
+    // v2.2.372：分析ビュー（計算済みの表。失敗しても写しは使えるので ok_with_errors にして続ける）
+    result.tableErrors.push(...(await createViews(admin, BUILD_DB)));
     await swap(admin);
     await ensureReadOnlyUser(admin);
     if (result.tableErrors.length > 0) result.status = 'ok_with_errors';
