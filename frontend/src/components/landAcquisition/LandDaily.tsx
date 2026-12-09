@@ -6,6 +6,7 @@ import LandDealModal, { type DealPreset } from './LandDealModal';
 import { downloadCsv, fetchAllRows, stamp } from './landCsv';
 import { LAND_CSS, rateClass } from './landStyle';
 import { AP_TYPES_LEAD, TSUBO_M2 } from './landLogic';
+import { scrollPageTop } from '../../shared/browser/pageScroller';
 
 /**
  * 日次・アプローチ（建売営業 → 土地仕入 → 日次・アプローチ。/landDaily。v2.2.311。移行元の「日次・アプローチ」タブ）。
@@ -104,7 +105,7 @@ const LandDaily = () => {
     const editAp = (a: LandApproach) => {
         setDate(a.date);
         setAp({ id: a.id, time: a.time, vendorName: a.vendorName, vendorId: a.vendorId, type: a.type, contact: a.contact, reaction: a.reaction, infoCount: a.infoCount, landM2: a.landM2 === null ? '' : String(a.landM2), address: a.address, mapUrl: a.mapUrl, memo: a.memo, isCandidate: a.isCandidate });
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        scrollPageTop();
     };
     const deleteAp = (a: LandApproach) => {
         if (!window.confirm(`${a.date} ${a.vendorName || ''} のアプローチを削除します。よろしいですか？`)) return;

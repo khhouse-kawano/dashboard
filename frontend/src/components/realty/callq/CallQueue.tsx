@@ -12,6 +12,7 @@ import {
     sameName, scriptFor, setDone, splitKey, tagsOf, telOf, weekGoal, weekRange,
 } from './callqLogic';
 import type { LeadKind, Outcome, UndoToken } from './callqLogic';
+import { scrollPageTop } from '../../../shared/browser/pageScroller';
 
 /**
  * 📞 今日の架電キュー（不動産企画係。v2.2.226）。
@@ -178,7 +179,7 @@ const CallQueue: React.FC = () => {
     const scrollToNext = () => window.setTimeout(() => {
         const e = document.getElementById('rlt-cq-next');
         if (e) e.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        else window.scrollTo({ top: 0, behavior: 'smooth' });
+        else scrollPageTop();
     }, 60);
 
     /** 4つのボタン（V16.mark） */

@@ -1,4 +1,5 @@
 import { RefObject, useCallback, useEffect, useRef } from 'react';
+import { pageDistanceToBottom } from '../browser/pageScroller';
 
 /**
  * スクロールが下の端に近づいたら onReach を呼ぶ（v2.2.312 新規。一覧を「下までスクロールしたら続きを読む」画面で共通に使う）。
@@ -6,7 +7,8 @@ import { RefObject, useCallback, useEffect, useRef } from 'react';
  * ─────────────────────────────────────────────
  * ⚠️ 2つの形がある。
  *   ・ref を渡す … その要素（overflow: auto の表の枠）のスクロールを見る。⚠️ 返す onScroll をその要素に付けること
- *   ・ref を渡さない … ブラウザの画面全体（window）のスクロールを見る（自分で scroll の待ち受けを付け外しする）
+ *   ・ref を渡さない … ページ全体のスクロールを見る（自分で scroll の待ち受けを付け外しする）。
+ *     ⚠️ v2.2.369 PC はページの枠（.pl_main）、スマホは window（shared/browser/pageScroller.ts が決める）。
  * ⚠️ enabled が false のあいだは呼ばない（読み込み中・続きが無いとき）。
  * ⚠️ recheck を渡すと、その値が変わったとき（読み終わった・件数が変わった）にも確かめる。
  *   ⚠️ 表が1画面に収まって下の端が見えたままだと、スクロールが起きず続きを読めないため。
@@ -42,14 +44,14 @@ export const useNearBottom = ({ ref, margin = 200, enabled, onReach, recheck }: 
             if (el && el.scrollHeight - el.scrollTop - el.clientHeight < m) reach();
             return;
         }
-        if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - m) reach();
+        if (pageDistanceToBottom() <= m) reach();
     }, [ref]);
 
-    // 画面全体のときだけ、自分で待ち受ける
+    // ページ全体のときだけ、自分で待ち受ける。⚠️ v2.2.369 枠（.pl_main）の scroll は window に届かないので、document で捕まえる（capture。window のスクロールも届く）
     useEffect(() => {
         if (ref) return undefined;
-        window.addEventListener('scroll', check);
-        return () => window.removeEventListener('scroll', check);
+        document.addEventListener('scroll', check, true);
+        return () => document.removeEventListener('scroll', check, true);
     }, [ref, check]);
 
     // recheck が変わったときにも確かめる（⚠️ 渡されたときだけ）
