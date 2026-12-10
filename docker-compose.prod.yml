@@ -160,13 +160,8 @@ services:
       # ⚠️ ここに書かないと .env.prod に入れても ② に届かない（v2.2.322 で書き忘れ、正しい合い言葉でも 401 になった）
       - KAERU_PROPERTY_API_KEY=${KAERU_PROPERTY_API_KEY:-}
 
-      # Nexus（https://nexus.kh-group.jp/）に顧客・担当営業を渡す API（GET /api/nexus。v2.2.374。features/nexusApi.ts）の鍵。
-      # ⚠️ 鍵ごとに読む表が決まる（NEXUS：表 nexus／STAFF：staff_list／MASTER：master_data）。値は ① の index.php と同じもの。
-      # ⚠️ 未設定の鍵の表は読めない（401）。⚠️ 値は .env.prod にのみ書くこと。**リポジトリには書かない。**
-      - NEXUS_API_KEY_NEXUS=${NEXUS_API_KEY_NEXUS:-}
-      - NEXUS_API_KEY_STAFF=${NEXUS_API_KEY_STAFF:-}
-      - NEXUS_API_KEY_MASTER=${NEXUS_API_KEY_MASTER:-}
-      # CORS を許すオリジン（カンマ区切り。省略時 https://nexus.kh-group.jp）
+      # Nexus（https://nexus.kh-group.jp/）に顧客・担当営業を渡す API（GET /api/nexus。features/nexusApi.ts）で CORS を許すオリジン（カンマ区切り。省略時 https://nexus.kh-group.jp）。
+      # ⚠️ 鍵は環境変数ではない（v2.2.375〜。表 nexus_api_key に ② の CLI issueNexusKey.ts で発行）
       - NEXUS_API_ORIGINS=${NEXUS_API_ORIGINS:-https://nexus.kh-group.jp}
 
       # HOTLEAD の API の認証情報（v2.2.267。② が30分ごとに追客情報を取り込む）。KH と DJH（_2）。
