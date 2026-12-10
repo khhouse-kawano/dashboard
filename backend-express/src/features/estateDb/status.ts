@@ -47,7 +47,7 @@ interface SiteRow extends RowDataPacket {
   site: Site;
   total: number;
   active: number;
-  check_count: number;
+  ended_count: number;
   new_today: number;
   last_seen: string | null;
 }
@@ -84,7 +84,7 @@ export const runEstateImportStatus = async () => {
 
   const [siteRows, downRows, todayPages, staffRows, errorRows, errorWeek] = await Promise.all([
     query<SiteRow>(
-      `SELECT site, COUNT(*) AS total, SUM(status = 'active') AS active, SUM(status = 'check') AS check_count,
+      `SELECT site, COUNT(*) AS total, SUM(status = 'active') AS active, SUM(status = 'ended') AS ended_count,
               SUM(first_seen_at >= ?) AS new_today, MAX(last_seen_at) AS last_seen
          FROM estate_listing GROUP BY site`,
       [today],
@@ -118,19 +118,20 @@ export const runEstateImportStatus = async () => {
       site,
       total: Number(r?.total ?? 0),
       active: Number(r?.active ?? 0),
-      check: Number(r?.check_count ?? 0),
+      /** v2.2.376 売却済み（以前は要確認） */
+      ended: Number(r?.ended_count ?? 0),
       newToday: Number(r?.new_today ?? 0),
       priceDownWeek: countOf(downRows, site),
       pagesToday: countOf(todayPages, site),
       lastSeen: r?.last_seen ?? null,
     };
   });
-  const sum = (key: 'active' | 'newToday' | 'priceDownWeek' | 'check') => sites.reduce((n, s) => n + s[key], 0);
+  const sum = (key: 'active' | 'newToday' | 'priceDownWeek' | 'ended') => sites.reduce((n, s) => n + s[key], 0);
 
   return {
     status: 'ok',
     staffDays: STAFF_DAYS,
-    kpi: { active: sum('active'), newToday: sum('newToday'), priceDownWeek: sum('priceDownWeek'), check: sum('check'), errorsWeek: Number(errorWeek[0]?.n ?? 0) },
+    kpi: { active: sum('active'), newToday: sum('newToday'), priceDownWeek: sum('priceDownWeek'), ended: sum('ended'), errorsWeek: Number(errorWeek[0]?.n ?? 0) },
     sites,
     staff: staffRows.map((r) => ({
       staffId: r.staff_id,

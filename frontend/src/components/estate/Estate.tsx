@@ -3,17 +3,19 @@ import { usePagedList } from '../../shared/hooks/usePagedList';
 import { useGatewayGet } from '../../shared/hooks/useGatewayGet';
 import { useColumnVisibility } from '../../shared/hooks/useColumnVisibility';
 import ColumnToggle from '../../shared/ui/ColumnToggle';
+import SuggestInput from '../../shared/ui/SuggestInput';
 import { openTabs } from '../../shared/browser/openTabs';
 import { useListUrlSync } from '../database/listUrl';
+import EstateCrawlStatus from './EstateCrawlStatus';
 import EstateHistoryModal from './EstateHistoryModal';
 import EstateMap from './EstateMap';
-import EstateTable, { ESTATE_COLUMNS, toPick, type EstateSortKey } from './EstateTable';
-import PortalBadge from './PortalBadge';
+import EstateTable, { ESTATE_COLUMNS, ESTATE_FIRST_DIR, estateNoFallback, toPick, type EstateSortKey } from '../../shared/estate/EstateTable';
+import PortalBadge from '../../shared/estate/PortalBadge';
 import {
     EMPTY_FILTER, FILTER_KEYS, RECENT_LABEL, SCHOOL_KIND_LABEL, SITE_LABEL, TYPE_LABEL,
     type EstateFilter, type EstateListMeta, type EstateListRow, type EstatePick, type EstatePoints, type EstateSite, type EstateViewport,
-    type SchoolKind, type SchoolShape,
-} from './estateTypes';
+    type SchoolHit, type SchoolKind, type SchoolShape,
+} from '../../shared/estate/estateTypes';
 
 /**
  * 土地情報（v2.2.365 新規「土地情報DB」。v2.2.367 で components/estate/ に移して作り替え）。左のメニュー「土地情報」→「土地情報」（ページ '/estate'。header/headerScreens.tsx）。
@@ -33,6 +35,7 @@ import {
  * ⚠️ 条件を変えたら、地図は条件に合う物件の範囲に合わせて動く（fitFrom）。
  * ⚠️ 既定で同じ土地（名寄せ）を1行にまとめ、いちばん安い掲載を出す（「同じ土地をまとめる」を外すと group=off で掲載ごと）。
  * ⚠️ v2.2.374 学校区（小学校区・中学校区）で絞る。選択肢は市区町村を選んだときだけ（② が件数つきで返す）。市区町村を変えたら学校区の選択は外す。
+ *   ⚠️ v2.2.376 「学校区を探す」（shared/ui/SuggestInput。② school_district_search）で、市区町村を選ばずに学校名から選べる。選ぶと市区町村の選択は外す。
  *   ⚠️ 地図では、選んだ学校区の範囲を描く（② school_district_shape）。⚠️ 出典（国土数値情報）と「目安」の注意を下の枠に出す。
  * ⚠️ 見た目は GoogleReview.tsx・EstateImportStatus.tsx に合わせる（接頭辞 edb_）。⚠️ 閉じるボタンは無い（ページ）。
  * ─────────────────────────────────────────────
@@ -40,13 +43,9 @@ import {
 type View = 'table' | 'map';
 const DEFAULT_SORT: { sort: EstateSortKey; dir: 'asc' | 'desc' } = { sort: 'lastSeen', dir: 'desc' };
 const SORT_KEYS: EstateSortKey[] = ['lastSeen', 'firstSeen', 'price', 'tsubo', 'tsuboPrice'];
-/** 並べ替えの最初の向き（価格・坪単価は安い順から） */
-const FIRST_DIR: Record<EstateSortKey, 'asc' | 'desc'> = { lastSeen: 'desc', firstSeen: 'desc', price: 'asc', tsubo: 'desc', tsuboPrice: 'asc' };
 /** まとめて開くときに一度に開く数・確かめる数 */
 const OPEN_MAX = 20;
 const OPEN_CONFIRM = 10;
-
-const noFallback = async (): Promise<never> => { throw new Error('estate_list は ② だけ（予備なし）'); };
 
 const CSS = `
 .edb_wrap { font-size: 13px; color: #1f2937; height: 100%; display: flex; flex-direction: column; padding: 12px 40px 20px; box-sizing: border-box; overflow: auto; }
@@ -63,40 +62,18 @@ const CSS = `
 .edb_kpi_value { font-size: 20px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .edb_kpi_value.is_new { color: #b91c1c; }
 .edb_kpi_value.is_down { color: #c2410c; }
-.edb_kpi_value.is_check { color: #b45309; }
 .edb_tabs { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .edb_tab { border: 1px solid #d1d5db; background: #fff; color: #374151; border-radius: 999px; padding: 4px 14px; font-size: 12px; font-weight: 700; cursor: pointer; }
 .edb_tab.is_active { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
 .edb_count { font-size: 12px; color: #4b5563; margin-left: 8px; }
 .edb_error { font-size: 12px; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 8px 12px; }
 .edb_caution { font-size: 11px; color: #92400e; line-height: 1.8; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 8px 12px; }
-/* ⚠️ v2.2.369 表は残りの高さいっぱい（以前は max-height: calc(100vh - 330px) の決め打ちで、外枠のスクロールと重なっていた）。低い画面では 260px を下限にし、外枠（.edb_wrap）がスクロールする。
-   ⚠️ position: relative は、行の中の読み上げ用の文字（visually-hidden。position: absolute）を表の枠の中に閉じ込めるため（無いと画面全体が 1000px 以上伸びていた） */
-.edb_table_wrap { border: 1px solid #e5e7eb; border-radius: 10px; overflow: auto; background: #fff; flex: 1 1 0; min-height: 260px; position: relative; }
-.edb_table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; }
-.edb_th { position: sticky; top: 0; z-index: 2; background: #f8fafc; border-bottom: 1px solid #e5e7eb; padding: 9px 10px; font-weight: 700; font-size: 11px; color: #4b5563; white-space: nowrap; text-align: left; }
-.edb_td { border-bottom: 1px solid #f1f5f9; padding: 7px 10px; vertical-align: top; }
-.edb_row:hover > .edb_td { background: #f8fafc; }
-.edb_num { white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
-.edb_title { font-weight: 700; color: #1d4ed8; overflow-wrap: anywhere; }
-.edb_sub { font-size: 11px; color: #9ca3af; overflow-wrap: anywhere; }
-.edb_pill { display: inline-block; border-radius: 999px; font-size: 10.5px; font-weight: 700; padding: 0 7px; margin-right: 4px; white-space: nowrap; }
-.edb_pill.is_new { background: #fee2e2; color: #991b1b; }
-.edb_pill.is_down { background: #ffedd5; color: #9a3412; }
-.edb_pill.is_up { background: #e0e7ff; color: #3730a3; }
-.edb_pill.is_check { background: #fef3c7; color: #92400e; }
-.edb_pill.is_type { background: #f1f5f9; color: #334155; }
-.edb_link { border: none; background: none; padding: 0; color: #1d4ed8; cursor: pointer; font: inherit; white-space: nowrap; }
-.edb_link:hover { text-decoration: underline; }
-.edb_empty { text-align: center; color: #9ca3af; padding: 32px 0; }
-.edb_others { font-size: 11px; color: #6b7280; margin-top: 2px; }
-.edb_others a { color: #1d4ed8; margin-right: 8px; white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; }
 .edb_picks { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 8px 14px; font-size: 12px; }
 .edb_picks_count { display: inline-flex; align-items: center; gap: 4px; }
-.edb_pick_td { width: 34px; text-align: center; }
-.edb_row.is_picked > .edb_td { background: #eff6ff; }
+.edb_kind { display: inline-block; width: 18px; text-align: center; border-radius: 4px; font-size: 10.5px; font-weight: 700; margin-right: 6px; color: #fff; }
+.edb_kind.is_elementary { background: #16a34a; }
+.edb_kind.is_junior { background: #2563eb; }
 .edb_check { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #374151; height: 31px; cursor: pointer; }
-.edb_school { font-size: 11.5px; white-space: nowrap; }
 @media (max-width: 900px) { .edb_wrap { padding: 12px 16px 16px; } }
 `;
 
@@ -137,7 +114,7 @@ const Estate = () => {
 
     const tableWrapRef = useRef<HTMLDivElement>(null);
     const { rows, total, meta, loading, error, onScroll } = usePagedList<EstateListRow>({
-        request: 'estate_list', params: listParams, scrollRef: tableWrapRef, fallback: noFallback, scrollEnabled: view === 'table',
+        request: 'estate_list', params: listParams, scrollRef: tableWrapRef, fallback: estateNoFallback, scrollEnabled: view === 'table',
     });
     const info = meta.kpi ? (meta as unknown as EstateListMeta) : null;
     const mapParams = useMemo(() => ({ ...filterParams, ...(viewport ?? {}) }), [filterParams, viewport]);
@@ -219,7 +196,7 @@ const Estate = () => {
         setCond(next);
     };
     const toggleSort = (key: EstateSortKey) =>
-        setSort((s) => (s.sort === key ? { sort: key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { sort: key, dir: FIRST_DIR[key] }));
+        setSort((s) => (s.sort === key ? { sort: key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { sort: key, dir: ESTATE_FIRST_DIR[key] }));
     const mark = (key: EstateSortKey) => (sort.sort === key ? (sort.dir === 'asc' ? '▲' : '▼') : '');
 
     const kpi = (label: string, value: number, tone: string, patch: Partial<EstateFilter>) => (
@@ -266,20 +243,34 @@ const Estate = () => {
             <div className="edb_inner">
                 <div className="edb_note">
                     社員が Chrome の拡張機能「土地情報DB 取り込み」でアットホーム・SUUMO・HOME'S の土地の一覧を見たときに集まった物件です。
-                    見ていないエリア・ページの物件は入りません。
+                    見ていないエリア・ページの物件は入りません。出しているのは販売中の物件だけです（一覧を最後まで見たのに続けて出てこなかった物件は売却済みとして外します）。
                 </div>
+
+                <EstateCrawlStatus />
 
                 {info && (
                     <div className="edb_kpi">
-                        {kpi('掲載中', info.kpi.active, '', {})}
+                        {kpi('販売中', info.kpi.active, '', {})}
                         {kpi('今日の新着', info.kpi.newToday, 'new', { recent: 'new1' })}
                         {kpi('この7日の値下げ', info.kpi.priceDownWeek, 'down', { recent: 'down7' })}
-                        {kpi('要確認', info.kpi.check, 'check', { status: 'check' })}
                     </div>
                 )}
 
                 <div className="edb_bar">
                     {select('site', 'サイト', Object.entries(SITE_LABEL), 130)}
+                    {/* v2.2.376 学校名の一部から九州全体の学校区を探す（市区町村を選ばずに）。選ぶと市区町村の選択を外して、その学校区で絞る */}
+                    <SuggestInput<SchoolHit>
+                        label="学校区を探す" placeholder="学校名の一部" request="school_district_search" width={170}
+                        toOptions={(d: { schools: SchoolHit[] }) => d.schools}
+                        optionKey={(s) => `${s.kind}:${s.key}`}
+                        renderOption={(s) => (
+                            <>
+                                <span className={`edb_kind is_${s.kind}`}>{s.kind === 'elementary' ? '小' : '中'}</span>
+                                {s.name}<span className="edb_note ms-2">{s.cityName}・販売中 {s.count.toLocaleString()} 件</span>
+                            </>
+                        )}
+                        onPick={(s) => apply({ city: '', elementary: s.kind === 'elementary' ? s.key : '', junior: s.kind === 'junior' ? s.key : '' })}
+                    />
                     <div>
                         <div className="edb_label">市区町村</div>
                         {/* ⚠️ v2.2.374 市区町村を変えたら学校区の選択は外す（ほかの市の学校区のまま0件にならないように） */}
@@ -295,16 +286,6 @@ const Estate = () => {
                     {range('価格', 'priceMin', 'priceMax', '万円')}
                     {range('坪数', 'tsuboMin', 'tsuboMax', '坪')}
                     {select('recent', '期間', Object.entries(RECENT_LABEL), 150, '指定なし')}
-                    <div>
-                        <div className="edb_label">状態</div>
-                        <select className="form-select form-select-sm" style={{ width: 110 }} value={filter.status} aria-label="状態"
-                            onChange={(e) => apply({ status: e.target.value })}>
-                            <option value="">掲載中</option>
-                            <option value="check">要確認</option>
-                            <option value="ended">終了</option>
-                            <option value="all">すべて</option>
-                        </select>
-                    </div>
                     <div>
                         <div className="edb_label">言葉（物件名・所在地・会社・交通・学校区）</div>
                         <input type="search" className="form-control form-control-sm" style={{ width: 200 }} value={filter.q} aria-label="言葉"

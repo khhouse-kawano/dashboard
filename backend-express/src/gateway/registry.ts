@@ -79,8 +79,9 @@ import {
 import { runLandSummary } from '../features/landAcquisition/analysis';
 import { runEstateImport } from '../features/estateDb/import';
 import { runEstateImportStatus, runEstateReportError } from '../features/estateDb/status';
+import { runEstateCrawlStatus } from '../features/estateDb/crawl';
 import { runEstateList, runEstateMapPoints, runEstatePriceHistory } from '../features/estateDb/list';
-import { runSchoolDistrictLookup, runSchoolDistrictShape } from '../features/schoolDistrict/api';
+import { runSchoolDistrictLookup, runSchoolDistrictSearch, runSchoolDistrictShape } from '../features/schoolDistrict/api';
 import { runEstatePatrolList, runEstatePatrolSave } from '../features/estateDb/patrol';
 import { runLandImport } from '../features/landAcquisition/importLegacy';
 import {
@@ -4623,6 +4624,18 @@ register({
 });
 
 /**
+ * v2.2.376 土地情報DB の巡回の状況（features/estateDb/crawl.ts）。一覧ごとに最後まで見た日時・途中の巡回。土地情報の画面で読む（ログインしていれば誰でも）。
+ * ⚠️ ① に PHP ハンドラは無い（express_proxy.php の2つのリストと db.php の GET_ALLOWED_REQUESTS に入れてある）。
+ */
+register({
+  request: 'estate_crawl_status',
+  summary: '土地情報DB: 巡回の状況（一覧ごとに最後まで見た日時・ページ・売却済みの件数と、途中の巡回）',
+  phpSource: '（新規。PHP版なし）',
+  auth: 'staff',
+  handler: async () => runEstateCrawlStatus(),
+});
+
+/**
  * v2.2.374 学校区（features/schoolDistrict/api.ts）。所在地・経緯度から小学校区・中学校区を引く／1つの学校区の範囲（土地情報の地図に描く）。
  * ⚠️ ログインしていれば誰でも（全事業）。⚠️ ① に PHP ハンドラは無い（express_proxy.php の2つのリストと db.php の GET_ALLOWED_REQUESTS に入れてある）。
  */
@@ -4633,6 +4646,17 @@ register({
   auth: 'staff',
   handler: async (ctx) => {
     const result = await runSchoolDistrictLookup(ctx.body);
+    if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+    return result.body;
+  },
+});
+register({
+  request: 'school_district_search',
+  summary: '学校区: 学校名の一部（q）から学校区を探す（v2.2.376。土地情報の「学校区を探す」。販売中の物件の数つき・最大20件）',
+  phpSource: '（新規。PHP版なし）',
+  auth: 'staff',
+  handler: async (ctx) => {
+    const result = await runSchoolDistrictSearch(ctx.body);
     if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
     return result.body;
   },

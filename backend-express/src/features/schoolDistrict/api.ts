@@ -4,6 +4,7 @@
  * ─────────────────────────────────────────────
  *   school_district_lookup  所在地（address）か経緯度（lat・lng）から小学校区・中学校区を引く
  *   school_district_shape   1つの学校区の範囲（地図に描く用。kind・key）
+ *   school_district_search  v2.2.376 学校名の一部（q）から学校区を探す（土地情報の「学校区を探す」。市区町村を選ばずに九州全体から）
  *
  * ⚠️ 所在地は国土地理院の住所検索で経緯度にする（estateDb/geocode.ts の lookupAddress。控え estate_geocode を先に見る）。
  *   ⚠️ 控えに書くのは、町名の後ろに数字の無い所在地（町まで）だけ。数字のある所在地は geocode.ts の丁目・番地の控え（町より細かく当たらなければ緯度が空）
@@ -118,6 +119,40 @@ export const runSchoolDistrictShape = async (body: unknown) => {
         bounds: { latMin: d.latMin, latMax: d.latMax, lngMin: d.lngMin, lngMax: d.lngMax },
         polygons: d.polygons.map((rings) => rings.map((ring) => Array.from(ring))),
       },
+    },
+  };
+};
+
+interface SearchRow extends RowDataPacket { kind: string; district_key: string; school_name: string; city_name: string; n: number | string }
+
+/** v2.2.376 学校区を探すときに返す数 */
+const SEARCH_LIMIT = 20;
+
+/**
+ * v2.2.376 学校名の一部から学校区を探す。販売中の物件が多い順・名前順に最大 SEARCH_LIMIT 件。
+ * ⚠️ count は、その学校区の販売中の物件の数（同じ土地をまとめない掲載の数）。
+ * @example GET ?request=school_district_search&q=西谷山
+ */
+export const runSchoolDistrictSearch = async (body: unknown) => {
+  const p = (body ?? {}) as Record<string, unknown>;
+  const q = str(p.q, 30).normalize('NFKC').replace(/\s+/g, '');
+  if (q === '') return { httpStatus: 200, body: { status: 'ok', schools: [] } };
+  const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const rows = await query<SearchRow>(
+    `SELECT s.kind, s.district_key, s.school_name, s.city_name,
+            (SELECT COUNT(*) FROM estate_listing l
+              WHERE l.status = 'active' AND (CASE WHEN s.kind = 'elementary' THEN l.elementary_school_key ELSE l.junior_high_school_key END) = s.district_key) AS n
+       FROM school_district s
+      WHERE s.school_name LIKE ?
+      ORDER BY n DESC, s.school_name, s.city_name
+      LIMIT ${SEARCH_LIMIT}`,
+    [like],
+  );
+  return {
+    httpStatus: 200,
+    body: {
+      status: 'ok',
+      schools: rows.map((r) => ({ kind: r.kind, key: r.district_key, name: r.school_name, cityName: r.city_name, count: Number(r.n) })),
     },
   };
 };

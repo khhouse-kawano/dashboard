@@ -7,15 +7,16 @@
  * ⚠️ ① を通ると本文の {} が [] になるため、物件の配列は JSON の文字列で送る（② で parse）。
  * v2.2.364 読み取りエラー（0件・必須の項目が取れない）を ② へ報告する（同じページは1日1回。認証の画面は送らない）。
  * v2.2.366 ポップアップの巡回リストを ② から GET で読む（getApi。送り先は同じ ① の入口）。
+ * v2.2.376 一覧の最後のページ番号（lastPage）も送る。② が「1ページ目から最後まで見た」と確かめたら応答の crawl に入るので、ポップアップに出す。
  */
 import { ENDPOINTS, MAX_QUEUE } from './shared/config';
 import { loadStore, nowJst, saveStore, todayJst, type Payload, type Store } from './shared/store';
-import type { Env, ItemResult, Message, PatrolEntry, PatrolResult } from './shared/types';
+import type { CrawlResult, Env, ItemResult, Message, PatrolEntry, PatrolResult } from './shared/types';
 
 const EXT_VERSION = chrome.runtime.getManifest().version;
 
 type PostResult =
-  | { ok: true; items: ItemResult[] }
+  | { ok: true; items: ItemResult[]; crawl: CrawlResult | null }
   /** retry：あとで送り直すか（入力の誤りなど、送り直しても通らないものは false） */
   | { ok: false; retry: boolean; message: string };
 
@@ -33,8 +34,8 @@ const callApi = async (env: Env, store: Store, body: Record<string, unknown>): P
   } catch {
     return { ok: false, retry: true, message: '送信先に接続できませんでした' };
   }
-  const json = (await res.json().catch(() => null)) as { status?: string; message?: string; items?: ItemResult[] } | null;
-  if (res.ok && json?.status === 'success') return { ok: true, items: json.items ?? [] };
+  const json = (await res.json().catch(() => null)) as { status?: string; message?: string; items?: ItemResult[]; crawl?: CrawlResult | null } | null;
+  if (res.ok && json?.status === 'success') return { ok: true, items: json.items ?? [], crawl: json.crawl ?? null };
   if (res.status === 401) return { ok: false, retry: true, message: 'Dashboard にログインし直してください' };
   const message = `送信に失敗しました（${res.status}${json?.message ? `：${json.message}` : ''}）`;
   return { ok: false, retry: res.status !== 400, message };
@@ -73,6 +74,7 @@ const post = (payload: Payload, store: Store): Promise<PostResult> =>
     extVersion: payload.extVersion,
     parserVersion: payload.parserVersion,
     items: JSON.stringify(payload.items),
+    lastPage: payload.lastPage ?? null,
   });
 
 const updateBadge = (store: Store) => {
@@ -100,6 +102,11 @@ const countSent = (store: Store, payload: Payload) => {
   store.lastSentAt = nowJst();
 };
 
+/** v2.2.376 一覧を最後まで見終わった回を覚える（ポップアップに出す） */
+const noteCrawl = (store: Store, payload: Payload, crawl: CrawlResult | null) => {
+  if (crawl?.complete) store.lastCrawl = { at: nowJst(), site: payload.site, pageUrl: payload.pageUrl, ...crawl };
+};
+
 /** 貯めた送信を古い順に送る。1つでも送り直しが要る失敗があればそこで止める */
 const flushQueue = async (store: Store) => {
   while (store.queue.length > 0) {
@@ -108,7 +115,10 @@ const flushQueue = async (store: Store) => {
       store.lastError = { at: nowJst(), message: result.message };
       return;
     }
-    if (result.ok) countSent(store, store.queue[0]);
+    if (result.ok) {
+      countSent(store, store.queue[0]);
+      noteCrawl(store, store.queue[0], result.crawl);
+    }
     else store.lastError = { at: nowJst(), message: result.message };
     store.queue.shift();
   }
@@ -131,13 +141,14 @@ const sendPayload = (payload: Omit<Payload, 'env'>): Promise<ItemResult[] | null
     if (result.ok) {
       items = result.items;
       countSent(store, full);
+      noteCrawl(store, full, result.crawl);
       store.lastError = null;
       await flushQueue(store);
     } else {
       store.lastError = { at: nowJst(), message: result.message };
       if (result.retry) store.queue = [...store.queue, full].slice(-MAX_QUEUE);
     }
-    await saveStore({ queue: store.queue, stats: store.stats, lastError: store.lastError, lastSentAt: store.lastSentAt });
+    await saveStore({ queue: store.queue, stats: store.stats, lastError: store.lastError, lastSentAt: store.lastSentAt, lastCrawl: store.lastCrawl });
     updateBadge(store);
     return items;
   });
@@ -172,7 +183,7 @@ const retryQueue = (): Promise<void> =>
     if (store.queue.length === 0) return;
     store.lastError = null;
     await flushQueue(store);
-    await saveStore({ queue: store.queue, stats: store.stats, lastError: store.lastError, lastSentAt: store.lastSentAt });
+    await saveStore({ queue: store.queue, stats: store.stats, lastError: store.lastError, lastSentAt: store.lastSentAt, lastCrawl: store.lastCrawl });
     updateBadge(store);
   });
 
@@ -185,6 +196,7 @@ chrome.runtime.onMessage.addListener((message: Message | { type: 'flush' }, _sen
         extVersion: EXT_VERSION,
         parserVersion: message.parserVersion,
         items: message.items,
+        lastPage: message.lastPage,
       }).then((items) => sendResponse({ items }));
       return true; // 応答を非同期で返す（段階2でページへの目印に使う）
     case 'health':

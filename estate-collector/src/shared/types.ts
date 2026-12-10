@@ -44,6 +44,8 @@ export interface ParseResult {
   marks: Map<string, Element>;
   /** サイトが出している総件数（読めなければ null）。0 なら「検索の結果が0件」で、読み取りの故障ではない */
   totalHits?: number | null;
+  /** v2.2.376 最後のページ番号（ページ送りから。読めなければ null）。② が巡回の終わりを確かめるのに使う */
+  lastPage?: number | null;
 }
 
 export interface SiteParser {
@@ -51,6 +53,15 @@ export interface SiteParser {
   /** 読み取りの版。読み方を変えたら上げる（取り込みの記録に残る） */
   parserVersion: string;
   parse(doc: Document): ParseResult;
+}
+
+/** v2.2.376 最後のページを送ったときの、巡回の結果（② の応答の crawl） */
+export interface CrawlResult {
+  /** 一覧を1ページ目から最後まで見終わったか（② が取り込みの記録で確かめる） */
+  complete: boolean;
+  pages: number;
+  /** 売却済みにした件数 */
+  sold: number;
 }
 
 /** 物件ごとの取り込みの結果（② の応答） */
@@ -62,7 +73,8 @@ export interface ItemResult {
 
 /** content script → background のメッセージ */
 export type Message =
-  | { type: 'import'; site: Site; pageUrl: string; parserVersion: string; items: ListingItem[] }
+  /** v2.2.376 lastPage：ページ送りから読んだ最後のページ番号（② が巡回の終わりを確かめる） */
+  | { type: 'import'; site: Site; pageUrl: string; parserVersion: string; items: ListingItem[]; lastPage: number | null }
   /** blocked：サイトの認証の画面（読み取りの故障ではないので ② へは報告しない） */
   | { type: 'health'; ok: boolean; blocked: boolean; site: Site; pageUrl: string; parserVersion: string; count: number; reason: string }
   | { type: 'token'; env: Env; token: string | null }

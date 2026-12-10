@@ -7,9 +7,10 @@
  *   DOM に無い項目（新着の印・区画数・引渡し）と会社名をここから補う。物件番号が DOM のカードと合うものだけ使う。
  */
 import { readTotal } from '../shared/health';
+import { lastPageOf, maxPageIn, pageFromUrl } from '../shared/paging';
 import { emptyItem, type ListingItem, type ParseResult, type SiteParser } from '../shared/types';
 
-const PARSER_VERSION = 'athome-1';
+const PARSER_VERSION = 'athome-2';
 const ORIGIN = 'https://www.athome.co.jp';
 
 const text = (el: Element | null | undefined): string => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -124,6 +125,9 @@ export const athomeParser: SiteParser = {
       const head = card.querySelector('.card-box-open .title-wrap') ?? card.querySelector('.title-wrap');
       if (head) marks.set(item.siteListingId, head);
     }
-    return { cardCount: cards.length, items, marks, totalHits: readTotal(doc, '.area-top__property--number') };
+    const totalHits = readTotal(doc, '.area-top__property--number');
+    // v2.2.376 最後のページ（ページ送り .pagination のリンク /list/pageN/ と番号）
+    const lastPage = lastPageOf(pageFromUrl(doc.URL), maxPageIn(doc.querySelector('.pagination'), /\/list\/page(\d+)\//), totalHits, cards.length);
+    return { cardCount: cards.length, items, marks, totalHits, lastPage };
   },
 };

@@ -19,6 +19,8 @@ export type UserStateMap = {
      *   ⚠️ 名前は 'columns.<画面>'。画面を足すときはここと ② の USER_STATE_KEYS に足す。
      */
     'columns.estate': Record<string, boolean>;
+    /** v2.2.376 顧客の編集の土地検索の表に出す列 */
+    'columns.estateWish': Record<string, boolean>;
 };
 
 export type UserStateKey = keyof UserStateMap;

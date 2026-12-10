@@ -11,9 +11,10 @@
  * ⚠️ 見出しにゼロ幅の空白が入っている（「販売区画​/​総区画」）。取り除いてから比べる。
  */
 import { readTotal } from '../shared/health';
+import { lastPageOf, maxPageIn, pageFromUrl } from '../shared/paging';
 import { emptyItem, type ListingItem, type ParseResult, type SiteParser } from '../shared/types';
 
-const PARSER_VERSION = 'homes-1';
+const PARSER_VERSION = 'homes-2';
 
 const clean = (s: string | null | undefined): string => (s ?? '').replace(/[​‌‍﻿]/g, '').replace(/\s+/g, ' ').trim();
 const text = (el: Element | null | undefined): string => clean(el?.textContent);
@@ -186,6 +187,10 @@ export const homesParser: SiteParser = {
     }
     // PR 枠は通常の物件のあとに見る（同じ物件番号なら通常の物件を使う）。⚠️ PR だけの物件は数に入れるが、壊れた判定の分母には入れない
     for (const box of doc.querySelectorAll('.prg-kksBukken')) add(parsePr(box), box.querySelector('.moduleHead h3'));
-    return { cardCount: Math.max(cardCount, items.length), items, marks, totalHits: readTotal(doc, '.totalNum') };
+    const totalHits = readTotal(doc, '.totalNum');
+    // v2.2.376 最後のページ（ページ送り（クラス名に listPaging を含む）の中の ul。⚠️ 件数の「1,285」は数えない）
+    const paging = doc.querySelector('[class*="listPaging"] ul');
+    const lastPage = lastPageOf(pageFromUrl(doc.URL), maxPageIn(paging, /[?&]page=(\d+)/), totalHits, Math.max(cardCount, items.length));
+    return { cardCount: Math.max(cardCount, items.length), items, marks, totalHits, lastPage };
   },
 };

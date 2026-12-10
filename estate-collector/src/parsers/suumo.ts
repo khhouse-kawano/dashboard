@@ -10,9 +10,10 @@
  * 会社名：.shopmore-title（無いカードがある。無ければ空）
  */
 import { readTotal } from '../shared/health';
+import { lastPageOf, maxPageIn, pageFromUrl } from '../shared/paging';
 import { emptyItem, type ListingItem, type ParseResult, type SiteParser } from '../shared/types';
 
-const PARSER_VERSION = 'suumo-1';
+const PARSER_VERSION = 'suumo-2';
 const ORIGIN = 'https://suumo.jp';
 
 const text = (el: Element | null | undefined): string => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -74,6 +75,9 @@ export const suumoParser: SiteParser = {
       const title = card.querySelector('.property_unit-title');
       if (title) marks.set(item.siteListingId, title);
     }
-    return { cardCount: cards.length, items, marks, totalHits: readTotal(doc, '.pagination_set-hit') };
+    const totalHits = readTotal(doc, '.pagination_set-hit');
+    // v2.2.376 最後のページ（ページ送り .pagination_set-nav のリンク ?page=N と番号）
+    const lastPage = lastPageOf(pageFromUrl(doc.URL), maxPageIn(doc.querySelector('.pagination_set-nav'), /[?&]page=(\d+)/), totalHits, cards.length);
+    return { cardCount: cards.length, items, marks, totalHits, lastPage };
   },
 };

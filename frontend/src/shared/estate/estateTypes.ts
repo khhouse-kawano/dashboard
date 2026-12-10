@@ -38,13 +38,16 @@ const WIDEST: [number, number] = [0, 4];
 export const spanBandOf = (zoom: number): [number, number] => SPAN_BY_ZOOM.find(([z]) => zoom >= z) ?? WIDEST;
 
 export const TYPE_LABEL: Record<string, string> = { land: '土地', conditional: '建築条件付', subdivision: '分譲地', other: 'その他' };
-export const STATUS_LABEL: Record<string, string> = { active: '掲載中', check: '要確認', ended: '終了' };
+/** v2.2.376 販売中／売却済みの2つ（check 要確認は使わなくなった。古い履歴の表示のために残す） */
+export const STATUS_LABEL: Record<string, string> = { active: '販売中', ended: '売却済み', check: '要確認' };
+/** v2.2.376 最後に一覧で確かめてからこの時間がたった物件は、確認日を薄く出す（毎日巡回する前提） */
+export const SEEN_OLD_HOURS = 48;
 /** 期間の絞り込み（② の RECENT と同じキー） */
 export const RECENT_LABEL: Record<string, string> = {
     new1: '今日の新着', new7: '7日以内の新着', new30: '30日以内の新着', down7: '7日以内の値下げ', down30: '30日以内の値下げ',
 };
 export const CHANGE_LABEL: Record<string, string> = {
-    new: '新着', price_down: '値下げ', price_up: '値上げ', relisted: '再掲載', changed: '項目の変化',
+    new: '新着', price_down: '値下げ', price_up: '値上げ', relisted: '再掲載', changed: '項目の変化', sold: '売却済み',
 };
 /** 項目の変化で出す列の名前（② の TRACKED） */
 export const FIELD_LABEL: Record<string, string> = {
@@ -84,6 +87,7 @@ export interface EstateRow {
     /** v2.2.366 名寄せ（同じ土地の掲載に同じ値。1件だけなら null） */
     groupId: number | null;
     firstSeenAt: string;
+    /** 最後に一覧で確かめた日時（v2.2.376〜 画面に「確認」として出す） */
     lastSeenAt: string;
     downAt: string | null;
     upAt: string | null;
@@ -106,10 +110,13 @@ export interface EstateListRow extends EstateRow {
 /** v2.2.374 学校区の選択肢（count は選んだ市区町村での件数。選んだ学校区が市区町村に無いときは null） */
 export interface SchoolOption { key: string; name: string; count: number | null }
 export type SchoolKind = 'elementary' | 'junior';
+/** v2.2.376 学校区を探したときの候補（② school_district_search） */
+export type SchoolHit = { kind: SchoolKind; key: string; name: string; cityName: string; count: number };
 export const SCHOOL_KIND_LABEL: Record<SchoolKind, string> = { elementary: '小学校区', junior: '中学校区' };
 
 export interface EstateListMeta {
-    kpi: { active: number; newToday: number; priceDownWeek: number; check: number };
+    /** v2.2.376 check（要確認）は無くなった。売却済みは画面に出さない */
+    kpi: { active: number; newToday: number; priceDownWeek: number };
     cities: { city: string; count: number }[];
     /** v2.2.374 市区町村を選んだときだけ中身がある */
     schools: Record<SchoolKind, SchoolOption[]>;
@@ -149,6 +156,8 @@ export interface EstatePoint {
     elementarySchool: string;
     juniorHighSchool: string;
     schoolNearBoundary: boolean;
+    /** v2.2.376 最後に一覧で確かめた日時 */
+    lastSeenAt: string;
 }
 export interface EstateBounds { latMin: number; latMax: number; lngMin: number; lngMax: number }
 export interface EstatePoints {
@@ -192,7 +201,6 @@ export interface EstateFilter {
     site: string;
     city: string;
     type: string;
-    status: string;
     priceMin: string;
     priceMax: string;
     tsuboMin: string;
@@ -206,11 +214,30 @@ export interface EstateFilter {
     junior: string;
 }
 export const FILTER_KEYS: (keyof EstateFilter)[] = [
-    'site', 'city', 'type', 'status', 'priceMin', 'priceMax', 'tsuboMin', 'tsuboMax', 'recent', 'q', 'group', 'elementary', 'junior',
+    'site', 'city', 'type', 'priceMin', 'priceMax', 'tsuboMin', 'tsuboMax', 'recent', 'q', 'group', 'elementary', 'junior',
 ];
 export const EMPTY_FILTER: EstateFilter = {
-    site: '', city: '', type: '', status: '', priceMin: '', priceMax: '', tsuboMin: '', tsuboMax: '', recent: '', q: '', group: '', elementary: '', junior: '',
+    site: '', city: '', type: '', priceMin: '', priceMax: '', tsuboMin: '', tsuboMax: '', recent: '', q: '', group: '', elementary: '', junior: '',
 };
 
 /** 万円の表示（1820 → 1,820万円） */
 export const manYen = (v: number | null): string => (v === null ? '-' : `${v.toLocaleString()}万円`);
+
+/** v2.2.376 巡回の状況（② estate_crawl_status。features/estateDb/crawl.ts） */
+export interface EstateCrawlList {
+    site: EstateSite;
+    listKey: string;
+    pref: string;
+    /** 最後に1ページ目から最後まで見た回（無ければ null） */
+    last: { startedAt: string; finishedAt: string; pages: number; items: number; sold: number } | null;
+    /** いま途中の巡回（無ければ null） */
+    progress: { startedAt: string; pages: number; lastPage: number | null; lastAt: string; staffName: string } | null;
+    /** 最後まで見てから staleHours 時間を過ぎた（または一度も最後まで見ていない） */
+    stale: boolean;
+}
+export interface EstateCrawlStatus {
+    status: 'ok';
+    staleHours: number;
+    missedCrawls: number;
+    rows: EstateCrawlList[];
+}

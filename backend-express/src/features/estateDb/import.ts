@@ -14,6 +14,7 @@ import { importSchema, itemSchema, MAX_ITEMS, type EstateItem } from './schema';
 import { regroupTowns, type TownKey } from './group';
 import { SITE_ADAPTERS, type Site } from './sites';
 import { logger } from '../../utils/logger';
+import { finishCrawlIfComplete, listPageOf, type CrawlOutcome } from './crawl';
 
 export interface EstateResult {
   httpStatus: number;
@@ -121,7 +122,7 @@ export interface ItemResult {
 
 const countOf = (results: ItemResult[], outcome: ItemOutcome): number => results.filter((r) => r.result === outcome).length;
 
-/** 履歴に1行。⚠️ staffId が null は ② の定時の処理（v2.2.366 要確認への切り替え。maintenance.ts） */
+/** 履歴に1行。⚠️ staffId が null は ② の処理（v2.2.376〜 巡回で売却済みにしたとき。crawl.ts） */
 export const insertHistory = async (
   tx: Tx, listingId: number, changeType: string, priceBefore: number | null, priceAfter: number | null,
   before: Record<string, unknown> | null, after: Record<string, unknown> | null, staffId: number | null, now: string,
@@ -139,7 +140,7 @@ export const insertHistory = async (
  * ⚠️ partial（HOME'S の PR 枠など項目の少ない表示）で既にある物件は、見た日時だけを更新する（項目の比べ・履歴はしない）。
  */
 const upsertListing = async (
-  tx: Tx, site: Site, siteListingId: string, row: CommonRow, staffId: number, now: string, partial: boolean,
+  tx: Tx, site: Site, siteListingId: string, row: CommonRow, staffId: number, now: string, partial: boolean, listKey: string,
 ): Promise<ItemResult> => {
   const [existing] = await tx.query<ExistingRow>(
     `SELECT id, status, ${TRACKED.join(', ')}, price_min, pref, city, town, geo_source FROM estate_listing WHERE site = ? AND site_listing_id = ? FOR UPDATE`,
@@ -149,16 +150,25 @@ const upsertListing = async (
 
   if (existing === undefined) {
     const result = await tx.execute(
-      `INSERT INTO estate_listing (site, site_listing_id, ${COMMON_COLUMNS.join(', ')}, status, first_seen_at, last_seen_at, last_seen_staff_id, updated_at)
-       VALUES (?, ?, ${COMMON_COLUMNS.map(() => '?').join(', ')}, 'active', ?, ?, ?, ?)`,
-      [site, siteListingId, ...values, now, now, staffId, now],
+      `INSERT INTO estate_listing (site, site_listing_id, ${COMMON_COLUMNS.join(', ')}, status, first_seen_at, last_seen_at, last_seen_staff_id, last_list_key, updated_at)
+       VALUES (?, ?, ${COMMON_COLUMNS.map(() => '?').join(', ')}, 'active', ?, ?, ?, ?, ?)`,
+      [site, siteListingId, ...values, now, now, staffId, listKey, now],
     );
     await insertHistory(tx, result.insertId, 'new', null, row.price_min, null, null, staffId, now);
     return { id: siteListingId, result: 'new', priceDown: false };
   }
-  if (partial) {
-    await tx.execute('UPDATE estate_listing SET last_seen_at = ?, last_seen_staff_id = ? WHERE id = ?', [now, staffId, existing.id]);
+  // ⚠️ v2.2.376 売却済みの物件は partial でも販売中に戻す（一覧に出てきたので）。項目の比べはしない
+  if (partial && existing.status === 'active') {
+    await tx.execute('UPDATE estate_listing SET last_seen_at = ?, last_seen_staff_id = ?, last_list_key = ? WHERE id = ?', [now, staffId, listKey, existing.id]);
     return { id: siteListingId, result: 'same', priceDown: false };
+  }
+  if (partial) {
+    await insertHistory(tx, existing.id, 'relisted', null, null, { status: existing.status }, { status: 'active' }, staffId, now);
+    await tx.execute(
+      "UPDATE estate_listing SET status = 'active', ended_at = NULL, last_seen_at = ?, last_seen_staff_id = ?, last_list_key = ?, updated_at = ? WHERE id = ?",
+      [now, staffId, listKey, now, existing.id],
+    );
+    return { id: siteListingId, result: 'updated', priceDown: false };
   }
 
   const beforePrice = numOrNull(existing.price_min);
@@ -188,10 +198,10 @@ const upsertListing = async (
     (existing.geo_source === 'detail' && existing.address_raw !== row.address_raw);
   await tx.execute(
     `UPDATE estate_listing SET ${COMMON_COLUMNS.map((c) => `${c} = ?`).join(', ')},
-       status = 'active', last_seen_at = ?, last_seen_staff_id = ?${isUpdated ? ', updated_at = ?' : ''}
+       status = 'active', ended_at = NULL, last_seen_at = ?, last_seen_staff_id = ?, last_list_key = ?${isUpdated ? ', updated_at = ?' : ''}
        ${moved ? ", lat = NULL, lng = NULL, geo_source = 'none', elementary_school = '', elementary_school_key = '', junior_high_school = '', junior_high_school_key = '', school_near_boundary = 0, school_checked_at = NULL" : ''}
      WHERE id = ?`,
-    [...values, now, staffId, ...(isUpdated ? [now] : []), existing.id],
+    [...values, now, staffId, listKey, ...(isUpdated ? [now] : []), existing.id],
   );
   return {
     id: siteListingId,
@@ -204,6 +214,9 @@ export const runEstateImport = async (staff: AuthenticatedStaff, body: unknown):
   const parsed = importSchema.safeParse(body);
   if (!parsed.success) return fail(400, parsed.error.issues[0]?.message ?? '入力が正しくありません。');
   const { site, pageUrl, extVersion, parserVersion } = parsed.data;
+  const lastPage = parsed.data.lastPage ?? null;
+  // v2.2.376 一覧（ページ番号・件数の指定を除いた URL）とページ番号。⚠️ ページ番号は拡張機能に頼らず URL から
+  const { listKey, page } = listPageOf(pageUrl);
 
   let rawItems: unknown;
   try {
@@ -235,13 +248,13 @@ export const runEstateImport = async (staff: AuthenticatedStaff, body: unknown):
       const partial = adapter.isPartial?.(item) ?? false;
       const row = toCommon(site, item, prefHint);
       towns.push({ pref: row.pref, city: row.city, town: row.town });
-      out.push(await upsertListing(tx, site, item.siteListingId, row, staff.id, now, partial));
+      out.push(await upsertListing(tx, site, item.siteListingId, row, staff.id, now, partial, listKey));
     }
     await tx.execute(
       `INSERT INTO estate_import_log
-         (staff_id, site, page_url, item_count, new_count, updated_count, ext_version, parser_version, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [staff.id, site, pageUrl, out.length, countOf(out, 'new'), countOf(out, 'updated'), extVersion, parserVersion, now],
+         (staff_id, site, page_url, list_key, page_no, last_page, item_count, new_count, updated_count, ext_version, parser_version, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [staff.id, site, pageUrl, listKey, page, lastPage, out.length, countOf(out, 'new'), countOf(out, 'updated'), extVersion, parserVersion, now],
     );
     return out;
   });
@@ -253,11 +266,24 @@ export const runEstateImport = async (staff: AuthenticatedStaff, body: unknown):
     logger.error('estate_import: 名寄せの付け直しに失敗しました', error);
   }
 
+  // v2.2.376 最後のページなら、一覧を最後まで見たかを確かめて売却済みを付ける（⚠️ 失敗しても取り込みは成功のまま）
+  let crawl: CrawlOutcome | null = null;
+  if (lastPage !== null && page === lastPage) {
+    try {
+      crawl = await finishCrawlIfComplete(site, listKey, lastPage, staff.id, now);
+      if (crawl.complete) logger.info(`estate_import: 巡回が終わりました ${site} ${listKey}（${crawl.pages} ページ・売却済み ${crawl.sold} 件）`);
+    } catch (error) {
+      logger.error('estate_import: 巡回の終わりの処理に失敗しました', error);
+    }
+  }
+
   return {
     httpStatus: 200,
     body: {
       status: 'success',
       site,
+      page,
+      crawl,
       counts: { received: rawItems.length, skipped, new: countOf(results, 'new'), updated: countOf(results, 'updated'), same: countOf(results, 'same') },
       items: results,
     },
