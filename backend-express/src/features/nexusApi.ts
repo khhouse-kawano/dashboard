@@ -1,9 +1,9 @@
-import { timingSafeEqual } from 'node:crypto';
 import { type Request, type Response, Router } from 'express';
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import type { RowDataPacket } from 'mysql2/promise';
 import { env } from '../config/env';
-import { query } from '../db/pool';
+import { execute, query } from '../db/pool';
+import { hashApiKey } from '../middlewares/apiKeyAuth';
 import { logger } from '../utils/logger';
 
 /**
@@ -12,12 +12,11 @@ import { logger } from '../utils/logger';
  *   GET /api/nexus?列名=値&列名=値…   … 鍵で決まる表の行（SELECT *）を、指定した列の値が一致するものに絞って返す
  *
  * ─────────────────────────────────────────────
- * ⚠️ どの表を読むかは Authorization ヘッダーの鍵で決まる（index.php と同じ）。値は ② VPS の .env.prod：
- *   NEXUS_API_KEY_NEXUS  … 表 nexus（2025/7 の顧客の写し）
- *   NEXUS_API_KEY_STAFF  … 表 staff_list（担当営業）
- *   NEXUS_API_KEY_MASTER … 表 master_data（注文の顧客DB）
- *   ⚠️ 鍵は `Authorization: <鍵>`（index.php と同じ）と `Authorization: Bearer <鍵>` のどちらでも受ける。⚠️ URL（?key=）では受けない。
- *   ⚠️ 未設定の鍵の表は読めない（全部 401。開きっぱなしにしない）。⚠️ 鍵はリポジトリに書かない。
+ * ⚠️ 認証は `Authorization: Bearer <鍵>` だけ（v2.2.375〜）。鍵は ② の CLI（cli/issueNexusKey.ts）で発行し、表 nexus_api_key にはハッシュだけを残す。
+ *   鍵の scope で読む表が決まる（NEXUS_SCOPES：nexus → 表 nexus／staff → staff_list／master → master_data）。
+ *   ⚠️ 無い・無効にした・期限切れの鍵、Bearer の無いヘッダーはすべて 401（理由は返さない。ログにだけ残す）。
+ *   ⚠️ v2.2.374 の環境変数の鍵（NEXUS_API_KEY_*・index.php と同じ固定の値）と、Bearer の無い生の値は v2.2.375 で廃止。
+ *   ⚠️ 鍵はリポジトリ・ログ・応答に出さない。
  * ⚠️ 絞り込み：表の**どの列でも** `?列名=値` で一致する行に絞れる（v2.2.374〜。index.php は決まった列だけだった）。複数は AND。
  *   ⚠️ 列名は実物の列（SHOW COLUMNS。COLUMNS_TTL_MS ごとに読み直す）と照らし、無い列名・空の値は無視する（index.php と同じ）。
  *   ⚠️ そのため列名を書き間違えると、その条件が無いのと同じになる。条件が1つも無ければ index.php と同じく表の全行を返す。
@@ -31,28 +30,33 @@ import { logger } from '../utils/logger';
 const PATH = '/api/nexus';
 const COLUMNS_TTL_MS = 10 * 60_000;
 
-/** 鍵 → 表（⚠️ SQL に直接書くので、この定数以外の表名を入れない） */
-const TABLES = [
-  { table: 'nexus', key: () => env.nexusApiKeys.nexus },
-  { table: 'staff_list', key: () => env.nexusApiKeys.staff },
-  { table: 'master_data', key: () => env.nexusApiKeys.master },
-] as const;
-type Table = (typeof TABLES)[number]['table'];
+/** 鍵の頭の印（ログ・一覧で Nexus の鍵だと分かるように） */
+export const NEXUS_KEY_PREFIX = 'nxk_';
 
-/** ヘッダーの鍵（Bearer は外す） */
-const keyOf = (header: string | undefined): string => (header ?? '').trim().replace(/^Bearer\s+/i, '');
+/** 鍵の scope → 表（⚠️ SQL に直接書くので、この定数以外の表名を入れない） */
+export const NEXUS_SCOPES = { nexus: 'nexus', staff: 'staff_list', master: 'master_data' } as const;
+export type NexusScope = keyof typeof NEXUS_SCOPES;
+type Table = (typeof NEXUS_SCOPES)[NexusScope];
+export const isNexusScope = (v: string): v is NexusScope => Object.prototype.hasOwnProperty.call(NEXUS_SCOPES, v);
 
-const same = (a: string, b: string): boolean => {
-  const x = Buffer.from(a);
-  const y = Buffer.from(b);
-  return x.length === y.length && timingSafeEqual(x, y);
-};
+export const jstNow = (): string => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 19).replace('T', ' ');
 
-/** 鍵に合う表（無ければ null）。⚠️ 未設定（空）の鍵には合わせない */
-const tableOf = (header: string | undefined): Table | null => {
-  const key = keyOf(header);
-  if (key === '') return null;
-  return TABLES.find((t) => t.key() !== '' && same(key, t.key()))?.table ?? null;
+interface KeyRow extends RowDataPacket { id: number; scope: string; key_prefix: string }
+
+/**
+ * ヘッダーの鍵に合う、有効な鍵（無ければ null）。
+ * ⚠️ ハッシュで一意索引から1件引くので、文字列の比べ方の時間差で鍵が漏れることは無い（apiKeyAuth.ts と同じ）。
+ */
+const keyOf = async (header: string | undefined): Promise<{ id: number; table: Table; prefix: string } | null> => {
+  const matched = /^Bearer\s+(\S+)$/i.exec((header ?? '').trim());
+  if (matched === null || !matched[1].startsWith(NEXUS_KEY_PREFIX)) return null;
+  const [row] = await query<KeyRow>(
+    `SELECT id, scope, key_prefix FROM nexus_api_key
+      WHERE key_hash = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?) LIMIT 1`,
+    [hashApiKey(matched[1]), jstNow()],
+  );
+  if (!row || !isNexusScope(row.scope)) return null;
+  return { id: row.id, table: NEXUS_SCOPES[row.scope], prefix: row.key_prefix };
 };
 
 interface ColumnRow extends RowDataPacket { Field: string }
@@ -101,9 +105,6 @@ const cors = (req: Request, res: Response): void => {
 
 export const createNexusApiRouter = (): Router => {
   const router = Router();
-  const missing = TABLES.filter((t) => t.key() === '').map((t) => t.table);
-  if (missing.length > 0) logger.warn(`nexus api: 鍵が未設定のため読めない表 ${missing.join(', ')}（NEXUS_API_KEY_*）`);
-
   router.options(PATH, (req: Request, res: Response) => {
     cors(req, res);
     res.status(204).end();
@@ -112,13 +113,18 @@ export const createNexusApiRouter = (): Router => {
   router.get(PATH, limiter, async (req: Request, res: Response) => {
     cors(req, res);
     res.setHeader('Cache-Control', 'no-store');
-    const table = tableOf(req.get('authorization'));
-    if (table === null) {
-      logger.warn(`nexus api: 鍵が違う・無い ip=${req.ip ?? ''}`);
-      res.status(401).json({ status: 'error', message: '認証エラー' });
-      return;
-    }
+    let table: Table | null = null;
     try {
+      const key = await keyOf(req.get('authorization'));
+      if (key === null) {
+        logger.warn(`nexus api: 鍵が違う・無い・無効・期限切れ ip=${req.ip ?? ''}`);
+        res.status(401).json({ status: 'error', message: '認証エラー' });
+        return;
+      }
+      table = key.table;
+      // 棚卸し用。⚠️ 失敗しても読み込みは止めない
+      execute('UPDATE nexus_api_key SET last_used_at = ? WHERE id = ?', [jstNow(), key.id])
+        .catch((error: unknown) => logger.warn(`nexus api: last_used_at を書けませんでした: ${(error as Error).message}`));
       const columns = await columnsOf(table);
       const conds: string[] = [];
       const params: string[] = [];
@@ -133,10 +139,10 @@ export const createNexusApiRouter = (): Router => {
         `SELECT * FROM \`${table}\`${conds.length > 0 ? ` WHERE ${conds.join(' AND ')}` : ''}`,
         params,
       );
-      logger.info(`nexus api: ${table} ip=${req.ip ?? ''} conds=${conds.length} count=${rows.length}`);
+      logger.info(`nexus api: ${table} key=${key.prefix} ip=${req.ip ?? ''} conds=${conds.length} count=${rows.length}`);
       res.json(rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, toText(v)]))));
     } catch (error) {
-      logger.error(`nexus api: ${table} の読み込みに失敗しました`, error);
+      logger.error(`nexus api: ${table ?? '（鍵の確認）'} の読み込みに失敗しました`, error);
       res.status(500).json({ status: 'error', message: 'データベースエラー' });
     }
   });
