@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { Modal } from 'react-bootstrap';
 import { useGatewayGet } from '../../shared/hooks/useGatewayGet';
 import DataLoading from '../../shared/ui/DataLoading';
-import { CHANGE_LABEL, FIELD_LABEL, STATUS_LABEL, manYen, siteLabel, type EstateHistory } from './estateTypes';
+import { CHANGE_LABEL, FIELD_LABEL, STATUS_LABEL, manYen, siteLabel, type EstateHistory } from '../../shared/estate/estateTypes';
 
 /**
  * 土地情報：1物件の履歴の小窓（v2.2.365）。② estate_price_history（GET）。

@@ -769,6 +769,18 @@ export const MASK_POLICY: Readonly<Record<string, Readonly<Record<string, Method
     'last_seen_at': 'keep',
     'last_seen_staff_id': 'keep',
   },
+  'estate_crawl': {
+    'id': 'keep',
+    'site': 'keep',
+    'list_key': 'keep',
+    'pref': 'keep',
+    'pages': 'keep',
+    'items': 'keep',
+    'sold_count': 'keep',
+    'started_at': 'keep',
+    'finished_at': 'keep',
+    'staff_id': 'keep',
+  },
   'estate_geocode': {
     'address': 'keep',
     'lat': 'keep',
@@ -949,6 +961,8 @@ export const MASK_POLICY: Readonly<Record<string, Readonly<Record<string, Method
     'first_seen_at': 'keep',
     'last_seen_at': 'keep',
     'last_seen_staff_id': 'keep',
+    'last_list_key': 'keep',
+    'ended_at': 'keep',
     'updated_at': 'keep',
   },
   'estate_listing_history': {

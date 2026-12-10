@@ -24,7 +24,8 @@ interface SiteStat {
     site: Site;
     total: number;
     active: number;
-    check: number;
+    /** v2.2.376 売却済み（以前は check 要確認） */
+    ended: number;
     newToday: number;
     priceDownWeek: number;
     pagesToday: number;
@@ -53,7 +54,7 @@ interface ErrorRow {
 interface StatusData {
     status: 'ok';
     staffDays: number;
-    kpi: { active: number; newToday: number; priceDownWeek: number; check: number; errorsWeek: number };
+    kpi: { active: number; newToday: number; priceDownWeek: number; ended: number; errorsWeek: number };
     sites: SiteStat[];
     staff: StaffStat[];
     errors: ErrorRow[];
@@ -140,10 +141,10 @@ const EstateImportStatus = () => {
                 {data && (
                     <>
                         <div className="eis_kpi">
-                            {kpi('掲載中の物件', data.kpi.active)}
+                            {kpi('販売中の物件', data.kpi.active)}
                             {kpi('今日の新着', data.kpi.newToday)}
                             {kpi('この7日の値下げ', data.kpi.priceDownWeek, 'warn')}
-                            {kpi('要確認', data.kpi.check, 'warn')}
+                            {kpi('売却済み', data.kpi.ended)}
                             {kpi('この7日の読み取りエラー', data.kpi.errorsWeek, 'bad')}
                         </div>
 
@@ -154,8 +155,8 @@ const EstateImportStatus = () => {
                                     <tr>
                                         <th className="eis_th">サイト</th>
                                         <th className="eis_th eis_num">物件（全体）</th>
-                                        <th className="eis_th eis_num">掲載中</th>
-                                        <th className="eis_th eis_num">要確認</th>
+                                        <th className="eis_th eis_num">販売中</th>
+                                        <th className="eis_th eis_num">売却済み</th>
                                         <th className="eis_th eis_num">今日の新着</th>
                                         <th className="eis_th eis_num">この7日の値下げ</th>
                                         <th className="eis_th eis_num">今日開かれたページ</th>
@@ -168,7 +169,7 @@ const EstateImportStatus = () => {
                                             <td className="eis_td">{siteLabel(s.site)}</td>
                                             <td className="eis_td eis_num">{s.total.toLocaleString()}</td>
                                             <td className="eis_td eis_num">{s.active.toLocaleString()}</td>
-                                            <td className="eis_td eis_num">{s.check.toLocaleString()}</td>
+                                            <td className="eis_td eis_num">{s.ended.toLocaleString()}</td>
                                             <td className="eis_td eis_num">{s.newToday.toLocaleString()}</td>
                                             <td className="eis_td eis_num">{s.priceDownWeek.toLocaleString()}</td>
                                             <td className="eis_td eis_num">{s.pagesToday.toLocaleString()}</td>

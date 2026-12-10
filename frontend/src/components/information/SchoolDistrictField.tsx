@@ -15,7 +15,7 @@ import { buttonStyle, inputStyle, labelStyle } from '../../utils/informationUtil
  * ─────────────────────────────────────────────
  */
 
-const SCHOOL_KEYS = {
+export const SCHOOL_KEYS = {
     elementary: ['desired_elementary_school1', 'desired_elementary_school2', 'desired_elementary_school3'],
     juniorHigh: ['desired_junior_high_school1', 'desired_junior_high_school2', 'desired_junior_high_school3'],
 } as const;

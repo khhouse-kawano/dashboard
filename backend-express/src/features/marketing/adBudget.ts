@@ -15,6 +15,8 @@ import { shopSql } from '../shop/queries';
  * ─────────────────────────────────────────────
  * 引数：division（order・spec・all）・startMonth・endMonth（'YYYYMM'。marketing_quadrant と同じ）
  * 返す：店舗ごとの 消化広告費・総反響・来場・次アポ・契約（反響日起算）
+ * ⚠️ v2.2.376 昨年の同じ月（例 2026/06〜11 → 2025/06〜11）の消化広告費・契約も base で返す（画面の「基準契約単価」。必要予算はこれで出す）。
+ *   ⚠️ baseMonths は昨年の月。昨年に無かった店舗は base が 0・0（契約 0 件は基準を出せない）。
  * ⚠️ 店舗は marketing_quadrant と同じ（4半期サマリーの店舗。FH は除く）。画面は `事業:店舗` で4象限の行とつなぐ。
  * ⚠️ 数え方は店舗別（shop/ShopOrder.tsx・ShopKaeru.tsx）と同じ：
  *   消化広告費 … 販促費（budget。response_medium = 0・その事業の section）のうち budget_period が期間に入る行の budget_value の合計
@@ -36,7 +38,14 @@ export type AdBudgetShop = {
   interview: number;
   appointment: number;
   contract: number;
+  /** v2.2.376 昨年の同じ月の消化広告費・契約（反響日起算） */
+  base: { adSpend: number; contract: number };
 };
+
+type ShopCounts = Omit<AdBudgetShop, 'base'>;
+
+/** 'YYYY/MM' の1年前 */
+const lastYearMonth = (m: string): string => `${Number(m.slice(0, 4)) - 1}${m.slice(4)}`;
 
 const DIVISIONS: Record<string, InquiryDivision[]> = { order: ['order'], spec: ['spec'], all: ['order', 'spec'] };
 /** 反響日の列（shop/queries.ts の register と同じ列） */
@@ -47,7 +56,7 @@ const str = (v: unknown): string => (v === null || v === undefined ? '' : String
 
 const shopsOfDivision = async (
   division: InquiryDivision, slashMonths: string[], shopList: { shop: string; section: string; division: string }[], sections: { name: string; division: string }[],
-): Promise<AdBudgetShop[]> => {
+): Promise<ShopCounts[]> => {
   const scopes = buildScopes(division as QsDivision, shopList, sections).filter((sc) => sc.kind === 'shop');
   const sql = shopSql(division);
   const period = periodOf(slashMonths[0], slashMonths[slashMonths.length - 1]);
@@ -77,9 +86,19 @@ export const runMarketingAdBudget = async (body: Record<string, unknown>): Promi
   const [shopRows, sectionRows] = await Promise.all([query<DynamicRow>(SHOP_SQL), query<DynamicRow>(SECTION_SQL)]);
   const shopList = shopRows.map((r) => ({ shop: str(r.shop), section: str(r.section), division: str(r.division) }));
   const sections = sectionRows.map((r) => ({ name: str(r.name), division: str(r.division) }));
-  const lists = await Promise.all(divisions.map((d) => shopsOfDivision(d, slashMonths, shopList, sections)));
+  const baseMonths = slashMonths.map(lastYearMonth);
+  const [lists, baseLists] = await Promise.all([
+    Promise.all(divisions.map((d) => shopsOfDivision(d, slashMonths, shopList, sections))),
+    Promise.all(divisions.map((d) => shopsOfDivision(d, baseMonths, shopList, sections))),
+  ]);
+  const baseById = new Map(baseLists.flat().map((s) => [`${s.division}:${s.shop}`, s]));
+  const shops: AdBudgetShop[] = lists.flat().map((s) => {
+    const b = baseById.get(`${s.division}:${s.shop}`);
+    return { ...s, base: { adSpend: b?.adSpend ?? 0, contract: b?.contract ?? 0 } };
+  });
+  const dash = (m: string) => m.replace('/', '-');
   return {
     httpStatus: 200,
-    body: { status: 'ok', division: str(body.division), months: slashMonths.map((m) => m.replace('/', '-')), shops: lists.flat() },
+    body: { status: 'ok', division: str(body.division), months: slashMonths.map(dash), baseMonths: baseMonths.map(dash), shops },
   };
 };
