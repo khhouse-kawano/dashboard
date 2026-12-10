@@ -39,7 +39,13 @@ source: 改修
 - company: 掲載会社
 - lat: 緯度（v2.2.365〜。② features/estateDb/geocode.ts が「都道府県＋市区町村＋町名」から国土地理院の住所検索で付ける。町名が空の物件には付けない）
 - lng: 経度（lat と同じ）
-- geo_source: 経緯度の出どころ（none まだ無い／address 住所から推定＝町の中心／site サイトの値）。取り込みで住所（都道府県・市区町村・町名）が変わると、address の経緯度は消して none に戻す（付け直す）
+- geo_source: 経緯度の出どころ（none まだ無い／address 住所から推定＝町の中心／detail 丁目・番地から推定（v2.2.374〜）／site サイトの値）。取り込みで住所（都道府県・市区町村・町名）が変わると、address の経緯度は消して none に戻す（付け直す）。detail は所在地の表記が変わったら none に戻す。町の中心を付け終わったあと、所在地に丁目・番地の数字がある物件は ② geocode.ts が丁目・番地まで問い合わせ直し、町より細かく当たれば detail にする
+- elementary_school: 小学校区（学校名。v2.2.374〜）。② features/schoolDistrict/assign.ts が経緯度から付ける（区域は school_district）。分からない・データの無い市町村は空
+- elementary_school_key: 小学校区の鍵（school_district.district_key）。土地情報の画面の絞り込み（elementary）に使う
+- junior_high_school: 中学校区（学校名。v2.2.374〜）。小学校区と同じ
+- junior_high_school_key: 中学校区の鍵（school_district.district_key）。絞り込み（junior）に使う
+- school_near_boundary: 1＝学校区が確かでない（要確認）。点が学校区の境目の近く（町の中心は300m・丁目番地は150m以内にほかの学校区）か、同じ町で丁目・番地まで分かった物件の学校区が分かれている町の、町の中心で付けた物件
+- school_checked_at: 学校区を付けた日時（日本時間）。空ならまだ（経緯度・住所が変わったとき、区域を入れ直したときに空に戻る）
 - property_group_id: 名寄せの単位（v2.2.366〜）。同じ土地が複数のサイトに出ているとき、まとめた中でいちばん小さい id（1件だけ・終了・町名が空なら空）。② features/estateDb/group.ts が、サイトが違い・同じ町・土地面積が±1%以内で、番地が同じ（番地が無ければ価格が±3%以内）の物件をまとめる。取り込みのあとその町を、1時間ごとに全体を付け直す
 - status: 状態（active 掲載中／check 要確認／ended 終了）。取り込まれると active に戻る。v2.2.366〜 最後に見た日から14日たち、その後14日以上たってから同じサイト・同じ市区町村のほかの物件が取り込まれていれば、1時間ごとの処理が check にする（ended には自動ではしない）
 - first_seen_at: 初めて取り込んだ日時（日本時間）

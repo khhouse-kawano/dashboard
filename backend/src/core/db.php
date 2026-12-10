@@ -85,6 +85,8 @@ const GET_ALLOWED_REQUESTS = [
     'estate_list', 'estate_map_points', 'estate_price_history',
     // ⚠️ v2.2.366 土地情報DB の巡回リスト（② 専用。直す estate_patrol_save は POST なのでここには入れない）
     'estate_patrol_list',
+    // ⚠️ v2.2.374 学校区（② 専用・ログインしていれば誰でも。所在地・経緯度から学校区／1つの学校区の範囲）
+    'school_district_lookup', 'school_district_shape',
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {

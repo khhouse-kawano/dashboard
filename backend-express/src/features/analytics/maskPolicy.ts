@@ -416,7 +416,7 @@ export const MASK_POLICY: Readonly<Record<string, Readonly<Record<string, Method
     'customer': 'keep',
     'name': 'drop', // 人の名前・家族
     'source': 'keep',
-    'contact': 'drop', // 値にメール・電話が多く入っていた（1426件／1442件）
+    'contact': 'drop', // 値にメール・電話が多く入っていた（1430件／1446件）
     'phone': 'drop', // 連絡先（メール・電話・LINE・郵便番号）
     'mail': 'drop', // 連絡先（メール・電話・LINE・郵便番号）
     'keyInfo': 'drop', // 自由記述・勤め先・URL（個人の値が入ることがある）
@@ -911,7 +911,7 @@ export const MASK_POLICY: Readonly<Record<string, Readonly<Record<string, Method
     'site': 'keep',
     'site_listing_id': 'keep',
     'url': 'keep',
-    'title': 'keep',
+    'title': 'scrub', // 値にメール・電話がまれに入っていた（1件）→ その部分を伏せる
     'property_type_raw': 'keep',
     'property_type': 'keep',
     'price_text': 'keep',
@@ -937,6 +937,12 @@ export const MASK_POLICY: Readonly<Record<string, Readonly<Record<string, Method
     'lat': 'keep',
     'lng': 'keep',
     'geo_source': 'keep',
+    'elementary_school': 'keep',
+    'elementary_school_key': 'keep',
+    'junior_high_school': 'keep',
+    'junior_high_school_key': 'keep',
+    'school_near_boundary': 'keep',
+    'school_checked_at': 'keep',
     'property_group_id': 'keep',
     'status': 'keep',
     'first_seen_at': 'keep',
@@ -970,7 +976,7 @@ export const MASK_POLICY: Readonly<Record<string, Readonly<Record<string, Method
     'id': 'keep',
     'listing_no': 'keep',
     'url': 'keep',
-    'title': 'keep',
+    'title': 'scrub', // 値にメール・電話がまれに入っていた（1件）→ その部分を伏せる
     'price_text': 'keep',
     'address': 'keep',
     'access': 'keep',
@@ -4078,6 +4084,27 @@ export const MASK_POLICY: Readonly<Record<string, Readonly<Record<string, Method
     'updated': 'keep',
     'updated_by': 'keep',
   },
+  'school_district': {
+    'id': 'keep',
+    'kind': 'keep',
+    'district_key': 'keep',
+    'pref_code': 'keep',
+    'lg_code': 'keep',
+    'city_name': 'keep',
+    'school_code': 'keep',
+    'school_name': 'keep',
+    'founder': 'keep',
+    'school_address': 'keep',
+    'caution': 'keep',
+    'lat_min': 'keep',
+    'lat_max': 'keep',
+    'lng_min': 'keep',
+    'lng_max': 'keep',
+    'shape': 'keep',
+    'point_count': 'keep',
+    'data_year': 'keep',
+    'imported_at': 'keep',
+  },
   'section_list': {
     'no': 'keep',
     'division': 'keep',
@@ -4496,8 +4523,8 @@ export const MASK_POLICY: Readonly<Record<string, Readonly<Record<string, Method
     'suumo_magazine_current': 'keep',
     'timestamps_info': 'keep',
     'summary': 'keep',
-    'catch_and_layout': 'drop', // 値にメール・電話が多く入っていた（188件／694件）
-    'trade_company_info': 'drop', // 値にメール・電話が多く入っていた（351件／700件）
+    'catch_and_layout': 'drop', // 値にメール・電話が多く入っていた（191件／699件）
+    'trade_company_info': 'drop', // 値にメール・電話が多く入っていた（351件／705件）
     'internal_info': 'keep',
     'company_code': 'keep',
     'property_type_detail': 'keep',

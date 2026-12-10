@@ -13,6 +13,7 @@ import { startHotleadScheduler } from './features/hotlead/importer';
 import { startInquiryDupScheduler } from './features/inquiryDup/refresh';
 import { startEstateGeocodeScheduler } from './features/estateDb/geocode';
 import { startEstateMaintenanceScheduler } from './features/estateDb/maintenance';
+import { startSchoolDistrictScheduler } from './features/schoolDistrict/assign';
 import { startAccessLogMaintenance } from './features/accessLog';
 import { startAnalyticsScheduler } from './features/analytics/scheduler';
 import { gatewaySummary, logGatewayRoutes } from './gateway';
@@ -66,6 +67,8 @@ const bootstrap = async (): Promise<void> => {
     startEstateGeocodeScheduler();
     // 土地情報DB の手入れ（v2.2.366。1時間ごと：しばらく見かけない物件を要確認に・名寄せの付け直し）
     startEstateMaintenanceScheduler();
+    // 土地情報の物件の学校区（v2.2.374。5分ごと：経緯度から小学校区・中学校区を付ける。区域は cli/importSchoolDistrict.ts で入れる）
+    startSchoolDistrictScheduler();
     // 分析DB（v2.2.370。個人情報を除いた写し。毎晩 ANALYTICS_REBUILD_HOUR 時台に作り直す。環境変数が無ければ何もしない）
     startAnalyticsScheduler();
     // Claudeによる分析（v2.2.217）。再起動で消えた実行中の分析を失敗にする（画面が待ち続けないように）

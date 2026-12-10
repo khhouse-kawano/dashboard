@@ -182,11 +182,14 @@ const upsertListing = async (
 
   const isUpdated = relisted || priceMoved || changed.length > 0;
   // v2.2.365 住所（町名まで）が変わったら、住所から付けた経緯度は付け直す（geocode.ts が拾う）
-  const moved = existing.geo_source === 'address' && (['pref', 'city', 'town'] as const).some((c) => existing[c] !== row[c]);
+  // v2.2.374 丁目・番地から付けた経緯度（detail）は、所在地の表記が変わったら付け直す。学校区も消して付け直す（schoolDistrict/assign.ts）
+  const moved =
+    (existing.geo_source === 'address' && (['pref', 'city', 'town'] as const).some((c) => existing[c] !== row[c])) ||
+    (existing.geo_source === 'detail' && existing.address_raw !== row.address_raw);
   await tx.execute(
     `UPDATE estate_listing SET ${COMMON_COLUMNS.map((c) => `${c} = ?`).join(', ')},
        status = 'active', last_seen_at = ?, last_seen_staff_id = ?${isUpdated ? ', updated_at = ?' : ''}
-       ${moved ? ", lat = NULL, lng = NULL, geo_source = 'none'" : ''}
+       ${moved ? ", lat = NULL, lng = NULL, geo_source = 'none', elementary_school = '', elementary_school_key = '', junior_high_school = '', junior_high_school_key = '', school_near_boundary = 0, school_checked_at = NULL" : ''}
      WHERE id = ?`,
     [...values, now, staffId, ...(isUpdated ? [now] : []), existing.id],
   );

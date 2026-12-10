@@ -7,8 +7,8 @@ import { GoogleMapContext } from '../../context/GoogleMapContext';
 import DataLoading from '../../shared/ui/DataLoading';
 import { portalBadgeEl } from './PortalBadge';
 import {
-    NO_PRICE_COLOR, PRICE_BANDS, priceColor, siteLabel, spanBandOf,
-    type EstateBounds, type EstatePick, type EstatePoint, type EstatePoints, type EstateViewport,
+    GEO_SOURCE_NOTE, NO_PRICE_COLOR, PRICE_BANDS, SCHOOL_KIND_LABEL, priceColor, siteLabel, spanBandOf,
+    type EstateBounds, type EstatePick, type EstatePoint, type EstatePoints, type EstateViewport, type SchoolKind, type SchoolShape,
 } from './estateTypes';
 
 /**
@@ -22,6 +22,7 @@ import {
  *   位置が住所からの推定（町の中心）のピンは点線の枠で薄く出す。選んだ物件は黒い枠。
  * ⚠️ fitBounds を渡すと、その範囲に地図を合わせて onFitted を呼ぶ（条件を変えたとき。呼ぶ側が決める）。
  * ⚠️ ピンを押すと小窓（物件名・価格・坪数・所在地・サイトで開く・選ぶ・履歴）。⚠️ 文字は textContent で入れる（物件名に記号が入っても崩れない）。
+ * ⚠️ v2.2.374 schoolShapes（選んだ学校区の範囲）を多角形で描く（小学校区は青・中学校区は紫）。小窓に学校区を出す。
  * ⚠️ 見た目の接頭辞は emp_。
  * ─────────────────────────────────────────────
  */
@@ -46,6 +47,7 @@ const CSS = `
 .emp_info_title { font-weight: 700; font-size: 13px; display: flex; gap: 6px; align-items: flex-start; }
 .emp_info_sub { color: #6b7280; }
 .emp_info_actions { margin-top: 4px; }
+.emp_swatch.is_school { background: transparent !important; border: 2px solid var(--emp-color); }
 .emp_info_actions a, .emp_info_actions button { color: #1d4ed8; background: none; border: none; padding: 0; margin-right: 12px; font: inherit; cursor: pointer; text-decoration: underline; }
 `;
 
@@ -55,6 +57,8 @@ const INITIAL_ZOOM = 11;
 const FIT_MAX_ZOOM = 16;
 const MAP_ID = '4b6e2e3028fa3ddba1806a73';
 const CLUSTER_COLOR = '#334155';
+/** v2.2.374 学校区の範囲の色 */
+const SCHOOL_COLOR: Record<SchoolKind, string> = { elementary: '#2563eb', junior: '#9333ea' };
 /** 「見えている物件を選ぶ」で一度に選ぶ数 */
 export const PICK_VISIBLE_MAX = 30;
 
@@ -73,6 +77,8 @@ const toViewport = (map: google.maps.Map): EstateViewport | null => {
     return { lat: round(c.lat()), lng: round(c.lng()), zoom: String(band) };
 };
 
+const NO_SHAPES: SchoolShape[] = [];
+
 const toPick = (p: EstatePoint): EstatePick => ({ id: p.id, site: p.site, url: p.url, title: p.title });
 
 type Props = {
@@ -87,13 +93,15 @@ type Props = {
     picked: ReadonlySet<number>;
     onTogglePick: (p: EstatePick) => void;
     onPickMany: (ps: EstatePick[]) => void;
+    /** v2.2.374 選んだ学校区の範囲（描くだけ。地図は動かさない） */
+    schoolShapes?: SchoolShape[];
     /** はじめの中心（⚠️ 一覧から戻ったときに、前に見ていた場所から始める） */
     initialView?: EstateViewport | null;
     height?: number;
 };
 
 const EstateMap: React.FC<Props> = ({
-    data, loading, error, onHistory, onViewport, fitBounds, onFitted, picked, onTogglePick, onPickMany, initialView = null, height = 620,
+    data, loading, error, onHistory, onViewport, fitBounds, onFitted, picked, onTogglePick, onPickMany, schoolShapes = NO_SHAPES, initialView = null, height = 620,
 }) => {
     const { isLoaded } = useContext(GoogleMapContext);
     const mapRef = useRef<google.maps.Map | null>(null);
@@ -143,7 +151,10 @@ const EstateMap: React.FC<Props> = ({
                     };
                     line('', `${p.priceText}${p.tsubo !== null ? `・${p.tsubo}坪` : ''}`);
                     line('emp_info_sub', `${p.address}（${siteLabel(p.site)}）`);
-                    if (p.geoSource === 'address') line('emp_info_sub', '位置は町の中心（住所から推定）');
+                    if (p.elementarySchool !== '' || p.juniorHighSchool !== '') {
+                        line('', `小 ${p.elementarySchool || '-'}・中 ${p.juniorHighSchool || '-'}${p.schoolNearBoundary ? '（要確認）' : ''}`);
+                    }
+                    if (GEO_SOURCE_NOTE[p.geoSource]) line('emp_info_sub', GEO_SOURCE_NOTE[p.geoSource]);
                     const actions = document.createElement('div');
                     actions.className = 'emp_info_actions';
                     const link = document.createElement('a');
@@ -191,6 +202,27 @@ const EstateMap: React.FC<Props> = ({
         })().catch((e) => console.error('土地情報の地図のピンを描けませんでした:', e));
         return () => { cancelled = true; };
     }, [ready, data]);
+
+    // v2.2.374 学校区の範囲を描く（⚠️ 変わったら前の多角形を消して描き直す）
+    useEffect(() => {
+        const map = mapRef.current;
+        if (!ready || !map) return undefined;
+        const polygons = schoolShapes.map((s) => new google.maps.Polygon({
+            map,
+            // ⚠️ 飛び地（多角形が複数）も外周と穴も、輪を全部 paths に並べる
+            paths: s.polygons.flat().map((ring) => {
+                const path: google.maps.LatLngLiteral[] = [];
+                for (let i = 0; i + 1 < ring.length; i += 2) path.push({ lat: ring[i + 1], lng: ring[i] });
+                return path;
+            }),
+            strokeColor: SCHOOL_COLOR[s.kind],
+            strokeWeight: 2,
+            fillColor: SCHOOL_COLOR[s.kind],
+            fillOpacity: 0.06,
+            clickable: false,
+        }));
+        return () => polygons.forEach((p) => p.setMap(null));
+    }, [ready, schoolShapes]);
 
     // 選んだ物件の枠（⚠️ ピンは描き直さず、印だけ付け替える）
     useEffect(() => {
@@ -243,6 +275,12 @@ const EstateMap: React.FC<Props> = ({
                 ))}
                 <span className="emp_legend"><span className="emp_swatch" style={{ background: NO_PRICE_COLOR }} />価格不明</span>
                 <span className="emp_legend"><span className="emp_swatch is_address" />点線は町の中心（住所から推定）</span>
+                {schoolShapes.map((s) => (
+                    <span key={`${s.kind}${s.key}`} className="emp_legend" title={s.caution || undefined}>
+                        <span className="emp_swatch is_school" style={{ ['--emp-color' as string]: SCHOOL_COLOR[s.kind] }} />
+                        {SCHOOL_KIND_LABEL[s.kind]}：{s.name}{s.caution ? '（目安）' : ''}
+                    </span>
+                ))}
                 <button type="button" className="emp_btn" disabled={!data?.bounds} onClick={() => data?.bounds && fitTo(data.bounds)}>条件に合う物件の範囲へ</button>
                 <button type="button" className="emp_btn" disabled={!data || data.points.length === 0} onClick={pickVisible}
                     title={`いま地図に見えている物件を、まとめて開くために選びます（一度に ${PICK_VISIBLE_MAX} 件まで）`}>見えている物件を選ぶ</button>

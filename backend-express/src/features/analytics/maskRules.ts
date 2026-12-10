@@ -81,7 +81,7 @@ export const BUSINESS_TABLES: ReadonlySet<string> = new Set([
   'land_report', 'land_review', 'land_setting', 'land_source', 'land_stock', 'land_target', 'land_vendor',
   'last_click_medium', 'lg_code', 'loan_plan_rate', 'loan_product', 'loan_rate', 'medium_kaeru', 'medium_list', 'medium_resale',
   'menu_item', 'meta_ad_daily', 'meta_ad_items', 'meta_ads', 'ownershouse', 'pg_estate_info', 'population', 'property_db', 'property_list_kaeru',
-  'registered_estate', 'satbase_property', 'satbase_property_flag', 'section_list', 'shop_list', 'shop_list_accounting',
+  'registered_estate', 'satbase_property', 'satbase_property_flag', 'school_district', 'section_list', 'shop_list', 'shop_list_accounting',
   'spreadSheet', 'staff', 'staff_count', 'staff_list', 'staffcontract', 'suumo_property', 'suumo_resale_summary',
   'table_definition', 'tracking_sites', 'trade_area', 'update_log',
 ]);
