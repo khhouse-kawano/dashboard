@@ -41,7 +41,13 @@ const PREF_BY_CODE = (() => {
   return new Map(names.map((n, i) => [String(i + 1).padStart(2, '0'), n]));
 })();
 
-/** 一覧ページの URL → 一覧（ページ番号を除く）とページ番号。URL が読めなければ list_key は空 */
+/**
+ * v2.2.376 一覧の鍵に入れないクエリ：ページ番号（page）と1ページの件数（SUUMO の pc・アットホームの limit）。
+ * ⚠️ 件数を変えても同じ一覧として巡回の記録がつながるように（巡回スクリプトは SUUMO を pc=100 で開く）。
+ */
+const NOT_LIST_PARAMS = new Set(['page', 'pc', 'limit']);
+
+/** 一覧ページの URL → 一覧（ページ番号・件数を除く）とページ番号。URL が読めなければ list_key は空 */
 export const listPageOf = (pageUrl: string): { listKey: string; page: number } => {
   let url: URL;
   try {
@@ -58,7 +64,7 @@ export const listPageOf = (pageUrl: string): { listKey: string; page: number } =
   }
   const queryPage = url.searchParams.get('page');
   if (queryPage !== null && /^\d+$/.test(queryPage)) page = Number(queryPage);
-  const params = [...url.searchParams.entries()].filter(([k]) => k !== 'page').sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  const params = [...url.searchParams.entries()].filter(([k]) => !NOT_LIST_PARAMS.has(k)).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   const query = params.length > 0 ? `?${new URLSearchParams(params).toString()}` : '';
   const listKey = `${url.host}${path}${query}`.slice(0, 255);
   return { listKey, page: page >= 1 && page <= MAX_PAGE ? page : 1 };

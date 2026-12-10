@@ -110,6 +110,8 @@ export interface EstateListRow extends EstateRow {
 /** v2.2.374 学校区の選択肢（count は選んだ市区町村での件数。選んだ学校区が市区町村に無いときは null） */
 export interface SchoolOption { key: string; name: string; count: number | null }
 export type SchoolKind = 'elementary' | 'junior';
+/** v2.2.376 学校区を探したときの候補（② school_district_search） */
+export type SchoolHit = { kind: SchoolKind; key: string; name: string; cityName: string; count: number };
 export const SCHOOL_KIND_LABEL: Record<SchoolKind, string> = { elementary: '小学校区', junior: '中学校区' };
 
 export interface EstateListMeta {

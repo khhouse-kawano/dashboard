@@ -215,7 +215,7 @@ export const runEstateImport = async (staff: AuthenticatedStaff, body: unknown):
   if (!parsed.success) return fail(400, parsed.error.issues[0]?.message ?? '入力が正しくありません。');
   const { site, pageUrl, extVersion, parserVersion } = parsed.data;
   const lastPage = parsed.data.lastPage ?? null;
-  // v2.2.376 一覧（ページ番号を除いた URL）とページ番号。⚠️ ページ番号は拡張機能に頼らず URL から
+  // v2.2.376 一覧（ページ番号・件数の指定を除いた URL）とページ番号。⚠️ ページ番号は拡張機能に頼らず URL から
   const { listKey, page } = listPageOf(pageUrl);
 
   let rawItems: unknown;

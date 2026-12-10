@@ -20,6 +20,7 @@ export const USER_STATE_KEYS = [
   'menu.collapsed', // 左のメニューをアイコンだけにしているか（true / false）
   'menu.width', // 左のメニューの幅（px）
   'columns.estate', // v2.2.367 土地情報の表に出す列（{ 列のキー: 出すか }。書いていない列ははじめの形）
+  'columns.estateWish', // v2.2.376 顧客の編集の土地検索の表に出す列（同じ形）
 ];
 const MAX_BYTES = 16 * 1024;
 

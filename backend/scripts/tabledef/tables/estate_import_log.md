@@ -13,7 +13,7 @@ source: 改修
 - staff_id: 送った社員（staff.id。ページを表示した人）
 - site: サイト（athome アットホーム／suumo SUUMO／homes HOME'S）
 - page_url: 一覧ページの URL
-- list_key: 一覧（v2.2.376〜。page_url からページ番号を除いたもの。estate_listing.last_list_key と同じ形）。② crawl.ts が巡回の終わりを確かめるのに使う
+- list_key: 一覧（v2.2.376〜。page_url からページ番号と1ページの件数の指定（pc・limit）を除いたもの。estate_listing.last_list_key と同じ形）。② crawl.ts が巡回の終わりを確かめるのに使う
 - page_no: ページ番号（v2.2.376〜。page_url から。アットホーム /pageN/、SUUMO・HOME'S ?page=N。無ければ 1）
 - last_page: 拡張機能がページ送りから読んだ最後のページ番号（v2.2.376〜。読めない・古い拡張機能は空）。page_no が last_page の送信を受けたとき、同じ社員の1ページ目から後に 1〜last_page がそろっていれば巡回の終わり（estate_crawl に1行）
 - item_count: 取り込んだ件数（形の合わない物件は数えない）。読み取りエラーの行では読めた件数

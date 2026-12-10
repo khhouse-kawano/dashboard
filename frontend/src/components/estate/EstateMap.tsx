@@ -5,12 +5,12 @@ import { MarkerClusterer } from '@googlemaps/markerclusterer';
 import type { Cluster, Renderer } from '@googlemaps/markerclusterer';
 import { GoogleMapContext } from '../../context/GoogleMapContext';
 import DataLoading from '../../shared/ui/DataLoading';
-import { portalBadgeEl } from './PortalBadge';
+import { portalBadgeEl } from '../../shared/estate/PortalBadge';
 import { monthDay } from '../../shared/format/jstDate';
 import {
     GEO_SOURCE_NOTE, NO_PRICE_COLOR, PRICE_BANDS, SCHOOL_KIND_LABEL, priceColor, siteLabel, spanBandOf,
     type EstateBounds, type EstatePick, type EstatePoint, type EstatePoints, type EstateViewport, type SchoolKind, type SchoolShape,
-} from './estateTypes';
+} from '../../shared/estate/estateTypes';
 
 /**
  * 土地情報の地図（v2.2.365 新規。v2.2.367 で作り替え）。⚠️ 描くだけ。点の読み込み（estate_map_points）は呼ぶ側。

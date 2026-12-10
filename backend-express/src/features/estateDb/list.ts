@@ -13,11 +13,14 @@
  * ⚠️ 価格は price_min（万円）、坪数は land_m2_min × 0.3025 で比べる（幅のある物件は下限で）。価格・面積が未定の物件は、その条件を付けると出ない。
  * ⚠️ 状態の既定は active（掲載中）。'all' で全部。
  * ⚠️ ② だけの表なので、① の予備（POST）は無い。
+ * ⚠️ v2.2.376 顧客の編集の「土地検索」：wishElementary・wishJunior・wishPlace（wish.ts。希望の学校区・建設予定地のどれかに合う土地）。
+ *   これがあるときは「両方に合う」を先に並べる。meta=off で KPI・選択肢を返さない（顧客の編集では使わないため）。
  * ─────────────────────────────────────────────
  */
 import type { RowDataPacket } from 'mysql2/promise';
 import { query, type SqlParam } from '../../db/pool';
 import { SITES } from './sites';
+import { wishMatch } from './wish';
 
 const TSUBO_PER_M2 = 0.3025;
 const TYPES = ['land', 'conditional', 'subdivision', 'other'] as const;
@@ -99,6 +102,8 @@ const buildConds = (p: Record<string, unknown>, a: string): { conds: string[]; p
     const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     params.push(like, like, like, like, like, like);
   }
+  const wish = wishMatch(p, a);
+  if (wish) { conds.push(wish.cond); params.push(...wish.params); }
   return { conds, params };
 };
 
@@ -318,6 +323,8 @@ export const runEstateList = async (body: unknown) => {
   const limit = Math.min(MAX_LIMIT, Math.max(1, Math.floor(num(p.limit) ?? DEFAULT_LIMIT)));
   const column = SORTS[str(p.sort)] ?? SORTS.lastSeen;
   const dir = str(p.dir) === 'asc' ? 'ASC' : 'DESC';
+  const wish = wishMatch(p, 'l');
+  const wishOrder = wish ? `${wish.scoreSql} DESC, ` : '';
 
   const [rows, [count], meta] = await Promise.all([
     query<ListRow>(
@@ -328,12 +335,12 @@ export const runEstateList = async (body: unknown) => {
               (SELECT MAX(h.created_at) FROM estate_listing_history h WHERE h.listing_id = l.id AND h.change_type = 'price_down') AS down_at,
               (SELECT MAX(h.created_at) FROM estate_listing_history h WHERE h.listing_id = l.id AND h.change_type = 'price_up') AS up_at
          FROM estate_listing l ${where}
-        ORDER BY ${column} IS NULL, ${column} ${dir}, l.id DESC
+        ORDER BY ${wishOrder}${column} IS NULL, ${column} ${dir}, l.id DESC
         LIMIT ${limit} OFFSET ${offset}`,
-      params,
+      [...params, ...(wish?.scoreParams ?? [])],
     ),
     query<CountRow>(`SELECT COUNT(*) AS n FROM estate_listing l ${where}`, params),
-    offset === 0 ? listMeta(p) : Promise.resolve(null),
+    offset === 0 && str(p.meta) !== 'off' ? listMeta(p) : Promise.resolve(null),
   ]);
   const siblings = await groupSiblings(rows.map((r) => r.property_group_id));
   return {

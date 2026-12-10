@@ -81,7 +81,7 @@ import { runEstateImport } from '../features/estateDb/import';
 import { runEstateImportStatus, runEstateReportError } from '../features/estateDb/status';
 import { runEstateCrawlStatus } from '../features/estateDb/crawl';
 import { runEstateList, runEstateMapPoints, runEstatePriceHistory } from '../features/estateDb/list';
-import { runSchoolDistrictLookup, runSchoolDistrictShape } from '../features/schoolDistrict/api';
+import { runSchoolDistrictLookup, runSchoolDistrictSearch, runSchoolDistrictShape } from '../features/schoolDistrict/api';
 import { runEstatePatrolList, runEstatePatrolSave } from '../features/estateDb/patrol';
 import { runLandImport } from '../features/landAcquisition/importLegacy';
 import {
@@ -4646,6 +4646,17 @@ register({
   auth: 'staff',
   handler: async (ctx) => {
     const result = await runSchoolDistrictLookup(ctx.body);
+    if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+    return result.body;
+  },
+});
+register({
+  request: 'school_district_search',
+  summary: '学校区: 学校名の一部（q）から学校区を探す（v2.2.376。土地情報の「学校区を探す」。販売中の物件の数つき・最大20件）',
+  phpSource: '（新規。PHP版なし）',
+  auth: 'staff',
+  handler: async (ctx) => {
+    const result = await runSchoolDistrictSearch(ctx.body);
     if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
     return result.body;
   },

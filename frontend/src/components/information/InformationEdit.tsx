@@ -28,7 +28,8 @@ import TableCompetitorPdf from './TableCompetitorPdf';
 import TableShop from './TableShop';
 import TableTextarea from './TableTextarea';
 import TableCheckboxGroup from './TableCheckboxGroup';
-import SchoolDistrictField from './SchoolDistrictField';
+import SchoolDistrictField, { SCHOOL_KEYS } from './SchoolDistrictField';
+import EstateWishSearch, { type EstateWish } from '../../shared/estate/EstateWishSearch';
 import FundingPlan from './FundingPlan';
 import CustomerPageviews from './CustomerPageviews';
 import { useIsSp } from '../../utils/isSp';
@@ -211,6 +212,20 @@ const InformationEdit = ({ id, token, onClose, authority }: Props) => {
     });
     const [interviewer, setInterviewer] = useState('');
     const [familyModalShow, setFamilyMShow] = useState(false);
+    /**
+     * v2.2.376 「土地検索」で出した希望に合う土地の表（shared/estate/EstateWishSearch.tsx）。key は押すたびに変え、表を作り直す（押した時点の入力で探し直す）。
+     * ⚠️ 別のお客様を開いたら閉じる。
+     */
+    const [wishSearch, setWishSearch] = useState<{ key: number; wish: EstateWish } | null>(null);
+    const customerWish = useMemo<EstateWish>(() => {
+        const values = (keys: readonly string[]) => keys.map(k => (information[k] ?? '').trim()).filter(v => v !== '');
+        return {
+            elementary: values(SCHOOL_KEYS.elementary),
+            junior: values(SCHOOL_KEYS.juniorHigh),
+            place: (information.planned_construction_site ?? '').trim(),
+        };
+    }, [information]);
+    useEffect(() => { setWishSearch(null); }, [information.id]);
     const [sending, setSending] = useState(true);
     const [expand, setExpand] = useState<Expand>({
         interview: false,
@@ -1344,10 +1359,30 @@ const InformationEdit = ({ id, token, onClose, authority }: Props) => {
                             </Table>
                         </div>
                     </div>
+                    {wishSearch && (
+                        <div className="px-3 pb-3">
+                            <EstateWishSearch key={wishSearch.key} wish={wishSearch.wish} onClose={() => setWishSearch(null)} />
+                        </div>
+                    )}
                     <Modal.Footer className="bg-light border-top pb-3 pt-3" style={{ zoom: isSp ? 0.3 : 1 }}>
                         <div className="d-flex justify-content-end w-100 gap-2">
                             {/*
-                              ⚠️ 並びの一番左。指示どおり isSp（スマートフォン）では表示しない。
+                              ⚠️ v2.2.376 並びの一番左。希望の学校区（6つのどれか）か建設予定地が入っているときだけ出す。
+                                押した時点の入力（保存前でも）で、② の estate_list から希望に合う販売中の土地を30件ずつ読み、モーダルの下に表を出す。
+                            */}
+                            {customerWish.elementary.length + customerWish.junior.length > 0 || customerWish.place !== '' ? (
+                                <button
+                                    className="btn btn-outline-success btn-sm rounded-pill px-2 d-flex align-items-center"
+                                    style={footerButtonStyle}
+                                    title="希望の学校区・建設予定地に合う、販売中の土地を探します"
+                                    onClick={() => setWishSearch({ key: Date.now(), wish: customerWish })}
+                                >
+                                    <i className="fa-solid fa-map-location-dot me-1"></i>土地検索
+                                </button>
+                            ) : null}
+
+                            {/*
+                              ⚠️ 並びの一番左（v2.2.376 から「土地検索」の右）。指示どおり isSp（スマートフォン）では表示しない。
                                 別ウインドウで10タブ分の表を扱う画面なので、
                                 スマートフォンでは実用にならない。
                               ⚠️ ボタン自体を出さない（disabled にしない）。

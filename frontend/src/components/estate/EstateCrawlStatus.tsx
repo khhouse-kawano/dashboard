@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { useGatewayGet } from '../../shared/hooks/useGatewayGet';
 import { monthDayTime } from '../../shared/format/jstDate';
-import PortalBadge from './PortalBadge';
-import { siteLabel, type EstateCrawlStatus as CrawlStatusData } from './estateTypes';
+import PortalBadge from '../../shared/estate/PortalBadge';
+import { siteLabel, type EstateCrawlStatus as CrawlStatusData } from '../../shared/estate/estateTypes';
 
 /**
  * 巡回の状況（v2.2.376 新規）。土地情報の画面の上に、一覧（ポータル×エリア）ごとに「最後に1ページ目から最後まで見た日時」を出す。

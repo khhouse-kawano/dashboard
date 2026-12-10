@@ -24,6 +24,7 @@ import { QUADRANTS, RISK_LEVELS, fmtRate, rateOf, totalOf } from './quadrantCalc
  * ⚠️ v2.2.345 危険の表だけ、店舗名の横に危険度の札、店舗の次に「危険度」の列（充足率）を出し、はじめは危険度の高い順（充足率の低い順）に並べる。
  * ⚠️ v2.2.373 表の上の「消化予算」のトグル（表ごと）。入れるたびに ② の GET `marketing_ad_budget` を読み、各行の下に2段目
  *   （消化広告費・反響日起算の各単価・必要予算・過不足。adBudget.ts）を出す。⚠️ 読み込み中は2段目のセルだけが点滅し、表は操作できる。
+ *   ⚠️ v2.2.376 必要予算は 契約目標 × 基準契約単価（昨年の同じ月の契約単価）。契約単価のセルの下に小さく基準を出す。
  *   ⚠️ 2段目は上の行と同じ列にそろえる（総反響の下＝反響単価、来場の下＝来場単価、次アポの下＝次アポ単価、契約の下＝契約単価、契約率の下＝必要予算、目標達成率の下＝過不足）。
  * ─────────────────────────────────────────────
  */
@@ -95,6 +96,9 @@ const Gap = ({ gap }: { gap: number | null }) => (gap === null
     ? <>―</>
     : <span className={gap < 0 ? 'mq_gap_short' : 'mq_gap_over'}>{gap < 0 ? '不足 ' : '余剰 '}{yen(Math.abs(gap))}</span>);
 
+/** 基準契約単価の内訳（昨年の同じ月） */
+const baseText = (v: AdBudgetView): string => `昨年の同じ時期の消化広告費 ${yen(v.base.adSpend)} ÷ 契約 ${v.base.contract.toLocaleString()} 件（反響日起算）`;
+
 /** 2段目の行（店舗の行・合計の行の下） */
 const AdRow = ({ state, isDanger, total = false }: { state: AdState; isDanger: boolean; total?: boolean }) => {
     const count = (n: number, kind: string) => `消化広告費 ÷ ${kind} ${n.toLocaleString()} 件（反響日起算）`;
@@ -111,8 +115,10 @@ const AdRow = ({ state, isDanger, total = false }: { state: AdState; isDanger: b
             <AdCell state={state} label="来場単価" value={v => yen(v.interviewUnit)} title={v => count(v.interview, '来場')} />
             <td className="mq_td mq_ad" />
             <AdCell state={state} label="次アポ単価" value={v => yen(v.appointmentUnit)} title={v => count(v.appointment, '次アポ')} />
-            <AdCell state={state} label="契約単価" value={v => yen(v.contractUnit)} title={v => count(v.contract, '契約')} className="mq_ad_key" />
-            <AdCell state={state} label="必要予算" value={v => yen(v.required)} note={v => `目標 ${v.target.toLocaleString()} 件 × 契約単価`} className="mq_ad_key" />
+            <AdCell state={state} label="契約単価" value={v => yen(v.contractUnit)} note={v => `基準（昨年）${yen(v.baseContractUnit)}`}
+                title={v => `${count(v.contract, '契約')}／基準：${baseText(v)}`} className="mq_ad_key" />
+            <AdCell state={state} label="必要予算" value={v => yen(v.required)} note={v => `目標 ${v.target.toLocaleString()} 件 × 基準契約単価`}
+                title={v => (v.baseContractUnit === null ? '昨年の同じ時期の契約が 0 件のため、基準契約単価・必要予算を出せません' : `基準：${baseText(v)}`)} className="mq_ad_key" />
             <AdCell state={state} label="過不足" value={v => <Gap gap={v.gap} />} title={() => '消化広告費 − 必要予算'} />
         </tr>
     );
@@ -203,7 +209,8 @@ const QuadrantTable: React.FC<Props> = ({ quadrant, rows, showDivision, selected
                     {ad.on && (
                         <div className="mq_ad_note">
                             下の段（消化予算）：消化広告費は店舗別広告費と同じ販促費の合計です。各単価は 消化広告費 ÷ 件数 で、件数は<b>反響日起算</b>（期間に反響があったお客様のうち、その段まで進んだ人。上の段の件数とは数え方が違います）。
-                            必要予算 ＝ 契約目標（予算）× 契約単価、過不足 ＝ 消化広告費 − 必要予算 です。
+                            基準契約単価は<b>昨年の同じ時期</b>（例 2026年6〜11月なら 2025年6〜11月）の 消化広告費 ÷ 契約 です。
+                            必要予算 ＝ 契約目標（予算）× 基準契約単価、過不足 ＝ 消化広告費 − 必要予算 です（昨年の契約が 0 件の店舗は「―」）。
                         </div>
                     )}
                 </>

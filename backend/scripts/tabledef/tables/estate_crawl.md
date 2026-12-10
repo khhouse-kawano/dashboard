@@ -12,7 +12,7 @@ source: 改修
 ## 列
 - id: 連番
 - site: サイト（athome アットホーム／suumo SUUMO／homes HOME'S）
-- list_key: 一覧（一覧ページの URL からページ番号を除いたもの。estate_listing.last_list_key・estate_import_log.list_key と同じ形）
+- list_key: 一覧（一覧ページの URL からページ番号と1ページの件数の指定（SUUMO の pc・アットホームの limit）を除いたもの。estate_listing.last_list_key・estate_import_log.list_key と同じ形）
 - pref: 一覧の都道府県（URL のローマ字、SUUMO は ta の都道府県コードから。分からなければ空）
 - pages: ページの数（最後のページ番号）
 - items: この回に出てきた物件の数（その一覧が最後に出てきた一覧で、1ページ目のあとに確かめた物件）
