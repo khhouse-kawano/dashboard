@@ -41,6 +41,7 @@ export const BACKUP_TABLE_RE = /(_bk|backup|_old|_import$|_349$|^zz\d+_)/;
 export const EXCLUDED_TABLES: Readonly<Record<string, string>> = {
   api_credential: '外部APIの資格情報（暗号文）',
   analysis_api_key: '分析APIのキー',
+  nexus_api_key: 'Nexus の API の鍵（ハッシュ）',
   analysis_query_log: '分析APIの監査ログ（誰が何を引いたか）',
   analysis_report: 'Claude の分析レポート（本文に集計値・名前が入る）',
   analysis_report_view_log: 'レポートの閲覧記録（社員の行動）',

@@ -42,6 +42,7 @@ export const EXCLUDED_TABLE_LIST: Readonly<Record<string, string>> = {
   'master_data_kana_backup_20260925': '退避・旧版のテーブル',
   'master_data_log': '顧客の変更履歴（変更前後の値＝個人情報をそのまま持つ）',
   'master_data_media_bk_20261201': '退避・旧版のテーブル',
+  'nexus_api_key': 'Nexus の API の鍵（ハッシュ）',
   'population_backup_20260827': '退避・旧版のテーブル',
   'realty_practice_logs': 'ロープレ練習の記録',
   'satbase_property_old': '退避・旧版のテーブル',

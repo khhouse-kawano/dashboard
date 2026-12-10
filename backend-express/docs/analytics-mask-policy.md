@@ -2,7 +2,7 @@
 
 ⚠️ 生成物（`backend-express/src/cli/analyticsPolicy.ts`）。ルールは `backend-express/src/features/analytics/maskRules.ts`。v2.2.370〜。
 
-- 写すテーブル 162・写さないテーブル 46
+- 写すテーブル 162・写さないテーブル 47
 - 列：そのまま 3445・写さない 726・代理キー 19・市区町村まで 107・URLの?以降を捨てる 4・メール電話を伏せる 8
 - ⚠️ お客様の情報が入るテーブルの「そのまま」の文字の列も、作り直しのときにメール・電話を伏せる（ID・キー・URL は除く）
 
@@ -44,6 +44,7 @@
 | master_data_kana_backup_20260925 | 退避・旧版のテーブル |
 | master_data_log | 顧客の変更履歴（変更前後の値＝個人情報をそのまま持つ） |
 | master_data_media_bk_20261201 | 退避・旧版のテーブル |
+| nexus_api_key | Nexus の API の鍵（ハッシュ） |
 | population_backup_20260827 | 退避・旧版のテーブル |
 | realty_practice_logs | ロープレ練習の記録 |
 | satbase_property_old | 退避・旧版のテーブル |
