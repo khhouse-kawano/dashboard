@@ -77,6 +77,10 @@ export interface EstateRow {
     buildingCondition: string;
     status: string;
     geoSource: string;
+    /** v2.2.374 小学校区・中学校区（分からなければ ''）と、学校区の境目の近くか */
+    elementarySchool: string;
+    juniorHighSchool: string;
+    schoolNearBoundary: boolean;
     /** v2.2.366 名寄せ（同じ土地の掲載に同じ値。1件だけなら null） */
     groupId: number | null;
     firstSeenAt: string;
@@ -99,10 +103,34 @@ export interface EstateListRow extends EstateRow {
     others: EstateSibling[];
 }
 
+/** v2.2.374 学校区の選択肢（count は選んだ市区町村での件数。選んだ学校区が市区町村に無いときは null） */
+export interface SchoolOption { key: string; name: string; count: number | null }
+export type SchoolKind = 'elementary' | 'junior';
+export const SCHOOL_KIND_LABEL: Record<SchoolKind, string> = { elementary: '小学校区', junior: '中学校区' };
+
 export interface EstateListMeta {
     kpi: { active: number; newToday: number; priceDownWeek: number; check: number };
     cities: { city: string; count: number }[];
+    /** v2.2.374 市区町村を選んだときだけ中身がある */
+    schools: Record<SchoolKind, SchoolOption[]>;
 }
+
+/** v2.2.374 1つの学校区の範囲（② school_district_shape）。polygons は [多角形][輪][経度, 緯度, …] */
+export interface SchoolShape {
+    kind: SchoolKind;
+    key: string;
+    name: string;
+    cityName: string;
+    caution: string;
+    bounds: EstateBounds;
+    polygons: number[][][];
+}
+
+/** v2.2.374 位置の出どころの説明（地図の小窓） */
+export const GEO_SOURCE_NOTE: Record<string, string> = {
+    address: '位置は町の中心（住所から推定）',
+    detail: '位置は丁目・番地から推定',
+};
 
 export interface EstatePoint {
     id: number;
@@ -117,6 +145,10 @@ export interface EstatePoint {
     lat: number;
     lng: number;
     geoSource: string;
+    /** v2.2.374 小学校区・中学校区 */
+    elementarySchool: string;
+    juniorHighSchool: string;
+    schoolNearBoundary: boolean;
 }
 export interface EstateBounds { latMin: number; latMax: number; lngMin: number; lngMax: number }
 export interface EstatePoints {
@@ -169,9 +201,16 @@ export interface EstateFilter {
     q: string;
     /** v2.2.366 同じ土地をまとめるか（'' まとめる＝既定／'off' 掲載ごと） */
     group: string;
+    /** v2.2.374 小学校区・中学校区（学校区の鍵＝学校コード） */
+    elementary: string;
+    junior: string;
 }
-export const FILTER_KEYS: (keyof EstateFilter)[] = ['site', 'city', 'type', 'status', 'priceMin', 'priceMax', 'tsuboMin', 'tsuboMax', 'recent', 'q', 'group'];
-export const EMPTY_FILTER: EstateFilter = { site: '', city: '', type: '', status: '', priceMin: '', priceMax: '', tsuboMin: '', tsuboMax: '', recent: '', q: '', group: '' };
+export const FILTER_KEYS: (keyof EstateFilter)[] = [
+    'site', 'city', 'type', 'status', 'priceMin', 'priceMax', 'tsuboMin', 'tsuboMax', 'recent', 'q', 'group', 'elementary', 'junior',
+];
+export const EMPTY_FILTER: EstateFilter = {
+    site: '', city: '', type: '', status: '', priceMin: '', priceMax: '', tsuboMin: '', tsuboMax: '', recent: '', q: '', group: '', elementary: '', junior: '',
+};
 
 /** 万円の表示（1820 → 1,820万円） */
 export const manYen = (v: number | null): string => (v === null ? '-' : `${v.toLocaleString()}万円`);

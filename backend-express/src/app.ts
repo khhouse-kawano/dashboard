@@ -11,6 +11,7 @@ import { features } from './features';
 import { createTrackingPublicRouter } from './features/tracking/publicRouter';
 import { createTrackingExportRouter } from './features/trackingExport/router';
 import { createKaeruEstateApiRouter } from './features/kaeruEstateApi';
+import { createNexusApiRouter } from './features/nexusApi';
 import { createGatewayRouter } from './gateway';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler';
 import { requestContext } from './middlewares/requestContext';
@@ -83,6 +84,14 @@ export const createApp = (): BuiltApp => {
   //   ⚠️ この2つのパス以外は素通しする（features/kaeruEstateApi.ts）。
   // ---------------------------------------------------------------
   app.use(createKaeruEstateApiRouter());
+
+  // ---------------------------------------------------------------
+  // 1-5. Nexus に顧客・担当営業を渡す API（v2.2.374。GET /api/nexus。① の index.php を移したもの）
+  //
+  //   ⚠️ 鍵（Authorization。NEXUS_API_KEY_*）で読む表が決まる。⚠️ 全体の CORS より前に置く（CORS は Nexus のオリジンだけ）。
+  //   ⚠️ このパス以外は素通しする（features/nexusApi.ts）。
+  // ---------------------------------------------------------------
+  app.use(createNexusApiRouter());
 
   // ---------------------------------------------------------------
   // 2. CORS

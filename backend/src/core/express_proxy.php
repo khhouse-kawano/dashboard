@@ -930,6 +930,8 @@ function expressProxyRequests(): array
         'estate_list', 'estate_map_points', 'estate_price_history',
         // ⚠️ 2026-12-09（v2.2.366）。土地情報DB の巡回リスト（GET・ログインした人／POST・Master）。⚠️ ② だけ
         'estate_patrol_list', 'estate_patrol_save',
+        // ⚠️ 2026-12-10（v2.2.374）。学校区（GET・ログインした人。所在地・経緯度から学校区／1つの学校区の範囲）。⚠️ ② だけ
+        'school_district_lookup', 'school_district_shape',
     ];
 }
 
@@ -1390,6 +1392,8 @@ function expressProxyExclusive(): array
         'estate_list', 'estate_map_points', 'estate_price_history',
         // ⚠️ 2026-12-09（v2.2.366）。土地情報DB の巡回リスト（GET・ログインした人／POST・Master）。⚠️ ② だけ
         'estate_patrol_list', 'estate_patrol_save',
+        // ⚠️ 2026-12-10（v2.2.374）。学校区（GET・ログインした人。所在地・経緯度から学校区／1つの学校区の範囲）。⚠️ ② だけ
+        'school_district_lookup', 'school_district_shape',
     ];
 }
 

@@ -10,8 +10,9 @@ import EstateMap from './EstateMap';
 import EstateTable, { ESTATE_COLUMNS, toPick, type EstateSortKey } from './EstateTable';
 import PortalBadge from './PortalBadge';
 import {
-    EMPTY_FILTER, FILTER_KEYS, RECENT_LABEL, SITE_LABEL, TYPE_LABEL,
+    EMPTY_FILTER, FILTER_KEYS, RECENT_LABEL, SCHOOL_KIND_LABEL, SITE_LABEL, TYPE_LABEL,
     type EstateFilter, type EstateListMeta, type EstateListRow, type EstatePick, type EstatePoints, type EstateSite, type EstateViewport,
+    type SchoolKind, type SchoolShape,
 } from './estateTypes';
 
 /**
@@ -31,6 +32,8 @@ import {
  *   ⚠️ 選んだ物件は、条件を変えても表と地図を切り替えても残る（外すのは「選択を外す」）。一度に開くのは OPEN_MAX 件まで。
  * ⚠️ 条件を変えたら、地図は条件に合う物件の範囲に合わせて動く（fitFrom）。
  * ⚠️ 既定で同じ土地（名寄せ）を1行にまとめ、いちばん安い掲載を出す（「同じ土地をまとめる」を外すと group=off で掲載ごと）。
+ * ⚠️ v2.2.374 学校区（小学校区・中学校区）で絞る。選択肢は市区町村を選んだときだけ（② が件数つきで返す）。市区町村を変えたら学校区の選択は外す。
+ *   ⚠️ 地図では、選んだ学校区の範囲を描く（② school_district_shape）。⚠️ 出典（国土数値情報）と「目安」の注意を下の枠に出す。
  * ⚠️ 見た目は GoogleReview.tsx・EstateImportStatus.tsx に合わせる（接頭辞 edb_）。⚠️ 閉じるボタンは無い（ページ）。
  * ─────────────────────────────────────────────
  */
@@ -93,6 +96,7 @@ const CSS = `
 .edb_pick_td { width: 34px; text-align: center; }
 .edb_row.is_picked > .edb_td { background: #eff6ff; }
 .edb_check { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #374151; height: 31px; cursor: pointer; }
+.edb_school { font-size: 11.5px; white-space: nowrap; }
 @media (max-width: 900px) { .edb_wrap { padding: 12px 16px 16px; } }
 `;
 
@@ -138,6 +142,15 @@ const Estate = () => {
     const info = meta.kpi ? (meta as unknown as EstateListMeta) : null;
     const mapParams = useMemo(() => ({ ...filterParams, ...(viewport ?? {}) }), [filterParams, viewport]);
     const map = useGatewayGet<EstatePoints>('estate_map_points', mapParams, { enabled: view === 'map' && viewport !== null });
+    /** v2.2.374 選んだ学校区の範囲（地図を見ているときだけ読む） */
+    const elementaryShape = useGatewayGet<{ district: SchoolShape }>(
+        'school_district_shape', { kind: 'elementary', key: cond.elementary }, { enabled: view === 'map' && cond.elementary !== '' });
+    const juniorShape = useGatewayGet<{ district: SchoolShape }>(
+        'school_district_shape', { kind: 'junior', key: cond.junior }, { enabled: view === 'map' && cond.junior !== '' });
+    const schoolShapes = useMemo(() => [
+        cond.elementary !== '' ? elementaryShape.data?.district : undefined,
+        cond.junior !== '' ? juniorShape.data?.district : undefined,
+    ].filter((s): s is SchoolShape => s !== undefined), [cond.elementary, cond.junior, elementaryShape.data, juniorShape.data]);
 
     /**
      * 条件を変えたら、そのあとに届いた地図の点の範囲へ地図を合わせる。
@@ -225,6 +238,15 @@ const Estate = () => {
             </select>
         </div>
     );
+    /** v2.2.374 学校区の選択（市区町村を選ぶまでは選べない。URL から開いて選んである学校区は出す） */
+    const schoolSelect = (kind: SchoolKind) => {
+        const options = info?.schools?.[kind] ?? [];
+        return select(
+            kind, SCHOOL_KIND_LABEL[kind],
+            options.map((o) => [o.key, o.count === null ? o.name : `${o.name}（${o.count}）`]),
+            170, filter.city === '' && options.length === 0 ? '市区町村を選ぶと選べます' : 'すべて',
+        );
+    };
     const range = (label: string, minKey: keyof EstateFilter, maxKey: keyof EstateFilter, unit: string) => (
         <div>
             <div className="edb_label">{label}（{unit}）</div>
@@ -258,7 +280,17 @@ const Estate = () => {
 
                 <div className="edb_bar">
                     {select('site', 'サイト', Object.entries(SITE_LABEL), 130)}
-                    {select('city', '市区町村', (info?.cities ?? []).map((c) => [c.city, `${c.city}（${c.count}）`]), 170)}
+                    <div>
+                        <div className="edb_label">市区町村</div>
+                        {/* ⚠️ v2.2.374 市区町村を変えたら学校区の選択は外す（ほかの市の学校区のまま0件にならないように） */}
+                        <select className="form-select form-select-sm" style={{ width: 170 }} value={filter.city} aria-label="市区町村"
+                            onChange={(e) => apply({ city: e.target.value, elementary: '', junior: '' })}>
+                            <option value="">すべて</option>
+                            {(info?.cities ?? []).map((c) => <option key={c.city} value={c.city}>{`${c.city}（${c.count}）`}</option>)}
+                        </select>
+                    </div>
+                    {schoolSelect('elementary')}
+                    {schoolSelect('junior')}
                     {select('type', '区分', Object.entries(TYPE_LABEL), 120)}
                     {range('価格', 'priceMin', 'priceMax', '万円')}
                     {range('坪数', 'tsuboMin', 'tsuboMax', '坪')}
@@ -274,7 +306,7 @@ const Estate = () => {
                         </select>
                     </div>
                     <div>
-                        <div className="edb_label">言葉（物件名・所在地・会社・交通）</div>
+                        <div className="edb_label">言葉（物件名・所在地・会社・交通・学校区）</div>
                         <input type="search" className="form-control form-control-sm" style={{ width: 200 }} value={filter.q} aria-label="言葉"
                             onChange={(e) => setFilter((f) => ({ ...f, q: e.target.value }))} onKeyDown={(e) => { if (e.key === 'Enter') apply(); }} />
                     </div>
@@ -317,7 +349,7 @@ const Estate = () => {
                         data={map.data} loading={map.loading} error={map.error} onHistory={setHistoryId}
                         onViewport={onViewport} initialView={viewport}
                         fitBounds={fitReady ? map.data?.bounds ?? null : null} onFitted={onFitted}
-                        picked={picked} onTogglePick={togglePick} onPickMany={pickMany}
+                        picked={picked} onTogglePick={togglePick} onPickMany={pickMany} schoolShapes={schoolShapes}
                     />
                 )}
 
@@ -337,6 +369,12 @@ const Estate = () => {
                     物件名を押すとポータルの詳しいページが開きます。「新着」「値下げ」の印は直近7日のものです。
                     「同じ土地をまとめる」では、所在地・面積・価格が同じとみられる複数のサイトの掲載を1件にし、いちばん安い掲載を出します（ほかの掲載は「ほかに掲載」の列）。
                     物件を選んで「まとめて開く」を押すと、各ポータルのページを新しいタブで開きます（一度に {OPEN_MAX} 件まで）。
+                </div>
+                <div className="edb_caution">
+                    学校区は、物件の位置（多くは町の中心、分かるものは丁目・番地）から推定した<b>目安</b>です。「町の中心」の印は所在地が町名までの物件で、広い町では違う学校区のことがあります。
+                    「要確認」の印は、学校区の境目の近くか、町の中で学校区が分かれている物件です。
+                    正式な通学区域は、各市区町村の教育委員会で確かめてください。福岡市・北九州市・熊本市・宮崎市・霧島市・糸島市・飯塚市などは学校区のデータが無く、学校区は空になります（姶良市は中学校区だけ）。
+                    出典：国土数値情報（小学校区・中学校区データ 令和5年度）（国土交通省）を加工して作成。
                 </div>
             </div>
 

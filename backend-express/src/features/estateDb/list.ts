@@ -6,7 +6,9 @@
  *   estate_map_points     地図の点（絞り込みは一覧と同じ。経緯度のある物件だけ・軽い形）。v2.2.367〜 地図の中心（lat・lng）と zoom を渡すと、その周りだけ
  *   estate_price_history  1物件の履歴（新着・値下げ・値上げ・再掲載・項目の変化）
  *
- * ⚠️ 絞り込みのキーは画面の URL にも出る（GET 化の決まり）。site・city・type・status・priceMin・priceMax・tsuboMin・tsuboMax・recent・q・group・sort・dir。
+ * ⚠️ 絞り込みのキーは画面の URL にも出る（GET 化の決まり）。site・city・type・status・priceMin・priceMax・tsuboMin・tsuboMax・recent・q・group・elementary・junior・sort・dir。
+ * ⚠️ v2.2.374 学校区：elementary・junior は学校区の鍵（school_district.district_key。学校コード）。物件の学校区は schoolDistrict/assign.ts が付ける。
+ *   学校区の選択肢（schools）は市区町村を選んだときだけ返す（九州全体だと数千校になるため）。言葉（q）は学校名にも当てる。
  * ⚠️ v2.2.366 既定で同じ土地（名寄せ。group.ts）を1行にまとめる（group=off で掲載ごと）。行には同じ土地のほかの掲載（others）を付ける。
  * ⚠️ 価格は price_min（万円）、坪数は land_m2_min × 0.3025 で比べる（幅のある物件は下限で）。価格・面積が未定の物件は、その条件を付けると出ない。
  * ⚠️ 状態の既定は active（掲載中）。'all' で全部。
@@ -88,11 +90,15 @@ const buildConds = (p: Record<string, unknown>, a: string): { conds: string[]; p
     conds.push(`EXISTS (SELECT 1 FROM estate_listing_history h WHERE h.listing_id = ${a}.id AND h.change_type = 'price_down' AND h.created_at >= ?)`);
     params.push(since(recent.days));
   }
+  const elementary = str(p.elementary, 60);
+  if (elementary) { conds.push(`${a}.elementary_school_key = ?`); params.push(elementary); }
+  const junior = str(p.junior, 60);
+  if (junior) { conds.push(`${a}.junior_high_school_key = ?`); params.push(junior); }
   const q = str(p.q, 50);
   if (q) {
-    conds.push(`(${a}.title LIKE ? OR ${a}.address_raw LIKE ? OR ${a}.company LIKE ? OR ${a}.access LIKE ?)`);
+    conds.push(`(${a}.title LIKE ? OR ${a}.address_raw LIKE ? OR ${a}.company LIKE ? OR ${a}.access LIKE ? OR ${a}.elementary_school LIKE ? OR ${a}.junior_high_school LIKE ?)`);
     const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-    params.push(like, like, like, like);
+    params.push(like, like, like, like, like, like);
   }
   return { conds, params };
 };
@@ -140,6 +146,9 @@ interface ListRow extends RowDataPacket {
   building_condition: string;
   status: string;
   geo_source: string;
+  elementary_school: string;
+  junior_high_school: string;
+  school_near_boundary: number;
   property_group_id: number | null;
   first_seen_at: string;
   last_seen_at: string;
@@ -172,6 +181,10 @@ const toRow = (r: ListRow) => ({
   buildingCondition: r.building_condition,
   status: r.status,
   geoSource: r.geo_source,
+  /** v2.2.374 小学校区・中学校区（分からなければ ''）と、境目の近くか */
+  elementarySchool: r.elementary_school,
+  juniorHighSchool: r.junior_high_school,
+  schoolNearBoundary: Number(r.school_near_boundary) === 1,
   groupId: r.property_group_id,
   firstSeenAt: r.first_seen_at,
   lastSeenAt: r.last_seen_at,
@@ -182,6 +195,50 @@ const toRow = (r: ListRow) => ({
 
 interface CountRow extends RowDataPacket { n: number }
 interface CityRow extends RowDataPacket { city: string; n: number }
+interface SchoolRow extends RowDataPacket { k: string; name: string; n: number }
+interface DistrictNameRow extends RowDataPacket { kind: string; district_key: string; school_name: string }
+
+/** v2.2.374 学校区の選択肢の1つ（count は選んだ市区町村での件数。選んだ学校区が市区町村に無いときは null） */
+interface SchoolOption { key: string; name: string; count: number | null }
+const SCHOOL_COLUMNS = {
+  elementary: { key: 'elementary_school_key', name: 'elementary_school' },
+  junior: { key: 'junior_high_school_key', name: 'junior_high_school' },
+} as const;
+
+/**
+ * v2.2.374 学校区の選択肢。市区町村を選んだときだけ、その市区町村の物件（同じ土地のまとめは一覧と同じ）を学校区ごとに数える。
+ * ⚠️ 選んでいる学校区（URL から開いたときなど）が選択肢に無ければ、名前を school_district から引いて足す（選んだ欄が空に見えないように）。
+ */
+const schoolOptions = async (p: Record<string, unknown>, base: Record<string, unknown>) => {
+  const city = str(p.city, 50);
+  const result: Record<keyof typeof SCHOOL_COLUMNS, SchoolOption[]> = { elementary: [], junior: [] };
+  if (city) {
+    const w = buildWhere({ ...base, city });
+    await Promise.all((Object.keys(SCHOOL_COLUMNS) as Array<keyof typeof SCHOOL_COLUMNS>).map(async (kind) => {
+      const c = SCHOOL_COLUMNS[kind];
+      const rows = await query<SchoolRow>(
+        `SELECT l.${c.key} AS k, MAX(l.${c.name}) AS name, COUNT(*) AS n FROM estate_listing l
+           ${andWhere(w.where, `l.${c.key} <> ''`)} GROUP BY l.${c.key} ORDER BY name`,
+        w.params,
+      );
+      result[kind] = rows.map((r) => ({ key: r.k, name: r.name, count: Number(r.n) }));
+    }));
+  }
+  const missing = (Object.keys(SCHOOL_COLUMNS) as Array<keyof typeof SCHOOL_COLUMNS>)
+    .map((kind) => ({ kind, key: str(p[kind], 60) }))
+    .filter((s) => s.key !== '' && !result[s.kind].some((o) => o.key === s.key));
+  if (missing.length > 0) {
+    const names = await query<DistrictNameRow>(
+      `SELECT kind, district_key, school_name FROM school_district WHERE ${missing.map(() => '(kind = ? AND district_key = ?)').join(' OR ')}`,
+      missing.flatMap((s) => [s.kind, s.key]),
+    );
+    for (const s of missing) {
+      const hit = names.find((n) => n.kind === s.kind && n.district_key === s.key);
+      result[s.kind].unshift({ key: s.key, name: hit?.school_name ?? s.key, count: null });
+    }
+  }
+  return result;
+};
 
 /** 絞り込みに合う件数 */
 const countWhere = async (p: Record<string, unknown>): Promise<number> => {
@@ -198,7 +255,7 @@ const countWhere = async (p: Record<string, unknown>): Promise<number> => {
 const listMeta = async (p: Record<string, unknown>) => {
   const base = isGrouped(p) ? {} : { group: 'off' };
   const cityWhere = buildWhere(base);
-  const [active, newToday, priceDownWeek, check, cities] = await Promise.all([
+  const [active, newToday, priceDownWeek, check, cities, schools] = await Promise.all([
     countWhere(base),
     countWhere({ ...base, recent: 'new1' }),
     countWhere({ ...base, recent: 'down7' }),
@@ -207,10 +264,12 @@ const listMeta = async (p: Record<string, unknown>) => {
       `SELECT l.city, COUNT(*) AS n FROM estate_listing l ${andWhere(cityWhere.where, "l.city <> ''")} GROUP BY l.city ORDER BY n DESC, l.city`,
       cityWhere.params,
     ),
+    schoolOptions(p, base),
   ]);
   return {
     kpi: { active, newToday, priceDownWeek, check },
     cities: cities.map((c) => ({ city: c.city, count: Number(c.n) })),
+    schools,
   };
 };
 
@@ -266,7 +325,8 @@ export const runEstateList = async (body: unknown) => {
     query<ListRow>(
       `SELECT l.id, l.site, l.site_listing_id, l.url, l.title, l.property_type, l.price_text, l.price_min, l.land_area_text, l.land_m2_min,
               l.tsubo_price, l.coverage_ratio, l.floor_area_ratio, l.address_raw, l.city, l.town, l.access, l.company,
-              l.building_condition, l.status, l.geo_source, l.property_group_id, l.first_seen_at, l.last_seen_at,
+              l.building_condition, l.status, l.geo_source, l.elementary_school, l.junior_high_school, l.school_near_boundary,
+              l.property_group_id, l.first_seen_at, l.last_seen_at,
               (SELECT MAX(h.created_at) FROM estate_listing_history h WHERE h.listing_id = l.id AND h.change_type = 'price_down') AS down_at,
               (SELECT MAX(h.created_at) FROM estate_listing_history h WHERE h.listing_id = l.id AND h.change_type = 'price_up') AS up_at
          FROM estate_listing l ${where}
@@ -300,6 +360,9 @@ interface PointRow extends RowDataPacket {
   lat: string;
   lng: string;
   geo_source: string;
+  elementary_school: string;
+  junior_high_school: string;
+  school_near_boundary: number;
 }
 interface BoundsRow extends RowDataPacket { n: number; lat_min: string | null; lat_max: string | null; lng_min: string | null; lng_max: string | null }
 
@@ -330,7 +393,8 @@ export const runEstateMapPoints = async (body: unknown) => {
   const max = view ? MAX_POINTS_IN_VIEW : MAX_POINTS;
   const [points, [count], [bounds]] = await Promise.all([
     query<PointRow>(
-      `SELECT l.id, l.site, l.url, l.title, l.price_text, l.price_min, l.land_m2_min, l.address_raw, l.lat, l.lng, l.geo_source
+      `SELECT l.id, l.site, l.url, l.title, l.price_text, l.price_min, l.land_m2_min, l.address_raw, l.lat, l.lng, l.geo_source,
+              l.elementary_school, l.junior_high_school, l.school_near_boundary
          FROM estate_listing l ${pointWhere} ORDER BY l.last_seen_at DESC LIMIT ${max + 1}`,
       pointParams,
     ),
@@ -364,6 +428,9 @@ export const runEstateMapPoints = async (body: unknown) => {
       lat: Number(r.lat),
       lng: Number(r.lng),
       geoSource: r.geo_source,
+      elementarySchool: r.elementary_school,
+      juniorHighSchool: r.junior_high_school,
+      schoolNearBoundary: Number(r.school_near_boundary) === 1,
     })),
   };
 };

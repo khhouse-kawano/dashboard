@@ -12,13 +12,15 @@ import { STATUS_LABEL, TYPE_LABEL, siteLabel, type EstateListRow, type EstatePic
  * ⚠️ 列は COLUMNS（表示する項目のチェックボックスで出し入れ。shared/hooks/useColumnVisibility.ts）。物件と選ぶ欄は外せない。
  * ⚠️ 並べ替えのできる列は sortKey を持つ（② の sort と同じキー）。
  * ⚠️ v2.2.368 初めて見た日・最後に見た日の列は出さない（2026-12-09 の指示）。並びの既定（最後に見た日の新しい順）と URL の sort=lastSeen・firstSeen はそのまま使える。
+ * ⚠️ v2.2.374 学校区の列（小学校区・中学校区）。② schoolDistrict/assign.ts が付けたもの。境目の近く・町の中で分かれている物件は「要確認」、
+ *   町の中心で判定した物件は「町の中心」の印。
  * ⚠️ 見た目の CSS は Estate.tsx の edb_。
  * ─────────────────────────────────────────────
  */
 export type EstateSortKey = 'lastSeen' | 'firstSeen' | 'price' | 'tsubo' | 'tsuboPrice';
 export type EstateColumnKey =
     | 'title' | 'portal' | 'address' | 'access' | 'price' | 'tsubo' | 'landArea' | 'tsuboPrice' | 'ratio'
-    | 'company' | 'condition' | 'status' | 'others' | 'history';
+    | 'school' | 'company' | 'condition' | 'status' | 'others' | 'history';
 
 type EstateColumn = ColumnDef<EstateColumnKey> & { sortKey?: EstateSortKey; num?: boolean; minWidth?: number };
 
@@ -32,6 +34,7 @@ export const ESTATE_COLUMNS: EstateColumn[] = [
     { key: 'landArea', label: '土地面積', hidden: true, num: true },
     { key: 'tsuboPrice', label: '坪単価', sortKey: 'tsuboPrice', num: true },
     { key: 'ratio', label: '建ぺい／容積', num: true },
+    { key: 'school', label: '学校区', minWidth: 130 },
     { key: 'company', label: '掲載会社', minWidth: 140 },
     { key: 'condition', label: '建築条件', hidden: true },
     { key: 'status', label: '状態', hidden: true },
@@ -73,6 +76,20 @@ const cell = (key: EstateColumnKey, r: EstateListRow, onHistory: (id: number) =>
         case 'landArea': return r.landAreaText || '-';
         case 'tsuboPrice': return r.tsuboPrice !== null ? `${r.tsuboPrice.toLocaleString()}万円` : '-';
         case 'ratio': return `${r.coverage ?? '-'}％／${r.floorArea ?? '-'}％`;
+        case 'school':
+            if (r.elementarySchool === '' && r.juniorHighSchool === '') return <span className="edb_sub">-</span>;
+            return (
+                <>
+                    {r.schoolNearBoundary && (
+                        <span className="edb_pill is_check" title="学校区の境目の近くか、町の中で学校区が分かれています。教育委員会の通学区域で確かめてください">要確認</span>
+                    )}
+                    {r.geoSource === 'address' && (
+                        <span className="edb_pill is_type" title="所在地が町名までのため、町の中心の位置で判定しています">町の中心</span>
+                    )}
+                    <div className="edb_school">小 {r.elementarySchool || '-'}</div>
+                    <div className="edb_school">中 {r.juniorHighSchool || '-'}</div>
+                </>
+            );
         case 'company': return r.company;
         case 'condition': return r.buildingCondition || '-';
         case 'status': return STATUS_LABEL[r.status] ?? r.status;
