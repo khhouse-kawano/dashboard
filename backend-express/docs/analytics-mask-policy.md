@@ -2,8 +2,8 @@
 
 ⚠️ 生成物（`backend-express/src/cli/analyticsPolicy.ts`）。ルールは `backend-express/src/features/analytics/maskRules.ts`。v2.2.370〜。
 
-- 写すテーブル 161・写さないテーブル 46
-- 列：そのまま 3422・写さない 726・代理キー 19・市区町村まで 107・URLの?以降を捨てる 4・メール電話を伏せる 6
+- 写すテーブル 162・写さないテーブル 46
+- 列：そのまま 3445・写さない 726・代理キー 19・市区町村まで 107・URLの?以降を捨てる 4・メール電話を伏せる 8
 - ⚠️ お客様の情報が入るテーブルの「そのまま」の文字の列も、作り直しのときにメール・電話を伏せる（ID・キー・URL は除く）
 
 ## 写さないテーブル
@@ -138,7 +138,7 @@
 | brokerage_listings | addr2 | 市区町村まで | 住所は都道府県＋市区町村まで |  |
 | brokerage_listings | addr | 市区町村まで | 住所は都道府県＋市区町村まで |  |
 | brokerage_listings | name | 写さない | 人の名前・家族 |  |
-| brokerage_listings | contact | 写さない | 値にメール・電話が多く入っていた（1426件／1442件） |  |
+| brokerage_listings | contact | 写さない | 値にメール・電話が多く入っていた（1430件／1446件） |  |
 | brokerage_listings | phone | 写さない | 連絡先（メール・電話・LINE・郵便番号） | 電話番号 |
 | brokerage_listings | mail | 写さない | 連絡先（メール・電話・LINE・郵便番号） | メールアドレス |
 | brokerage_listings | keyInfo | 写さない | 自由記述・勤め先・URL（個人の値が入ることがある） | 鍵情報 |
@@ -182,6 +182,8 @@
 | estate_info | note1 | メール・電話を伏せる | 値にメール・電話がまれに入っていた（1件）→ その部分を伏せる |  |
 | estate_info | listing_company_tel | 写さない | 連絡先（メール・電話・LINE・郵便番号） |  |
 | estate_info | permission_fax_id | 写さない | 連絡先（メール・電話・LINE・郵便番号） |  |
+| estate_listing | title | メール・電話を伏せる | 値にメール・電話がまれに入っていた（1件）→ その部分を伏せる | 物件名 |
+| estate_suumo | title | メール・電話を伏せる | 値にメール・電話がまれに入っていた（1件）→ その部分を伏せる | 物件名 |
 | event_db | name | 写さない | 人の名前・家族 | お名前 |
 | event_db | kana | 写さない | 人の名前・家族 | ふりがな |
 | event_db | zip | 写さない | 連絡先（メール・電話・LINE・郵便番号） | 郵便番号 |
@@ -892,8 +894,8 @@
 | suumo_db_resale | free_1 | 写さない | 自由記述・勤め先・URL（個人の値が入ることがある） |  |
 | suumo_db_resale | free_2 | 写さない | 自由記述・勤め先・URL（個人の値が入ることがある） |  |
 | suumo_db_resale | remarks | 写さない | 自由記述・勤め先・URL（個人の値が入ることがある） |  |
-| suumo_resale_summary | catch_and_layout | 写さない | 値にメール・電話が多く入っていた（188件／694件） | ネット用メインキャッチ ネット用サブキャッチ レイアウト キャプション |
-| suumo_resale_summary | trade_company_info | 写さない | 値にメール・電話が多く入っていた（351件／700件） | 取引態様 元付情報 会社情報 |
+| suumo_resale_summary | catch_and_layout | 写さない | 値にメール・電話が多く入っていた（191件／699件） | ネット用メインキャッチ ネット用サブキャッチ レイアウト キャプション |
+| suumo_resale_summary | trade_company_info | 写さない | 値にメール・電話が多く入っていた（351件／705件） | 取引態様 元付情報 会社情報 |
 | townlife_db | name_townlife | 写さない | 人の名前・家族 |  |
 | townlife_db | kana_townlife | 写さない | 人の名前・家族 |  |
 | townlife_db | zip_townlife | 写さない | 連絡先（メール・電話・LINE・郵便番号） |  |

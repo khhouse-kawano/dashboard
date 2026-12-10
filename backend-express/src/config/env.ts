@@ -291,6 +291,24 @@ export const env = {
   kaeruPropertyApiKey: (process.env.KAERU_PROPERTY_API_KEY ?? '').trim(),
 
   /**
+   * Nexus に顧客・担当営業を渡す API（GET /api/nexus。v2.2.374。features/nexusApi.ts。① の index.php を移したもの）の鍵。
+   *
+   * ⚠️ 鍵ごとに読む表が決まる（nexus・staff_list・master_data）。値は index.php と同じものを入れる（Nexus 側は URL を変えるだけ）。
+   * ⚠️ **未設定の鍵の表は読めない**（素通しにしない）。⚠️ requireEnv にはしない（他の機能まで止めないため）。
+   * ⚠️ 設定先は ② VPS の .env.prod のみ。⚠️ **リポジトリに書かないこと。** ⚠️ docker-compose.prod.yml の environment: にも書く。
+   */
+  nexusApiKeys: {
+    nexus: (process.env.NEXUS_API_KEY_NEXUS ?? '').trim(),
+    staff: (process.env.NEXUS_API_KEY_STAFF ?? '').trim(),
+    master: (process.env.NEXUS_API_KEY_MASTER ?? '').trim(),
+  },
+  /** Nexus の画面から読むときに CORS を許すオリジン（カンマ区切り。既定 https://nexus.kh-group.jp） */
+  nexusApiOrigins: (process.env.NEXUS_API_ORIGINS ?? 'https://nexus.kh-group.jp')
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s !== ''),
+
+  /**
    * 「Claudeによる分析」（v2.2.217）が使う Anthropic の API キー。
    *
    * ⚠️ **未設定なら分析を受け付けない**（他の機能は止めないため requireEnv にはしない）。

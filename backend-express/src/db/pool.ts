@@ -101,7 +101,7 @@ export const execute = async (
  * ⚠️⚠️ **使う場所を増やさないこと。**
  *   ⚠️ プリペアドのほうが速く、型も厳密である。
  *   ⚠️ ⚠️ **「64KBを超えうる値を書く」ところだけ**に留める。
- *     ⚠️ 現状は分析レポートのHTML（features/analysis/report.ts）のみ。
+ *     ⚠️ 現状は分析レポートのHTML（features/analysis/report.ts）と、学校区の区域の形（cli/importSchoolDistrict.ts。v2.2.374）のみ。
  *
  * ⚠️ mysql2 を上げたときは ⚠️ **この関数が要らなくなったか確かめること。**
  * ─────────────────────────────────────────────
