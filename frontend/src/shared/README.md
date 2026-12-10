@@ -15,6 +15,7 @@
 | `hooks/useDebounce.ts` | 入力欄の値を、打ち終わって少し待ってから確定させる（`inputValue` は欄に、`debouncedValue` は絞り込み・通信に使う）。1文字ごとに読みに行かない。v2.2.346 で database/useDebounce.ts から移した（あちらは渡し直しているだけ） | 顧客DB（注文・建売・中古・仲介業者・物件）・SatBaseデータベース・仕入案件一覧・業者マスタ |
 | `hooks/useInView.ts` | 要素が画面に見えたら true（一度見えたら true のまま）。スクロールの枠の中なら `root` にその枠を渡す。`active` が false のあいだは見張らない（上の部品の読み込み中など）。見えるまで読み込まないときに使う（v2.2.352〜） | チームサマリーの反響MAP・Meta 広告・市況情報・競合サマリー |
 | `hooks/useColumnVisibility.ts` | 表に出す列をチェックボックスで選ぶ（`ColumnDef` の `hidden` ははじめ出さない・`fixed` は外せない）。選び方は人ごとに user_state の `columns.<画面>` に残す（名前は shared/userState/keys.ts と ② の USER_STATE_KEYS に足す）。選ぶ欄は `ui/ColumnToggle.tsx`（v2.2.367〜） | 土地情報 |
+| `hooks/useToggleGet.ts` | トグルを入れたときだけ ② の GET を送る（入れるたびに読み直す・切ると送らない）。`useGatewayGet` の上に ON／OFF を足したもの。部品が出し直される画面では、ON／OFF を親で覚えて `initial`・`onToggle` で渡す。スイッチの見た目は `ui/ToggleSwitch.tsx`（v2.2.373〜） | マーケティング用（表ごとの消化予算） |
 | `hooks/useSortable.ts` | 見出しを押して表を並べ替える（同じ列でもう一度押すと逆・空は最後・先頭の合計の行を固定できる）。v2.2.344 で teamSummary/teamSummaryRules.ts から移した（あちらは渡し直しているだけ） | チームサマリー・マーケティング用・Meta 広告の表（meta/MetaAdsTable.tsx）・アクセス記録（画面ごと・担当者ごと）・チームサマリーの市況情報 |
 
 ## browser
@@ -60,6 +61,7 @@
 | ファイル | 何をするか | 使っている画面 |
 |---|---|---|
 | `format/ratio.ts` | 歩留まり（○○率）の割り算 `rate`（小数1桁の %。分母0は null）と表示 `percent`（'12.5%'／'—'）・2つをまとめた `pctOf`。⚠️ 丸めの違う古い関数（toFixed だけ・切り上げ・整数）は数字が 0.1 ずれるので、同じ丸めのものだけ置き換える（v2.2.367〜） | 営業別契約率・紹介キャンペーンサマリー・重複反響サマリー |
+| `format/unitPrice.ts` | 単価（広告費 ÷ 件数）`unitPrice`（四捨五入・件数0は null。店舗別広告費の unitPrice と同じ式）と金額の表示 `yen`（'¥1,234'／'―'）（v2.2.373〜） | マーケティング用（消化予算） |
 | `format/mediumLabel.ts` | 反響媒体の「公式LINE」を「ALLGRIT」と表示する（`mediumLabel`）。絞り込みで両方を同じ媒体として比べる（`mediumIncludes`） | 反響一覧（注文・建売・中古）・重複の札・顧客DB（注文・建売・中古）・顧客の編集（反響媒体・商談ステップ）・物件の登録／集計・反響MAP・販促媒体別広告費・店舗別広告費・店舗別反響推移・販促媒体別反響推移（注文・建売）・予算の表・予算の経理・失注一覧・顧客の一覧の小窓・商談記録・重複反響の集計・Claude による分析のグラフ |
 
 ## map
@@ -134,4 +136,5 @@ Meta 広告（自社）の成果（v2.2.355〜）。
 | `ui/TagListInput.tsx` | 言葉を1つずつ「追加」してリストにする入力（候補つき・↑↓と Enter・札の「削除」）。`TagChips` は札を見せるだけ（v2.2.347〜）。`iconOf` で札の頭にアイコン（v2.2.348〜） | カレンダー（イベント内容・社内キャンペーン） |
 | `ui/contentIcons.ts` | イベント内容の言葉 → Font Awesome のアイコン（ギフト・抽選・お菓子・車…。当たらなければ星）。`contentIconOf` を `iconOf` に渡す（v2.2.348〜） | カレンダー（イベント内容・社内キャンペーン） |
 | `ui/SegmentToggle.tsx` | 2〜3択の切り替えボタン（選んでいるのは rk_btn、ほかは rk_btn_ghost。aria-pressed）。操作カードの中に置く（v2.2.344〜） | マーケティング用（相対評価／絶対評価）・チームサマリーの市況情報 |
-| `ui/useOnceStyle.ts` | コンポーネントの CSS を `<head>` に1回だけ入れる（同じ部品を何個も出すとき用） | 上の4つ |
+| `ui/ToggleSwitch.tsx` | 小さい ON／OFF のスイッチ（role="switch"・aria-checked・頭のアイコン・読み込み中の回る印）。表やカードの見出しの横に置く。接頭辞 `tgs_`（useOnceStyle）（v2.2.373〜） | マーケティング用（表ごとの消化予算） |
+| `ui/useOnceStyle.ts` | コンポーネントの CSS を `<head>` に1回だけ入れる（同じ部品を何個も出すとき用） | 上の4つ・ToggleSwitch |

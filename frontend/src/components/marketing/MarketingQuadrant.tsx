@@ -26,7 +26,8 @@ import { DIVISION_LABEL, QUADRANTS, QUADRANT_ORDER, RISK_LEVELS, RISK_LIMITS, RI
  *     ⚠️ 6月に開くと先月は5月なので、前の期の6月〜5月（まるごと1期）になる。
  *   ⚠️ URL にも出す（division・startMonth・endMonth・mode。既定の値は出さない。ほかのパラメータは残す）。
  * ⚠️ v2.2.345 グラフの題を「店舗評価マトリクス」に。危険の店舗は危険度（高・中・低）で点の赤の濃さを変え、カードに内訳を出す（分け方は quadrantCalc.ts の RISK_LIMITS）。
- * ⚠️ 部品は共通（shared/）：操作カード・期間・切り替えボタン・4象限のグラフ・並べ替え。⚠️ BI の画面を足すときも同じ部品で組む。
+ * ⚠️ v2.2.373 表ごとの「消化予算」のトグル（QuadrantTable.tsx・adBudget.ts。② の GET `marketing_ad_budget`）。
+ * ⚠️ 部品は共通（shared/）：操作カード・期間・切り替えボタン・4象限のグラフ・並べ替え・ON／OFF のスイッチ（ToggleSwitch・useToggleGet）。⚠️ BI の画面を足すときも同じ部品で組む。
  * ⚠️ 見た目は GoogleReview（KPI カード・注意書きの枠・表）。CSS はこのファイルの MQ_CSS（mq_ の接頭辞）。
  * ─────────────────────────────────────────────
  */
@@ -83,6 +84,11 @@ const MarketingQuadrant = () => {
     }, [division, period, mode, searchParams, setSearchParams]);
 
     const params = useMemo(() => ({ division, startMonth: toParam(period.start), endMonth: toParam(period.end) }), [division, period]);
+    // v2.2.373 表の「消化予算」（応答が今の条件のものかを見る）
+    const adExpect = useMemo(() => ({ division, first: period.start, last: period.end }), [division, period]);
+    // ⚠️ トグルは表ごと。⚠️ 読み込み中は表を消して出し直すので、ON／OFF はここで覚える（期間・事業部を変えても ON のまま読み直す）
+    const [adOn, setAdOn] = useState<Record<QuadrantId | 'none', boolean>>({ good: false, visit: false, closing: false, danger: false, none: false });
+    const adToggle = (q: QuadrantId | 'none') => ({ adOn: adOn[q], onAdOnChange: (on: boolean) => setAdOn(s => ({ ...s, [q]: on })) });
     const { data: raw, loading, error } = useGatewayGet<QuadrantResponse>('marketing_quadrant', params, { enabled: isMaster });
     // ⚠️ 条件と違う応答（読み込み中の前の条件）は使わない
     const data = raw && raw.division === division && raw.months[0] === period.start && raw.months[raw.months.length - 1] === period.end ? raw : null;
@@ -209,12 +215,12 @@ const MarketingQuadrant = () => {
 
                     <div className="mq_grid">
                         {QUADRANT_ORDER.map(q => (
-                            <QuadrantTable key={q} quadrant={q} rows={byQuadrant[q]} showDivision={division === 'all'} selectedId={selectedId} onSelect={select} linkOf={teamSummaryLink} />
+                            <QuadrantTable key={q} quadrant={q} rows={byQuadrant[q]} showDivision={division === 'all'} selectedId={selectedId} onSelect={select} linkOf={teamSummaryLink} adParams={params} adExpect={adExpect} {...adToggle(q)} />
                         ))}
                     </div>
                     {byQuadrant.none.length > 0 && (
                         <div className="mt-3">
-                            <QuadrantTable quadrant={null} rows={byQuadrant.none} showDivision={division === 'all'} selectedId={selectedId} onSelect={select} linkOf={teamSummaryLink} />
+                            <QuadrantTable quadrant={null} rows={byQuadrant.none} showDivision={division === 'all'} selectedId={selectedId} onSelect={select} linkOf={teamSummaryLink} adParams={params} adExpect={adExpect} {...adToggle('none')} />
                         </div>
                     )}
 
@@ -290,6 +296,21 @@ const MQ_CSS = `
 .mq_row.is_selected > .mq_shop { box-shadow: inset 3px 0 0 #2563eb; }
 
 .mq_note { font-size: 11px; color: #6b7280; line-height: 1.8; margin-top: 10px; }
+
+/* v2.2.373 消化予算の2段目（上の行と同じ列。薄い青の地で上の行とひとまとまりに見せる） */
+.mq_adrow > .mq_td { background: #f8fbff; border-bottom: 1px solid #e5e7eb; padding-top: 3px; padding-bottom: 6px; font-size: 11px; color: #334155; }
+.mq_adrow_total > .mq_td { background: #eef4fc; font-weight: 700; }
+.mq_ad_label { display: block; font-size: 9px; font-weight: 600; color: #64748b; line-height: 1.3; }
+.mq_ad_shop { text-align: left; }
+.mq_ad_key { font-weight: 700; color: #1e3a8a; }
+.mq_ad_error { color: #b91c1c; font-size: 10px; white-space: normal; }
+.mq_gap_short { color: #dc2626; font-weight: 700; }
+.mq_gap_over { color: #16a34a; font-weight: 700; }
+.mq_skel { display: inline-block; width: 64px; height: 10px; border-radius: 4px; vertical-align: middle;
+           background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%); background-size: 200% 100%; animation: mq_shimmer 1.2s linear infinite; }
+@keyframes mq_shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .mq_skel { animation: none; } }
+.mq_ad_note { font-size: 10px; color: #6b7280; line-height: 1.7; padding: 6px 12px 8px; border-top: 1px solid #eef0f3; }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 `;
 
