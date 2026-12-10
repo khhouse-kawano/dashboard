@@ -6,6 +6,7 @@ import type { Cluster, Renderer } from '@googlemaps/markerclusterer';
 import { GoogleMapContext } from '../../context/GoogleMapContext';
 import DataLoading from '../../shared/ui/DataLoading';
 import { portalBadgeEl } from './PortalBadge';
+import { monthDay } from '../../shared/format/jstDate';
 import {
     GEO_SOURCE_NOTE, NO_PRICE_COLOR, PRICE_BANDS, SCHOOL_KIND_LABEL, priceColor, siteLabel, spanBandOf,
     type EstateBounds, type EstatePick, type EstatePoint, type EstatePoints, type EstateViewport, type SchoolKind, type SchoolShape,
@@ -155,6 +156,8 @@ const EstateMap: React.FC<Props> = ({
                         line('', `小 ${p.elementarySchool || '-'}・中 ${p.juniorHighSchool || '-'}${p.schoolNearBoundary ? '（要確認）' : ''}`);
                     }
                     if (GEO_SOURCE_NOTE[p.geoSource]) line('emp_info_sub', GEO_SOURCE_NOTE[p.geoSource]);
+                    // v2.2.376 最後に一覧で確かめた日
+                    line('emp_info_sub', `確認 ${monthDay(p.lastSeenAt)}`);
                     const actions = document.createElement('div');
                     actions.className = 'emp_info_actions';
                     const link = document.createElement('a');

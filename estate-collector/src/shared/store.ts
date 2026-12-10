@@ -2,7 +2,7 @@
  * chrome.storage.local に置く拡張機能の状態。background とポップアップで読む。
  * ⚠️ token はここに置くだけで、ログ・画面には出さない（ポップアップは「ある／ない」だけ見る）。
  */
-import type { Env, ListingItem, Site } from './types';
+import type { CrawlResult, Env, ListingItem, Site } from './types';
 
 /** 1回の送信（一覧ページ1枚分）。送れなかったら queue に貯める */
 export interface Payload {
@@ -12,6 +12,8 @@ export interface Payload {
   extVersion: string;
   parserVersion: string;
   items: ListingItem[];
+  /** v2.2.376 最後のページ番号（読めなければ null。v0.3 までに貯めた送信には無い） */
+  lastPage?: number | null;
 }
 
 export interface Store {
@@ -26,6 +28,8 @@ export interface Store {
   lastSentAt: string | null;
   /** 読み取りエラーを報告したページ（URL → 日付）。同じページは1日1回 */
   reported: Record<string, string>;
+  /** v2.2.376 最後に一覧を最後のページまで見終わった回（② の応答） */
+  lastCrawl: ({ at: string; site: Site; pageUrl: string } & CrawlResult) | null;
 }
 
 const DEFAULTS: Store = {
@@ -37,6 +41,7 @@ const DEFAULTS: Store = {
   health: null,
   lastSentAt: null,
   reported: {},
+  lastCrawl: null,
 };
 
 export const loadStore = async (): Promise<Store> => {

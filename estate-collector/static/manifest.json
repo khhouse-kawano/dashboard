@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "土地情報DB 取り込み",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "社員が開いたポータル（アットホーム・SUUMO・HOME'S）の土地の一覧ページに表示されている物件を、社内の Dashboard（土地情報DB）へ送ります。自動では動きません。",
   "permissions": ["storage"],
   "host_permissions": [

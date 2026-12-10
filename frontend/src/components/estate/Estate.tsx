@@ -5,6 +5,7 @@ import { useColumnVisibility } from '../../shared/hooks/useColumnVisibility';
 import ColumnToggle from '../../shared/ui/ColumnToggle';
 import { openTabs } from '../../shared/browser/openTabs';
 import { useListUrlSync } from '../database/listUrl';
+import EstateCrawlStatus from './EstateCrawlStatus';
 import EstateHistoryModal from './EstateHistoryModal';
 import EstateMap from './EstateMap';
 import EstateTable, { ESTATE_COLUMNS, toPick, type EstateSortKey } from './EstateTable';
@@ -63,7 +64,6 @@ const CSS = `
 .edb_kpi_value { font-size: 20px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .edb_kpi_value.is_new { color: #b91c1c; }
 .edb_kpi_value.is_down { color: #c2410c; }
-.edb_kpi_value.is_check { color: #b45309; }
 .edb_tabs { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .edb_tab { border: 1px solid #d1d5db; background: #fff; color: #374151; border-radius: 999px; padding: 4px 14px; font-size: 12px; font-weight: 700; cursor: pointer; }
 .edb_tab.is_active { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
@@ -85,6 +85,8 @@ const CSS = `
 .edb_pill.is_down { background: #ffedd5; color: #9a3412; }
 .edb_pill.is_up { background: #e0e7ff; color: #3730a3; }
 .edb_pill.is_check { background: #fef3c7; color: #92400e; }
+.edb_seen { font-size: 11px; color: #6b7280; }
+.edb_seen.is_old { color: #c0c4cc; }
 .edb_pill.is_type { background: #f1f5f9; color: #334155; }
 .edb_link { border: none; background: none; padding: 0; color: #1d4ed8; cursor: pointer; font: inherit; white-space: nowrap; }
 .edb_link:hover { text-decoration: underline; }
@@ -266,15 +268,16 @@ const Estate = () => {
             <div className="edb_inner">
                 <div className="edb_note">
                     社員が Chrome の拡張機能「土地情報DB 取り込み」でアットホーム・SUUMO・HOME'S の土地の一覧を見たときに集まった物件です。
-                    見ていないエリア・ページの物件は入りません。
+                    見ていないエリア・ページの物件は入りません。出しているのは販売中の物件だけです（一覧を最後まで見たのに続けて出てこなかった物件は売却済みとして外します）。
                 </div>
+
+                <EstateCrawlStatus />
 
                 {info && (
                     <div className="edb_kpi">
-                        {kpi('掲載中', info.kpi.active, '', {})}
+                        {kpi('販売中', info.kpi.active, '', {})}
                         {kpi('今日の新着', info.kpi.newToday, 'new', { recent: 'new1' })}
                         {kpi('この7日の値下げ', info.kpi.priceDownWeek, 'down', { recent: 'down7' })}
-                        {kpi('要確認', info.kpi.check, 'check', { status: 'check' })}
                     </div>
                 )}
 
@@ -295,16 +298,6 @@ const Estate = () => {
                     {range('価格', 'priceMin', 'priceMax', '万円')}
                     {range('坪数', 'tsuboMin', 'tsuboMax', '坪')}
                     {select('recent', '期間', Object.entries(RECENT_LABEL), 150, '指定なし')}
-                    <div>
-                        <div className="edb_label">状態</div>
-                        <select className="form-select form-select-sm" style={{ width: 110 }} value={filter.status} aria-label="状態"
-                            onChange={(e) => apply({ status: e.target.value })}>
-                            <option value="">掲載中</option>
-                            <option value="check">要確認</option>
-                            <option value="ended">終了</option>
-                            <option value="all">すべて</option>
-                        </select>
-                    </div>
                     <div>
                         <div className="edb_label">言葉（物件名・所在地・会社・交通・学校区）</div>
                         <input type="search" className="form-control form-control-sm" style={{ width: 200 }} value={filter.q} aria-label="言葉"

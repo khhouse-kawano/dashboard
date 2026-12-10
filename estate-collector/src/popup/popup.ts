@@ -2,6 +2,7 @@
  * ポップアップ：ログインの状態・今日送った件数（サイト別）・未送信・最後のエラー・読み取りの状態。
  * ⚠️ token の値は出さない（ある／ないだけ）。⚠️ ページを開くのは人のクリックだけ（Dashboard のログイン画面・巡回リストの一覧ページ）。
  * v2.2.366 巡回リスト（② estate_patrol_list を background が読む）。押した一覧ページを新しいタブで開く（自動では開かない・回らない）。
+ * v2.2.376 最後に一覧を最後のページまで見終わった回（ページ数・売却済みにした件数）。
  */
 import { ENV_LABEL } from '../shared/config';
 import { loadStore, saveStore, todayJst } from '../shared/store';
@@ -85,6 +86,16 @@ const render = async () => {
 
   $('error').replaceChildren(
     store.lastError ? el('span', `${store.lastError.at}　${store.lastError.message}`, 'ng') : el('span', 'なし', 'ok'),
+  );
+
+  const crawl = store.lastCrawl;
+  $('crawl').replaceChildren(
+    ...(crawl === null
+      ? [el('span', 'まだありません（一覧を1ページ目から最後のページまで続けて見ると記録されます）', 'sub')]
+      : [
+          el('div', `${SITE_LABEL[crawl.site]}：${crawl.pages} ページを最後まで見ました・売却済み ${crawl.sold} 件`, 'ok'),
+          el('div', `${crawl.at}　${crawl.pageUrl}`, 'url'),
+        ]),
   );
 
   const health = store.health;

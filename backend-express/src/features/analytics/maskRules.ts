@@ -74,7 +74,7 @@ export const EXCLUDED_TABLES: Readonly<Record<string, string>> = {
 export const BUSINESS_TABLES: ReadonlySet<string> = new Set([
   'achievement', 'athome_summary_db', 'budget', 'building', 'building_yearly', 'call_achievement', 'call_status',
   'column_definition', 'company_achievement', 'competitor_pdf', 'contract_expected', 'contract_goal',
-  'estate_athome', 'estate_geocode', 'estate_homes', 'estate_info', 'estate_listing', 'estate_listing_history', 'estate_patrol', 'estate_suumo',
+  'estate_athome', 'estate_crawl', 'estate_geocode', 'estate_homes', 'estate_info', 'estate_listing', 'estate_listing_history', 'estate_patrol', 'estate_suumo',
   'event_calendar', 'event_form', 'form_list', 'form_table', 'google_ad_clicks', 'google_review', 'guide_article',
   'homes_summary_db', 'house_maker', 'households', 'households_c', 'information', 'internal_campaign', 'introductory',
   'kaeru_building', 'kaeru_estate_property',

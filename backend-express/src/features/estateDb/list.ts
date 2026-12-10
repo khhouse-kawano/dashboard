@@ -6,7 +6,7 @@
  *   estate_map_points     地図の点（絞り込みは一覧と同じ。経緯度のある物件だけ・軽い形）。v2.2.367〜 地図の中心（lat・lng）と zoom を渡すと、その周りだけ
  *   estate_price_history  1物件の履歴（新着・値下げ・値上げ・再掲載・項目の変化）
  *
- * ⚠️ 絞り込みのキーは画面の URL にも出る（GET 化の決まり）。site・city・type・status・priceMin・priceMax・tsuboMin・tsuboMax・recent・q・group・elementary・junior・sort・dir。
+ * ⚠️ 絞り込みのキーは画面の URL にも出る（GET 化の決まり）。site・city・type・priceMin・priceMax・tsuboMin・tsuboMax・recent・q・group・elementary・junior・sort・dir。
  * ⚠️ v2.2.374 学校区：elementary・junior は学校区の鍵（school_district.district_key。学校コード）。物件の学校区は schoolDistrict/assign.ts が付ける。
  *   学校区の選択肢（schools）は市区町村を選んだときだけ返す（九州全体だと数千校になるため）。言葉（q）は学校名にも当てる。
  * ⚠️ v2.2.366 既定で同じ土地（名寄せ。group.ts）を1行にまとめる（group=off で掲載ごと）。行には同じ土地のほかの掲載（others）を付ける。
@@ -21,7 +21,6 @@ import { SITES } from './sites';
 
 const TSUBO_PER_M2 = 0.3025;
 const TYPES = ['land', 'conditional', 'subdivision', 'other'] as const;
-const STATUSES = ['active', 'check', 'ended'] as const;
 /** 期間の絞り込み：新着（初めて見た日）・値下げ（値下げの履歴の日）。⚠️ days 0 は今日（日本時間の0時から。KPI の「今日の新着」と同じ） */
 const RECENT: Record<string, { kind: 'new' | 'down'; days: number }> = {
   new1: { kind: 'new', days: 0 }, new7: { kind: 'new', days: 7 }, new30: { kind: 'new', days: 30 },
@@ -74,8 +73,8 @@ const buildConds = (p: Record<string, unknown>, a: string): { conds: string[]; p
   if (city) { conds.push(`${a}.city = ?`); params.push(city); }
   const type = oneOf(p.type, TYPES);
   if (type) { conds.push(`${a}.property_type = ?`); params.push(type); }
-  const status = str(p.status) === 'all' ? 'all' : oneOf(p.status, STATUSES) || 'active';
-  if (status !== 'all') { conds.push(`${a}.status = ?`); params.push(status); }
+  // v2.2.376 販売中（active）だけ。⚠️ 売却済み（ended）は表にも地図にも出さない（2026-12-10 の指示）。status は受けても使わない
+  conds.push(`${a}.status = 'active'`);
   const priceMin = num(p.priceMin);
   if (priceMin !== null) { conds.push(`${a}.price_min >= ?`); params.push(priceMin); }
   const priceMax = num(p.priceMax);
@@ -249,17 +248,16 @@ const countWhere = async (p: Record<string, unknown>): Promise<number> => {
 
 /**
  * KPI（ほかの絞り込みに関係なく全体）と市区町村の選択肢（掲載中の件数つき）。offset 0 のときだけ。
- * ⚠️ カードを押したときの絞り込み（recent=new1・down7・status=check）と同じ条件で数える（同じ件数になるように）。
+ * ⚠️ カードを押したときの絞り込み（recent=new1・down7）と同じ条件で数える（同じ件数になるように）。
  * ⚠️ v2.2.366 同じ土地をまとめているときは、KPI・市区町村の件数も土地の数。
  */
 const listMeta = async (p: Record<string, unknown>) => {
   const base = isGrouped(p) ? {} : { group: 'off' };
   const cityWhere = buildWhere(base);
-  const [active, newToday, priceDownWeek, check, cities, schools] = await Promise.all([
+  const [active, newToday, priceDownWeek, cities, schools] = await Promise.all([
     countWhere(base),
     countWhere({ ...base, recent: 'new1' }),
     countWhere({ ...base, recent: 'down7' }),
-    countWhere({ ...base, status: 'check' }),
     query<CityRow>(
       `SELECT l.city, COUNT(*) AS n FROM estate_listing l ${andWhere(cityWhere.where, "l.city <> ''")} GROUP BY l.city ORDER BY n DESC, l.city`,
       cityWhere.params,
@@ -267,7 +265,7 @@ const listMeta = async (p: Record<string, unknown>) => {
     schoolOptions(p, base),
   ]);
   return {
-    kpi: { active, newToday, priceDownWeek, check },
+    kpi: { active, newToday, priceDownWeek },
     cities: cities.map((c) => ({ city: c.city, count: Number(c.n) })),
     schools,
   };
@@ -298,7 +296,7 @@ const groupSiblings = async (groupIds: Array<number | null>): Promise<Map<number
   if (ids.length === 0) return map;
   const rows = await query<SiblingRow>(
     `SELECT id, site, url, price_text, price_min, status, property_group_id FROM estate_listing
-      WHERE property_group_id IN (${ids.map(() => '?').join(', ')}) AND status <> 'ended'
+      WHERE property_group_id IN (${ids.map(() => '?').join(', ')}) AND status = 'active'
       ORDER BY price_min IS NULL, price_min, id`,
     ids,
   );
@@ -363,6 +361,7 @@ interface PointRow extends RowDataPacket {
   elementary_school: string;
   junior_high_school: string;
   school_near_boundary: number;
+  last_seen_at: string;
 }
 interface BoundsRow extends RowDataPacket { n: number; lat_min: string | null; lat_max: string | null; lng_min: string | null; lng_max: string | null }
 
@@ -394,7 +393,7 @@ export const runEstateMapPoints = async (body: unknown) => {
   const [points, [count], [bounds]] = await Promise.all([
     query<PointRow>(
       `SELECT l.id, l.site, l.url, l.title, l.price_text, l.price_min, l.land_m2_min, l.address_raw, l.lat, l.lng, l.geo_source,
-              l.elementary_school, l.junior_high_school, l.school_near_boundary
+              l.elementary_school, l.junior_high_school, l.school_near_boundary, l.last_seen_at
          FROM estate_listing l ${pointWhere} ORDER BY l.last_seen_at DESC LIMIT ${max + 1}`,
       pointParams,
     ),
@@ -431,6 +430,8 @@ export const runEstateMapPoints = async (body: unknown) => {
       elementarySchool: r.elementary_school,
       juniorHighSchool: r.junior_high_school,
       schoolNearBoundary: Number(r.school_near_boundary) === 1,
+      /** v2.2.376 最後に一覧で確かめた日時 */
+      lastSeenAt: r.last_seen_at,
     })),
   };
 };

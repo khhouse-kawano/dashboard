@@ -1,6 +1,7 @@
 /**
  * ポータルの一覧ページでだけ動く（manifest の matches で絞る）。表示中のページの DOM を読み、background へ渡す。
  * v2.2.364 ② の応答（物件ごとの new／updated／same）で、各物件に目印を重ねる（marks.ts）。
+ * v2.2.376 ページ送りから読んだ最後のページ番号（lastPage）も一緒に送る（② が巡回の終わりを確かめる）。
  *
  * ⚠️ 絶対に守ること：ページを移動しない・裏で読みに行かない（fetch／XHR／iframe）・自動で再読み込みしない。
  *   ここでするのは「人が開いたページを読む」ことと、目印の見た目を足すことだけ。送るのは background（自社の API だけ）。
@@ -53,7 +54,9 @@ if (parser) {
     if (fresh.length === 0) return;
     fresh.forEach((i) => sent.add(i.siteListingId));
     const forUrl = pageUrl;
-    void send<{ items: ItemResult[] | null }>({ type: 'import', site: parser.site, pageUrl, parserVersion: parser.parserVersion, items: fresh })
+    void send<{ items: ItemResult[] | null }>({
+      type: 'import', site: parser.site, pageUrl, parserVersion: parser.parserVersion, items: fresh, lastPage: result.lastPage ?? null,
+    })
       .then((response) => {
         if (!response?.items || forUrl !== pageUrl) return;
         response.items.forEach((r) => results.set(r.id, r));

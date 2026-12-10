@@ -42,4 +42,6 @@ export const importSchema = z.object({
   extVersion: text(20),
   parserVersion: text(20),
   items: z.string({ message: 'items（JSON の文字列）がありません' }),
+  /** v2.2.376 拡張機能が一覧のページ送りから読んだ最後のページ番号（読めなければ無し。古い拡張機能も無し） */
+  lastPage: z.coerce.number().int().min(1).max(5000).nullable().optional().catch(null),
 });

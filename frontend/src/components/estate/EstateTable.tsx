@@ -3,7 +3,8 @@ import DataLoading from '../../shared/ui/DataLoading';
 import SortableTh from '../../shared/ui/SortableTh';
 import type { ColumnDef } from '../../shared/hooks/useColumnVisibility';
 import PortalBadge from './PortalBadge';
-import { STATUS_LABEL, TYPE_LABEL, siteLabel, type EstateListRow, type EstatePick } from './estateTypes';
+import { hoursSince, monthDay } from '../../shared/format/jstDate';
+import { SEEN_OLD_HOURS, STATUS_LABEL, TYPE_LABEL, siteLabel, type EstateListRow, type EstatePick } from './estateTypes';
 
 /**
  * 土地情報の表（v2.2.367 新規。Estate.tsx から分けた）。⚠️ 描くだけ。読み込み・並べ替え・選ぶのは呼ぶ側。
@@ -11,6 +12,7 @@ import { STATUS_LABEL, TYPE_LABEL, siteLabel, type EstateListRow, type EstatePic
  * ─────────────────────────────────────────────
  * ⚠️ 列は COLUMNS（表示する項目のチェックボックスで出し入れ。shared/hooks/useColumnVisibility.ts）。物件と選ぶ欄は外せない。
  * ⚠️ 並べ替えのできる列は sortKey を持つ（② の sort と同じキー）。
+ * ⚠️ v2.2.376 物件名の下に小さく「確認 12/10」（最後に一覧で確かめた日。SEEN_OLD_HOURS を過ぎたら薄く）。⚠️ 売却済みは表にも地図にも出さない（② が販売中だけ返す。2026-12-10 の指示）。
  * ⚠️ v2.2.368 初めて見た日・最後に見た日の列は出さない（2026-12-09 の指示）。並びの既定（最後に見た日の新しい順）と URL の sort=lastSeen・firstSeen はそのまま使える。
  * ⚠️ v2.2.374 学校区の列（小学校区・中学校区）。② schoolDistrict/assign.ts が付けたもの。境目の近く・町の中で分かれている物件は「要確認」、
  *   町の中心で判定した物件は「町の中心」の印。
@@ -60,12 +62,14 @@ const cell = (key: EstateColumnKey, r: EstateListRow, onHistory: (id: number) =>
                         {isRecent(r.firstSeenAt) && <span className="edb_pill is_new">新着</span>}
                         {isRecent(r.downAt) && <span className="edb_pill is_down">値下げ</span>}
                         {isRecent(r.upAt) && <span className="edb_pill is_up">値上げ</span>}
-                        {r.status !== 'active' && <span className="edb_pill is_check">{STATUS_LABEL[r.status] ?? r.status}</span>}
                         <span className="edb_pill is_type">{TYPE_LABEL[r.propertyType] ?? r.propertyType}</span>
                     </div>
                     <a className="edb_title" href={r.url} target="_blank" rel="noopener noreferrer" title={`${siteLabel(r.site)}で開く`}>
                         {r.title || '（物件名なし）'}
                     </a>
+                    <div className={`edb_seen${(hoursSince(r.lastSeenAt) ?? Infinity) >= SEEN_OLD_HOURS ? ' is_old' : ''}`} title="最後にポータルの一覧で確かめた日">
+                        確認 {monthDay(r.lastSeenAt)}
+                    </div>
                 </>
             );
         case 'portal': return <PortalBadge site={r.site} withLabel />;
