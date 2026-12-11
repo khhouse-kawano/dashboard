@@ -250,6 +250,7 @@ import { INQUIRY_CATEGORIES, MASTER_CATEGORIES, runPrivacyEraseInquiry, runPriva
 import type { AuthenticatedStaff } from '../types/staff';
 import { frequentScreens, heartbeat, listAccessLog, openAccess } from '../features/accessLog';
 import { createSharedReport, getSharedReport, listSharedReports, revokeSharedReport } from '../features/sharedReport';
+import { runAreaLpStats } from '../features/areaLp/stats';
 import type { GatewayContext, GatewayEntry, GatewayKey } from './types';
 import { gatewayKey } from './types';
 
@@ -4633,6 +4634,23 @@ register({
   phpSource: '（新規。PHP版なし）',
   auth: 'staff',
   handler: async () => runEstateCrawlStatus(),
+});
+
+/**
+ * v2.2.377 kh-house.jp のエリア別LP（lp/area/）に出す契約数（features/areaLp/stats.ts）。
+ * ⚠️ auth: 'none' は**意図的**。LP は社外のお客様が開き、api.khg-marketing.info の ② へ直接 POST する（① は通らない）。
+ * ⚠️ 返すのは件数と期間だけ。1時間は同じ結果を返す。
+ */
+register({
+  request: 'area_lp_stats',
+  summary: '【認証なし】エリア別LPの契約数（エリアごとの件数と期間だけ）',
+  phpSource: '（新規。PHP版なし）',
+  auth: 'none',
+  handler: async (ctx) => {
+    const result = await runAreaLpStats(ctx.body as Record<string, unknown>);
+    if (result.httpStatus !== 200) ctx.res.status(result.httpStatus);
+    return result.body;
+  },
 });
 
 /**
