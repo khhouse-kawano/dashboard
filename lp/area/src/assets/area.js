@@ -450,6 +450,10 @@
   // ---------------------------------------------------------------
   var LEAFLET = 'https://unpkg.com/leaflet@1.9.4/dist/';
   var PIN_BASE = 'https://kh-house.jp/wp-content/themes/kokubu';
+  /** ホームページの地図の情報で緯度・経度が入っていない所（住所 → [緯度, 経度]）。v2.2.380 利用者の指示 */
+  var PIN_FIX = {
+    '姶良市脇元491-1': [31.70766348294179, 130.61425539599]
+  };
   var shopsCache = {};
   var loadScript = function (src) {
     return new Promise(function (resolve, reject) {
@@ -541,8 +545,11 @@
     /** 地図の印（緯度・経度・印の絵・吹き出しの中身）にする */
     var toMarkers = function (pins) {
       return pins.map(function (p) {
-        var lat = Number(p.lat), lng = Number(p.lng);
-        if (!isFinite(lat) || !isFinite(lng)) return null;
+        var fix = PIN_FIX[String(p.address || '').trim()];
+        var lat = fix ? fix[0] : Number(p.lat), lng = fix ? fix[1] : Number(p.lng);
+        // ⚠️ 緯度・経度が空（null）だと Number(null) = 0 になり、アフリカの沖に印が立つ。日本の外は出さない
+        if (p.lat === null || p.lng === null) { if (!fix) return null; }
+        if (!isFinite(lat) || !isFinite(lng) || lat < 24 || lat > 46 || lng < 122 || lng > 154) return null;
         var icon = /^\/img\/common\/imgPinMap0[1-4]\.png$/.test(p.icon || '') ? PIN_BASE + p.icon : PIN_BASE + '/img/common/imgPinMap03.png';
         var box = document.createElement('div');
         box.className = 'al-shops__pop';
