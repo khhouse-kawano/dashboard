@@ -5,7 +5,7 @@ business: common
 source: 改修
 ---
 注文住宅（と一部の建売）の契約者一覧。スプレッドシート「受注完工【KHG】」の CSV から取り込む。1行＝1契約者（CSV の1行）。
-取り込みは backend-express/scripts/import-construction-csv.mjs。読むのは市況分析（Market）の「KHGの着工棟数」（① market_construction.php）。
+取り込みは backend-express/scripts/import-construction-csv.mjs。読むのは市況分析（Market）の「KHGの着工棟数」（① market_construction.php）と、kh-house.jp のエリア別LPの契約数（② areaLp/stats.ts の area_lp_stats。v2.2.377。注文・解約でない・事業所が KH〜・建築地の県 pref・契約計上年月日 contractDate で数え、大分の起点は pref の最初の着工月）。
 2026-08-26 に作り直した（backend-express/scripts/sql/2026-08-26_market_construction.sql）。日付列は date 型にし、日付でない値（解約・未定・未入力・工程表無し）は status に逃がしている。
 ⚠️ 建売の着工は物件単位の kaeru_building で数える（契約者一覧には未販売の着工物件が載らないため）。⚠️ 氏名にサロゲートペアがあるので utf8mb4 のまま扱う。
 

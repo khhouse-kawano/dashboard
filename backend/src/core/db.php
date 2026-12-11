@@ -87,6 +87,8 @@ const GET_ALLOWED_REQUESTS = [
     'estate_patrol_list',
     // ⚠️ v2.2.374 学校区（② 専用・ログインしていれば誰でも。所在地・経緯度から学校区／1つの学校区の範囲）
     'school_district_lookup', 'school_district_shape', 'school_district_search',
+    // v2.2.377 エリア別LPの契約数（認証なし）
+    'area_lp_stats',
     // ⚠️ v2.2.376 土地情報DB の巡回の状況（② 専用・ログインしていれば誰でも）
     'estate_crawl_status',
 ];

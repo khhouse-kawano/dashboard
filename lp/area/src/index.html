@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-5HFRLKR');</script>
+<!-- End Google Tag Manager -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!--
+  v2.2.377 エリア別LP（lp/area/。Dashboard のリポジトリで管理）。
+  ⚠️ このファイルは原稿。node lp/area/build.mjs で dist/area/<エリア>/index.html を作り、kh-house.jp/area/ にアップロードする。
+  ⚠️ エリアで変わるのは「ファーストビューの実績（契約数）」と「来場予約で選べる店舗」だけ。ほかは全エリア共通。
+  ⚠️ 20260000【KH共通】エリアターゲティングLP / 20260000_khkyotsu_area_targeting
+  ⚠️ 通知先とサンクスメールはダッシュボードのキャンペーン設定で管理しています。このHTMLには宛先を書かないでください（誰でもソースを読めます）。
+-->
+<title>{{TITLE}}</title>
+<meta name="description" content="{{DESCRIPTION}}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/area.css?v={{BUILD}}">
+</head>
+<body data-area="{{AREA}}">
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-5HFRLKR"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+
+<header class="al-header" id="top">
+  <a class="al-header__logo" href="https://kh-house.jp/" target="_blank" rel="noopener">
+    <img src="https://kh-house.jp/lp/2611_fit/img/logo.webp" alt="国分ハウジング" width="460" height="196">
+  </a>
+  <nav class="al-nav" aria-label="ページ内リンク">
+    <a href="#lineup">豊富なラインナップ</a>
+    <a href="#performance">国分ハウジングの性能</a>
+    <a href="#catalog">資料請求</a>
+    <a href="#reserve" class="al-nav__cta">来場予約する</a>
+  </nav>
+</header>
+
+<main>
+  <!-- ファーストビュー（エリアで変わるのは実績の行だけ） -->
+  <section class="al-fv">
+    <div class="al-fv__photo">
+      <img src="https://kh-house.jp/wp-content/uploads/2026/11/S1A0867-scaled.jpg" alt="国分ハウジングで家を建てたご家族" width="2352" height="1568" fetchpriority="high">
+    </div>
+    <div class="al-fv__body">
+      <p class="al-fv__lead">家族の毎日を、いちばん近くで。</p>
+      <h1 class="al-fv__title"><span>鹿児島・宮崎</span><span>着工棟数<em>No.1</em></span></h1>
+      <p class="al-fv__note">※住宅産業研究所調べ</p>
+      <div class="al-fv__stat" data-stat hidden>
+        <p class="al-fv__statText" data-stat-text></p>
+        <p class="al-fv__statNote" data-stat-note></p>
+      </div>
+      <a class="al-btn al-btn--cta" href="#reserve">モデルハウスの来場予約</a>
+    </div>
+    <img class="al-fv__badge" src="https://kh-house.jp/wp-content/themes/kokubu/img/index/imgHeroLogo.png" alt="鹿児島・宮崎シェアNo.1 国分ハウジンググループ 年間着工棟数 ※2025年度（株）住宅産業研究所調べ" width="230" height="316">
+  </section>
+
+  <!-- 豊富なラインナップ -->
+  <section class="al-sec" id="lineup">
+    <div class="al-wrap">
+      <p class="al-sec__en">LINEUP</p>
+      <h2 class="al-sec__title">豊富なラインナップ</h2>
+      <p class="al-sec__lead">暮らし方に合わせて選べる、3つのスタイル。<br>どれも国分ハウジングの高性能な標準仕様でお届けします。</p>
+      <div class="al-lineup">
+        <article class="al-card">
+          <div class="al-card__img"><img src="https://kh-house.jp/lp/modelhouse_kamimashiki/img/hiraya_ext.webp" alt="平屋の外観" loading="lazy" width="1248" height="466"></div>
+          <div class="al-card__body">
+            <p class="al-card__tag">HIRAYA</p>
+            <h3 class="al-card__title">平屋</h3>
+            <p class="al-card__catch">ワンフロアで完結。将来を見据えた暮らし。</p>
+            <ul class="al-card__points">
+              <li>生活動線・家事動線が効率的</li>
+              <li>家族の気配を近くに感じられる</li>
+              <li>階段のないバリアフリーな住まい</li>
+            </ul>
+            <a class="al-link" href="https://kh-house.jp/hiraya/" target="_blank" rel="noopener">平屋スタイルを見る</a>
+          </div>
+        </article>
+        <article class="al-card">
+          <div class="al-card__img"><img src="https://kh-house.jp/lp/modelhouse_kamimashiki/img/2f_ext.webp" alt="2階建ての外観" loading="lazy" width="1080" height="690"></div>
+          <div class="al-card__body">
+            <p class="al-card__tag">2ND FLOOR</p>
+            <h3 class="al-card__title">2階建て</h3>
+            <p class="al-card__catch">家事ラク×充実した収納のある暮らし。</p>
+            <ul class="al-card__points">
+              <li>家事が効率的になる間取りで時短</li>
+              <li>備え付けの収納でお部屋すっきり</li>
+              <li>家族の時間と自分の時間を両立</li>
+            </ul>
+            <a class="al-link" href="https://kh-house.jp/2ndfloor/" target="_blank" rel="noopener">2階建てスタイルを見る</a>
+          </div>
+        </article>
+        <article class="al-card">
+          <div class="al-card__img"><img src="https://kh-house.jp/lp/2611_fit/img/fv_house.webp" alt="新商品「Fit」の外観" loading="lazy" width="1500" height="682"></div>
+          <div class="al-card__body">
+            <p class="al-card__tag">NEW / Fit</p>
+            <h3 class="al-card__title">Fit</h3>
+            <p class="al-card__catch">価格も性能もちょうどイイ。</p>
+            <p class="al-card__price">新価格 <b>1,380</b>万円（税抜）〜<span>税込1,518万円〜</span></p>
+            <p class="al-card__small">※表記は本体工事費。付帯工事は別となります。</p>
+            <a class="al-link" href="https://kh-house.jp/lp/2611_fit/" target="_blank" rel="noopener">Fit を見る</a>
+          </div>
+        </article>
+      </div>
+      <ul class="al-strip" aria-label="モデルハウスの写真">
+        <li><img src="https://kh-house.jp/lp/modelhouse_kamimashiki/img/hiraya_ldk.webp" alt="平屋のLDK" loading="lazy"></li>
+        <li><img src="https://kh-house.jp/lp/modelhouse_kamimashiki/img/kitchen.webp" alt="キッチン" loading="lazy"></li>
+        <li><img src="https://kh-house.jp/lp/modelhouse_kamimashiki/img/2f_living.webp" alt="吹き抜けのリビング" loading="lazy"></li>
+        <li><img src="https://kh-house.jp/lp/modelhouse_kamimashiki/img/senmen.webp" alt="洗面スペース" loading="lazy"></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 国分ハウジングの性能 -->
+  <section class="al-sec al-sec--tint" id="performance">
+    <div class="al-wrap">
+      <p class="al-sec__en">PERFORMANCE</p>
+      <h2 class="al-sec__title">国分ハウジングの性能</h2>
+      <p class="al-sec__lead">「夏涼しくて冬暖かい」そんな当たり前の住まいを。<br>他社ではオプションになる設備の多くが、標準仕様です。</p>
+      <div class="al-perf">
+        <article class="al-perf__item">
+          <img src="https://kh-house.jp/wp-content/themes/kokubu/img/cost/imgSpec01.jpg" alt="基礎・構造" loading="lazy">
+          <p class="al-perf__no">01</p>
+          <h3>頑丈で安心な基礎・構造</h3>
+          <p>建物範囲全体に鉄筋コンクリートの耐圧盤を構築するベタ基礎。地震や台風の衝撃を効果的に地中へ逃します。基礎断熱も標準です。</p>
+        </article>
+        <article class="al-perf__item">
+          <img src="https://kh-house.jp/wp-content/themes/kokubu/img/cost/imgSpec02.jpg" alt="断熱・遮熱" loading="lazy">
+          <p class="al-perf__no">02</p>
+          <h3>夏冬快適な断熱・遮熱</h3>
+          <p>隙間なく断熱できるウレタン吹付け工法と、赤外線を80％以上反射する遮熱シートで家全体を包み込みます。ZEHレベルの家づくりにも対応します。</p>
+        </article>
+        <article class="al-perf__item">
+          <img src="https://kh-house.jp/wp-content/themes/kokubu/img/cost/imgSpec03.jpg" alt="換気" loading="lazy">
+          <p class="al-perf__no">03</p>
+          <h3>いつでも新鮮な空気</h3>
+          <p>熱交換型第1種24時間換気システム。花粉除去率99.8％、PM2.5除去率98％。室温を保ったまま空気を入れ替えます。</p>
+        </article>
+        <article class="al-perf__item">
+          <img src="https://kh-house.jp/wp-content/themes/kokubu/img/cost/imgSpec04.jpg" alt="設備" loading="lazy">
+          <p class="al-perf__no">04</p>
+          <h3>充実の標準設備</h3>
+          <p>食洗機・浄水器・食器棚、浴室暖房乾燥機、カード・タグキーの玄関、半樹脂窓、エコキュートなど、毎日を快適にする設備が標準です。</p>
+        </article>
+      </div>
+      <div class="al-damper">
+        <div class="al-damper__img"><img src="https://kh-house.jp/wp-content/themes/kokubu/img/damper/damper_img.jpg" alt="Kダンパー" loading="lazy"></div>
+        <div class="al-damper__body">
+          <p class="al-sec__en">K-DAMPER</p>
+          <h3>全棟 耐震等級3相当 × 制震「Kダンパー」</h3>
+          <p>地震に構造の強さで抵抗する「耐震」と、地震のエネルギーを吸収する「制震」を組み合わせ、小さな地震から震度7まで幅広くカバーします。独自開発のフェノール樹脂摩擦材は、169年相当の耐久試験でも劣化しないことが実証され、メンテナンスフリーです。</p>
+          <ul class="al-guarantee">
+            <li><b>60</b>年<span>超長期保証</span></li>
+            <li><b>20</b>年<span>防蟻保証</span></li>
+            <li><b>10</b>年<span>住宅設備延長保証</span></li>
+          </ul>
+          <p class="al-links">
+            <a class="al-link" href="https://kh-house.jp/cost/" target="_blank" rel="noopener">性能・標準設備を詳しく</a>
+            <a class="al-link" href="https://kh-house.jp/damper/" target="_blank" rel="noopener">Kダンパーを詳しく</a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- オーナー様の声（施工実例・お客様インタビュー。kh-house.jp の記事を読み込む） -->
+  <section class="al-sec" id="voice">
+    <div class="al-wrap">
+      <p class="al-sec__en">VOICE</p>
+      <h2 class="al-sec__title">オーナー様の声</h2>
+      <p class="al-sec__lead">国分ハウジングで家を建てたご家族の住まいと、家づくりのお話。<br>写真を押すと記事をご覧いただけます。</p>
+      <div class="al-voice" data-voice>
+        <ul class="al-voice__list" data-voice-list></ul>
+        <p class="al-voice__status" data-voice-status>読み込んでいます…</p>
+        <div class="al-voice__sentinel" data-voice-sentinel></div>
+      </div>
+      <p class="al-voice__more"><button type="button" class="al-btn al-btn--ghost" data-voice-more hidden>もっと見る</button></p>
+    </div>
+  </section>
+
+  <!-- 資料請求 -->
+  <section class="al-sec al-sec--tint" id="catalog">
+    <div class="al-wrap">
+      <p class="al-sec__en">CATALOG</p>
+      <h2 class="al-sec__title">資料請求</h2>
+      <p class="al-sec__lead">お家づくりのヒントやお役立ち情報満載の資料をお届けします。</p>
+      <ul class="al-catalog">
+        <li><img src="https://kh-house.jp/wp-content/uploads/2022/02/catalog_01.jpg" alt="ハウスデザインカタログ" loading="lazy"><p>ハウスデザインカタログ</p></li>
+        <li><img src="https://kh-house.jp/wp-content/uploads/2022/03/土地探しガイドブック.png" alt="失敗しない土地探しガイドブック" loading="lazy"><p>失敗しない土地探しガイドブック</p></li>
+        <li><img src="https://kh-house.jp/wp-content/uploads/2022/03/資金計画ガイドブック.png" alt="計画的な資金計画ガイドブック" loading="lazy"><p>計画的な資金計画ガイドブック</p></li>
+        <li><img src="https://kh-house.jp/wp-content/uploads/2026/09/施工事例集_1-scaled.jpg" alt="施工事例集 VOICE" loading="lazy"><p>施工事例集 -VOICE-</p></li>
+      </ul>
+      <p class="al-center"><a class="al-btn al-btn--dark" href="https://kh-house.jp/contact/" target="_blank" rel="noopener">資料請求はこちら（無料）</a></p>
+    </div>
+  </section>
+
+  <!-- 来場予約（エリアで変わるのは来場希望場所の選択肢だけ） -->
+  <section class="al-sec" id="reserve">
+    <div class="al-wrap al-wrap--narrow">
+      <p class="al-sec__en">RESERVATION</p>
+      <h2 class="al-sec__title">来場予約する</h2>
+      <p class="al-sec__lead">モデルハウスで、国分ハウジングの家づくりを体感してください。</p>
+      <form id="khg-form" class="al-form">
+        <p class="al-field">
+          <label for="f-shop">来場希望場所<em>必須</em></label>
+          <select id="f-shop" name="shop" required>
+            <option value="">選択してください</option>
+            <option value="鹿児島店">鹿児島店</option>
+            <option value="姶良店">姶良店</option>
+            <option value="霧島店">霧島店</option>
+            <option value="薩摩川内店">薩摩川内店</option>
+            <option value="鹿屋店">鹿屋店</option>
+            <option value="出水阿久根店">出水阿久根店</option>
+            <option value="加世田店">加世田店</option>
+            <option value="都城店">都城店</option>
+            <option value="宮崎店">宮崎店</option>
+            <option value="延岡店">延岡店</option>
+            <option value="大分店">大分店</option>
+            <option value="八代店">八代店</option>
+            <option value="熊本店">熊本店</option>
+            <option value="佐賀店">佐賀店</option>
+            <option value="久留米店">久留米店</option>
+          </select>
+        </p>
+        <div class="al-row">
+          <p class="al-field"><label for="f-sei">姓<em>必須</em></label><input id="f-sei" type="text" name="sei" required autocomplete="family-name"></p>
+          <p class="al-field"><label for="f-mei">名<em>必須</em></label><input id="f-mei" type="text" name="mei" required autocomplete="given-name"></p>
+        </div>
+        <div class="al-row">
+          <p class="al-field"><label for="f-seiKana">せい<em>必須</em></label><input id="f-seiKana" type="text" name="seiKana" required></p>
+          <p class="al-field"><label for="f-meiKana">めい<em>必須</em></label><input id="f-meiKana" type="text" name="meiKana" required></p>
+        </div>
+        <p class="al-field"><label for="f-phone">電話番号<em>必須</em></label><input id="f-phone" type="tel" name="phone" required autocomplete="tel"></p>
+        <p class="al-field"><label for="f-mail">メールアドレス<em>必須</em></label><input id="f-mail" type="email" name="mail" required autocomplete="email"></p>
+        <p class="al-field"><label for="f-line">LINE ID<i>任意</i></label><input id="f-line" type="text" name="line_id"></p>
+        <p class="al-field">
+          <label for="f-age">年齢<em>必須</em></label>
+          <select id="f-age" name="age" required>
+            <option value="">選択してください</option>
+            <option value="20代">20代</option>
+            <option value="30代">30代</option>
+            <option value="40代">40代</option>
+            <option value="50代">50代</option>
+            <option value="60代以上">60代以上</option>
+          </select>
+        </p>
+        <div class="al-row">
+          <p class="al-field"><label for="f-zip">郵便番号<em>必須</em></label><input id="f-zip" type="text" name="zip" required autocomplete="postal-code" inputmode="numeric"></p>
+          <p class="al-field"><label for="f-pref">都道府県<em>必須</em></label><input id="f-pref" type="text" name="pref" required autocomplete="address-level1"></p>
+        </div>
+        <p class="al-field"><label for="f-city">市区町村<em>必須</em></label><input id="f-city" type="text" name="city" required autocomplete="address-level2"></p>
+        <p class="al-field"><label for="f-town">町名<em>必須</em></label><input id="f-town" type="text" name="town" required></p>
+        <p class="al-field"><label for="f-street">番地<em>必須</em></label><input id="f-street" type="text" name="street" required></p>
+        <div class="al-row">
+          <p class="al-field"><label for="f-date">来場希望日<em>必須</em></label><input id="f-date" type="date" name="date" required></p>
+          <p class="al-field">
+            <label for="f-time">来場希望時間<em>必須</em></label>
+            <select id="f-time" name="time" required>
+              <option value="">選択してください</option>
+              <option value="9:30">9:30</option>
+              <option value="10:00">10:00</option>
+              <option value="11:00">11:00</option>
+              <option value="12:00">12:00</option>
+              <option value="13:00">13:00</option>
+              <option value="14:00">14:00</option>
+              <option value="15:00">15:00</option>
+              <option value="16:00">16:00</option>
+              <option value="17:00">17:00</option>
+            </select>
+          </p>
+        </div>
+        <p class="al-small">※毎週火・水曜日は定休日です。</p>
+        <div class="al-field">
+          <p class="al-label">当社を知ったきっかけ（複数選択可）<em>必須</em></p>
+          <span id="khg-awareness" class="al-checks" data-required="1">
+            <label><input type="checkbox" name="awareness_media" value="SUUMO"> SUUMO</label>
+            <label><input type="checkbox" name="awareness_media" value="HOME&#39;S"> HOME&#39;S</label>
+            <label><input type="checkbox" name="awareness_media" value="タウンライフ"> タウンライフ</label>
+            <label><input type="checkbox" name="awareness_media" value="ALLGRIT"> ALLGRIT</label>
+            <label><input type="checkbox" name="awareness_media" value="カゴスマ"> カゴスマ</label>
+            <label><input type="checkbox" name="awareness_media" value="アットホーム"> アットホーム</label>
+            <label><input type="checkbox" name="awareness_media" value="Instagram"> Instagram</label>
+            <label><input type="checkbox" name="awareness_media" value="Facebook"> Facebook</label>
+            <label><input type="checkbox" name="awareness_media" value="TikTok"> TikTok</label>
+            <label><input type="checkbox" name="awareness_media" value="YouTube"> YouTube</label>
+            <label><input type="checkbox" name="awareness_media" value="LINE"> LINE</label>
+            <label><input type="checkbox" name="awareness_media" value="X"> X</label>
+            <label><input type="checkbox" name="awareness_media" value="インターネット検索"> インターネット検索</label>
+            <label><input type="checkbox" name="awareness_media" value="チラシ"> チラシ</label>
+            <label><input type="checkbox" name="awareness_media" value="フリーペーパー"> フリーペーパー</label>
+            <label><input type="checkbox" name="awareness_media" value="看板"> 看板</label>
+            <label><input type="checkbox" name="awareness_media" value="建築現場を見て"> 建築現場を見て</label>
+            <label><input type="checkbox" name="awareness_media" value="CM/ラジオ"> CM/ラジオ</label>
+            <label><input type="checkbox" name="awareness_media" value="バス広告"> バス広告</label>
+            <label><input type="checkbox" name="awareness_media" value="ハガキ/DM"> ハガキ/DM</label>
+            <label><input type="checkbox" name="awareness_media" value="イベント"> イベント</label>
+            <label><input type="checkbox" name="awareness_media" value="紹介"> 紹介</label>
+            <label><input type="checkbox" name="awareness_media" value="公式アンバサダー"> 公式アンバサダー</label>
+            <label><input type="checkbox" name="awareness_media" value="その他"> その他</label>
+          </span>
+        </div>
+        <p class="al-field"><label for="f-question">ご要望・ご質問<i>任意</i></label><textarea id="f-question" name="question" rows="4"></textarea></p>
+        <p class="al-privacy">お客様に入力して頂いた氏名・住所・電話番号・E-mailアドレス等の個人情報は今後、弊社もしくは関係会社において、弊社が出展または主催する展示会・セミナーのご案内、弊社が提供する商品・サービスに関するご案内など各種情報のご提供、及び弊社営業部門からのご連絡などを目的として利用させて頂きます。弊社は、ご提供いただいた個人情報を、法令に基づく命令などを除いて、あらかじめお客様の同意を得ないで第三者に提供することはありません。</p>
+        <p class="al-center"><button type="submit" id="khg-submit" class="al-btn al-btn--cta al-btn--wide">送信する</button></p>
+        <p id="khg-error" class="al-error" role="alert" hidden></p>
+      </form>
+    </div>
+  </section>
+</main>
+
+<footer class="al-footer">
+  <img src="https://kh-house.jp/wp-content/themes/kokubu/img/common/imgFooterLogo.png" alt="国分ハウジング" loading="lazy">
+  <p><a href="https://kh-house.jp/" target="_blank" rel="noopener">国分ハウジング 公式サイト</a></p>
+  <p class="al-footer__copy">© KOKUBU HOUSING</p>
+</footer>
+
+<a class="al-float" href="#reserve" data-float>来場予約する</a>
+
+<!-- オーナー様の声のモーダル -->
+<dialog class="al-modal" data-modal aria-labelledby="al-modal-title">
+  <div class="al-modal__inner">
+    <button type="button" class="al-modal__close" data-modal-close aria-label="閉じる">×</button>
+    <p class="al-modal__place" data-modal-place></p>
+    <h3 class="al-modal__title" id="al-modal-title" data-modal-title></h3>
+    <div class="al-modal__body" data-modal-body></div>
+    <div class="al-modal__foot">
+      <button type="button" class="al-btn al-btn--cta" data-modal-consult>お近くの店舗に相談する</button>
+      <a class="al-link" data-modal-link href="https://kh-house.jp/gallery/" target="_blank" rel="noopener">記事のページで見る</a>
+    </div>
+  </div>
+</dialog>
+
+<script src="../assets/area.js?v={{BUILD}}"></script>
+</body>
+</html>
