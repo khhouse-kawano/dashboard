@@ -206,7 +206,7 @@
     voice.loading = true;
     voice.status.hidden = false;
     voice.status.textContent = '読み込んでいます…';
-    var url = WP + '/wp-json/wp/v2/gallery?per_page=' + count + '&offset=' + voice.items.length + '&_fields=id,link,title,content';
+    var url = WP + '/wp-json/wp/v2/gallery?per_page=' + count + '&offset=' + voice.items.length + '&_fields=id,title,content';
     return fetch(url)
       .then(function (res) {
         if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -218,7 +218,6 @@
           var doc = parseHtml(row.content && row.content.rendered);
           return {
             id: row.id,
-            link: row.link,
             title: textOf(row.title && row.title.rendered),
             place: placeOf(doc),
             thumb: thumbOf(doc),
@@ -323,8 +322,6 @@
     body.textContent = '';
     var root = it.doc.querySelector('.article_contents') || it.doc.body;
     copySafe(root, body);
-    var link = $('[data-modal-link]', modal);
-    link.href = /^https:\/\/kh-house\.jp\//.test(it.link || '') ? it.link : 'https://kh-house.jp/gallery/';
     if (typeof modal.showModal === 'function') modal.showModal(); else modal.setAttribute('open', '');
     modal.querySelector('.al-modal__inner').scrollTop = 0;
     document.documentElement.classList.add('is-modal');
@@ -506,11 +503,20 @@
       };
     }).filter(function (c) { return c.name; });
   };
+  var isPrivate = function (name) { return /^\s*(非公開|限定公開)\s*[:：]/.test(String(name || '')); };
   var fetchShops = function (key) {
     if (shopsCache[key]) return shopsCache[key];
-    shopsCache[key] = fetch(WP + '/modelhouse/?area=m_' + key)
+    // ⚠️ credentials: 'omit' … WordPress にログインしている人が開くと、非公開の記事（題名が「非公開: 」で始まる）もページに出るため、
+    //   ログインしていない状態で読む。念のため題名・地図の名前が「非公開」で始まるものも外す（v2.2.379）
+    shopsCache[key] = fetch(WP + '/modelhouse/?area=m_' + key, { credentials: 'omit' })
       .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.text(); })
-      .then(function (html) { return { pins: readModelList(html)['m_' + key] || [], cards: readCards(html) }; });
+      .then(function (html) {
+        var pins = (readModelList(html)['m_' + key] || []).map(function (p) {
+          var content = (p.content || []).filter(function (c) { return !isPrivate(c.name); });
+          return content.length ? Object.assign({}, p, { content: content }) : null;
+        }).filter(Boolean);
+        return { pins: pins, cards: readCards(html).filter(function (c) { return !isPrivate(c.name); }) };
+      });
     shopsCache[key].catch(function () { delete shopsCache[key]; });
     return shopsCache[key];
   };
