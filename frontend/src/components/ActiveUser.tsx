@@ -3,7 +3,6 @@ import AuthContext from '../context/AuthContext';
 import { useLocation } from "react-router-dom";
 import apiClient from '../utils/apiClient';
 import { openDailyAction, DAILY_CATEGORIES, NO_DAILY_ACTION } from './DailyAction';
-import { isGuideCategory, openGuide } from './guide/openGuide';
 import { logout } from '../utils/logout';
 
 type User = { id?: string | number, name: string, heartbeat: string };
@@ -28,15 +27,6 @@ const alertButtonStyle: React.CSSProperties = {
     whiteSpace: 'nowrap',
 };
 
-/**
- * 「業務ガイド」ボタンの見た目（v2.2.194）。⚠️ 要確認ボタンと同じ形で、色だけ変える（⚠️ 赤＝要対応と紛れないように緑）。
- */
-const guideButtonStyle: React.CSSProperties = {
-    ...alertButtonStyle,
-    background: '#f0fdfa',
-    border: '1px solid #99f6e4',
-    color: '#0f766e',
-};
 
 /**
  * パネルを右端に隠しているか（v2.2.193）。⚠️⚠️ **ページを移っても・再読み込みしても保つ**（2026-10-16 の指示）。
@@ -96,7 +86,6 @@ const ActiveUser: React.FC = () => {
     }, []);
 
 
-    const [_, forceRerender] = useState(0); // 最小限の再描画用
 
     useEffect(() => {
         if (typeof window !== 'undefined' && window.innerWidth < 600) {
@@ -150,19 +139,34 @@ const ActiveUser: React.FC = () => {
     useEffect(() => {
         if (!token) return;
 
+        /**
+         * ⚠️ v2.2.381: 10秒 → 30秒ごと。⚠️ タブが裏にあるあいだは読まない（表に戻ったらすぐ読む）。
+         * ⚠️ 中身が前回と同じなら state を変えない（描き直しで画面が止まるのを防ぐ）。
+         */
+        let last = '';
         const fetchData = async () => {
+            if (document.hidden) return;
             try {
                 const res = await apiClient.post("", { request: 'login_log' });
-                setActiveUsers(Array.isArray(res.data) ? res.data : []);
+                const list = Array.isArray(res.data) ? res.data : [];
+                const text = JSON.stringify(list);
+                if (text === last) return;
+                last = text;
+                setActiveUsers(list);
             } catch (e) {
                 console.error('active users fetch error', e);
             }
         };
+        const onVisible = () => { if (!document.hidden) void fetchData(); };
 
-        fetchData();
-        const interval = setInterval(() => fetchData(), 10000);
+        void fetchData();
+        const interval = setInterval(() => void fetchData(), 30000);
+        document.addEventListener('visibilitychange', onVisible);
 
-        return () => clearInterval(interval);
+        return () => {
+            clearInterval(interval);
+            document.removeEventListener('visibilitychange', onVisible);
+        };
     }, [token]);
 
     const getStatus = (heartbeat: string) => {
@@ -260,50 +264,53 @@ const ActiveUser: React.FC = () => {
 
         initPos();
 
+        /**
+         * ⚠️ v2.2.381: ドラッグで画面が止まる・つかんだまま戻らない不具合の直し。
+         *   ⚠️ ボタン・リンク・入力欄の上からはドラッグを始めない（押したボタンがマウスを捕まえたまま残っていた）。
+         *   ⚠️ マウスを捕まえるのはパネル（wrapper）。離した・捕まえが外れた・窓を離れたときは必ず終える。
+         *   ⚠️ 位置の書き換えは描き直し1コマに1回（requestAnimationFrame）。
+         */
+        let frame = 0;
+        let next = { x: 0, y: 0 };
+
         const onPointerDown = (e: PointerEvent) => {
-            // 折りたたみボタンなどのクリックを妨げないように、左ボタンのみで開始
-            if (e.button !== undefined && e.button !== 0) return;
+            if (e.button !== 0) return;
+            if ((e.target as Element).closest('button, a, input, textarea, select')) return;
             draggingRef.current = true;
-            (e.target as Element).setPointerCapture?.(e.pointerId);
-            startRef.current = { x: e.clientX, y: e.clientY };
-            // 現在の位置を取得
-            const left = posRef.current.x ?? wrapper.getBoundingClientRect().left;
-            const top = posRef.current.y ?? wrapper.getBoundingClientRect().top;
-            startRef.current = { x: e.clientX - left, y: e.clientY - top };
+            try { wrapper.setPointerCapture(e.pointerId); } catch { /* ⚠️ 捕まえられなくても window の pointerup で終わる */ }
+            startRef.current = { x: e.clientX - posRef.current.x, y: e.clientY - posRef.current.y };
             wrapper.style.cursor = 'grabbing';
         };
 
         const onPointerMove = (e: PointerEvent) => {
             if (!draggingRef.current) return;
             e.preventDefault();
-            const newLeft = e.clientX - startRef.current.x;
-            const newTop = e.clientY - startRef.current.y;
-
-            // 画面外に出さない簡易制限
-            const clampedLeft = Math.max(0, Math.min(window.innerWidth - wrapper.offsetWidth, newLeft));
-            const clampedTop = Math.max(0, Math.min(window.innerHeight - wrapper.offsetHeight, newTop));
-
-            posRef.current.x = clampedLeft;
-            posRef.current.y = clampedTop;
-
-            wrapper.style.left = `${clampedLeft}px`;
-            wrapper.style.top = `${clampedTop}px`;
+            next = {
+                x: Math.max(0, Math.min(window.innerWidth - wrapper.offsetWidth, e.clientX - startRef.current.x)),
+                y: Math.max(0, Math.min(window.innerHeight - wrapper.offsetHeight, e.clientY - startRef.current.y)),
+            };
+            if (frame) return;
+            frame = requestAnimationFrame(() => {
+                frame = 0;
+                posRef.current.x = next.x;
+                posRef.current.y = next.y;
+                wrapper.style.left = `${next.x}px`;
+                wrapper.style.top = `${next.y}px`;
+            });
         };
 
-        const onPointerUp = (e: PointerEvent) => {
+        const endDrag = () => {
             if (!draggingRef.current) return;
             draggingRef.current = false;
-            try { (e.target as Element).releasePointerCapture?.(e.pointerId); } catch { }
-            wrapper.style.cursor = 'grab';
-            // 最小限の再描画（必要なら UI を更新）
-            forceRerender(n => n + 1);
+            wrapper.style.cursor = '';
         };
 
-        // pointer events を使う（マウス・タッチ両対応）
         wrapper.addEventListener('pointerdown', onPointerDown);
+        wrapper.addEventListener('lostpointercapture', endDrag);
         window.addEventListener('pointermove', onPointerMove);
-        window.addEventListener('pointerup', onPointerUp);
-        window.addEventListener('pointercancel', onPointerUp);
+        window.addEventListener('pointerup', endDrag);
+        window.addEventListener('pointercancel', endDrag);
+        window.addEventListener('blur', endDrag);
 
         // ウィンドウリサイズ時に位置を補正
         const onResize = () => {
@@ -319,10 +326,13 @@ const ActiveUser: React.FC = () => {
         window.addEventListener('resize', onResize);
 
         return () => {
+            if (frame) cancelAnimationFrame(frame);
             wrapper.removeEventListener('pointerdown', onPointerDown);
+            wrapper.removeEventListener('lostpointercapture', endDrag);
             window.removeEventListener('pointermove', onPointerMove);
-            window.removeEventListener('pointerup', onPointerUp);
-            window.removeEventListener('pointercancel', onPointerUp);
+            window.removeEventListener('pointerup', endDrag);
+            window.removeEventListener('pointercancel', endDrag);
+            window.removeEventListener('blur', endDrag);
             window.removeEventListener('resize', onResize);
         };
     }, []);
@@ -360,15 +370,6 @@ const ActiveUser: React.FC = () => {
                             aria-label="要確認の顧客を表示"
                         >
                             要確認
-                        </button>
-                    )}
-                    {/*
-                      ⚠️ v2.2.194: 「業務ガイド」（⚠️ 要確認の下・指示）。⚠️ 押すと別ウインドウで開く（guide/openGuide.ts）。
-                        ⚠️ 注文営業・建売営業・中古リノベ（指示）。⚠️ 要確認が出ない画面（トップなど）でも出す。
-                    */}
-                    {isGuideCategory(category) && (
-                        <button type="button" style={guideButtonStyle} onClick={() => openGuide()} aria-label="業務ガイドを別ウインドウで開く">
-                            業務ガイド
                         </button>
                     )}
                     <div style={headerStyle}>
