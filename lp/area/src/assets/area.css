@@ -5,8 +5,10 @@
   --al-line: #e6e1d8;
   --al-tint: #f7f4ee;
   --al-gold: #a8874f;
-  --al-cta: #d9652b;
-  --al-cta-hover: #c2561f;
+  --al-cta: #0f3675;        /* kh-house.jp の紺 */
+  --al-cta-hover: #0a2756;
+  --al-yellow: #f4d722;     /* kh-house.jp の黄 */
+  --al-cta-tint: #eef2f9;
   --al-dark: #2b2a28;
   --al-radius: 14px;
   --al-head: 64px;
@@ -26,15 +28,15 @@ p { margin: 0; }
 .al-header__logo img { width: 104px; display: block; }
 .al-nav { display: flex; gap: 4px; margin-left: auto; overflow-x: auto; scrollbar-width: none; white-space: nowrap; font-size: 12px; }
 .al-nav::-webkit-scrollbar { display: none; }
-.al-nav a { text-decoration: none; padding: 8px 10px; border-radius: 999px; color: var(--al-ink); }
-.al-nav a:hover { background: var(--al-tint); }
-.al-nav__cta { background: var(--al-cta); color: #fff !important; font-weight: 700; }
+.al-nav a { text-decoration: none; padding: 8px 14px; border-radius: 999px; color: var(--al-ink); background: var(--al-tint); border: 1px solid var(--al-line); transition: background .2s, border-color .2s; }
+.al-nav a:hover { background: #efe8da; border-color: var(--al-gold); }
+.al-nav__cta { background: var(--al-cta) !important; border-color: var(--al-cta) !important; color: #fff !important; font-weight: 700; }
 .al-nav__cta:hover { background: var(--al-cta-hover) !important; }
 @media (max-width: 767px) { .al-nav a:not(.al-nav__cta) { display: none; } }
 
 /* ボタン・リンク */
 .al-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 28px; border-radius: 999px; border: 0; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; transition: background .2s, transform .2s, box-shadow .2s; }
-.al-btn--cta { background: var(--al-cta); color: #fff; box-shadow: 0 6px 18px rgba(217,101,43,.28); }
+.al-btn--cta { background: var(--al-cta); color: #fff; box-shadow: 0 6px 18px rgba(15,54,117,.28); }
 .al-btn--cta:hover { background: var(--al-cta-hover); transform: translateY(-1px); }
 .al-btn--dark { background: var(--al-dark); color: #fff; }
 .al-btn--dark:hover { background: #000; }
@@ -50,7 +52,17 @@ p { margin: 0; }
 
 /* ファーストビュー */
 .al-fv { position: relative; display: grid; background: var(--al-tint); overflow: hidden; }
-.al-fv__photo img { width: 100%; height: 56vw; max-height: 560px; object-fit: cover; object-position: 50% 40%; display: block; }
+.al-fv__photo { position: relative; height: 56vw; max-height: 560px; overflow: hidden; background: #d9d3c7; }
+.al-slide { position: absolute; inset: 0; margin: 0; opacity: 0; transition: opacity 1.6s ease; }
+.al-slide.is-active { opacity: 1; z-index: 1; }
+.al-slide img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; display: block; transform: scale(1.06); }
+.al-slide.is-active img { animation: al-zoom 7s ease-out forwards; }
+@keyframes al-zoom { from { transform: scale(1.06); } to { transform: scale(1); } }
+.al-slide figcaption { position: absolute; left: 14px; bottom: 12px; font-size: 11px; letter-spacing: .08em; color: #fff; background: rgba(0,0,0,.38); padding: 3px 10px; border-radius: 999px; }
+.al-slide__dots { position: absolute; right: 14px; bottom: 14px; z-index: 3; display: flex; gap: 7px; }
+.al-slide__dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 999px; background: rgba(255,255,255,.55); cursor: pointer; transition: width .4s, background .4s; }
+.al-slide__dots button.is-active { width: 22px; background: #fff; }
+@media (prefers-reduced-motion: reduce) { .al-slide { transition: none; } .al-slide.is-active img { animation: none; transform: none; } }
 .al-fv__body { padding: 28px 22px 40px; }
 .al-fv__lead { font-size: 13px; color: var(--al-sub); letter-spacing: .12em; }
 .al-fv__title { margin-top: 8px; font-size: 30px; line-height: 1.35; letter-spacing: .06em; }
@@ -62,16 +74,38 @@ p { margin: 0; }
 .al-fv__statText b { font-size: 34px; color: var(--al-gold); margin: 0 .12em; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
 .al-fv__statNote { font-size: 11px; color: var(--al-sub); }
 .al-fv__stat[hidden] + .al-btn { margin-top: 22px; }
-.al-fv__badge { position: absolute; right: 10px; top: calc(56vw - 120px); width: 92px; filter: drop-shadow(0 4px 10px rgba(0,0,0,.18)); background: rgba(255,255,255,.92); border-radius: 12px; padding: 6px; }
+.al-fv__badge { position: absolute; z-index: 4; right: 10px; top: calc(56vw - 120px); width: 92px; filter: drop-shadow(0 4px 10px rgba(0,0,0,.18)); background: rgba(255,255,255,.92); border-radius: 12px; padding: 6px; }
 @media (min-width: 900px) {
   .al-fv { grid-template-columns: 1.25fr 1fr; min-height: calc(100vh - var(--al-head)); max-height: 820px; }
-  .al-fv__photo img { height: 100%; max-height: none; }
+  .al-fv__photo { height: auto; max-height: none; }
   .al-fv__body { align-self: center; padding: 48px 56px; }
   .al-fv__title { font-size: 46px; }
   .al-fv__statText { font-size: 20px; }
   .al-fv__statText b { font-size: 48px; }
   .al-fv__badge { top: auto; bottom: 28px; right: auto; left: calc(55.5% - 160px); width: 140px; padding: 10px; }
 }
+
+/* ファーストビューの下のアンカーリンク（写真の背景・暗いグラデーション・英字・番号・下向きの矢印） */
+.al-anchors { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; background: #fff; }
+@media (min-width: 900px) { .al-anchors { grid-template-columns: repeat(4, 1fr); } }
+.al-anchor { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: 132px; padding: 16px 16px 18px; color: #fff; text-decoration: none; overflow: hidden; isolation: isolate; }
+@media (min-width: 900px) { .al-anchor { min-height: 190px; padding: 22px 26px 26px; } }
+.al-anchor::before { content: ""; position: absolute; inset: 0; z-index: -2; background: var(--bg) center / cover no-repeat; transition: transform .6s ease; }
+.al-anchor::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(30,26,20,.15) 0%, rgba(30,26,20,.72) 100%); transition: background .4s; }
+.al-anchor:hover::before { transform: scale(1.07); }
+.al-anchor:hover::after { background: linear-gradient(180deg, rgba(168,135,79,.35) 0%, rgba(30,26,20,.8) 100%); }
+.al-anchor--cta::after { background: linear-gradient(180deg, rgba(15,54,117,.2) 0%, rgba(15,54,117,.88) 100%); }
+.al-anchor--cta:hover::after { background: linear-gradient(180deg, rgba(15,54,117,.35) 0%, rgba(10,39,86,.94) 100%); }
+.al-anchor__no { position: absolute; top: 12px; left: 16px; font-family: "Zen Kaku Gothic New", sans-serif; font-weight: 900; font-size: 13px; letter-spacing: .1em; opacity: .85; }
+.al-anchor__no::after { content: ""; display: inline-block; width: 22px; height: 1px; background: currentColor; vertical-align: middle; margin-left: 8px; }
+@media (min-width: 900px) { .al-anchor__no { top: 20px; left: 26px; } }
+.al-anchor__en { font-family: "Zen Kaku Gothic New", sans-serif; font-size: 10px; letter-spacing: .28em; opacity: .9; }
+.al-anchor__ja { font-family: "Zen Kaku Gothic New", sans-serif; font-weight: 700; font-size: 15px; letter-spacing: .06em; line-height: 1.45; margin-top: 2px; padding-right: 34px; }
+@media (min-width: 900px) { .al-anchor__en { font-size: 11px; } .al-anchor__ja { font-size: 19px; } }
+.al-anchor__arrow { position: absolute; right: 14px; bottom: 16px; width: 28px; height: 28px; border: 1px solid rgba(255,255,255,.8); border-radius: 50%; transition: background .3s, transform .3s; }
+.al-anchor__arrow::after { content: ""; position: absolute; left: 50%; top: 44%; width: 7px; height: 7px; border-right: 1.5px solid #fff; border-bottom: 1.5px solid #fff; transform: translate(-50%, -50%) rotate(45deg); }
+.al-anchor:hover .al-anchor__arrow { background: rgba(255,255,255,.2); transform: translateY(3px); }
+@media (min-width: 900px) { .al-anchor__arrow { right: 24px; bottom: 26px; width: 34px; height: 34px; } }
 
 /* セクション */
 .al-sec { padding: 72px 0; }
@@ -174,8 +208,40 @@ p { margin: 0; }
 .al-footer__copy { font-size: 11px; color: #999; margin-top: 8px; }
 
 /* 画面の下の来場予約 */
-.al-float { position: fixed; left: 50%; bottom: 14px; transform: translate(-50%, 140%); z-index: 40; background: var(--al-cta); color: #fff; text-decoration: none; font-weight: 700; padding: 14px 34px; border-radius: 999px; box-shadow: 0 8px 22px rgba(0,0,0,.22); transition: transform .3s; }
-.al-float.is-show { transform: translate(-50%, 0); }
+/* 追従バナー（ギフトカード）。右下。×で閉じる */
+.al-float { position: fixed; z-index: 40; right: 12px; bottom: 12px; width: 172px; opacity: 0; transform: translateY(20px); visibility: hidden; pointer-events: none; transition: opacity .3s, transform .3s, visibility .3s; }
+.al-float.is-show { opacity: 1; transform: none; visibility: visible; pointer-events: auto; }
+@media (min-width: 900px) { .al-float { right: 20px; bottom: 20px; width: 210px; } }
+.al-float__inner { position: relative; display: block; overflow: hidden; padding: 14px 10px 14px; border-radius: 14px; background: linear-gradient(160deg, #164a9a 0%, var(--al-cta) 60%, #0a2756 100%); border: 2px solid var(--al-yellow); box-shadow: 0 6px 18px rgba(0,0,0,.3); color: #fff; text-align: center; text-decoration: none; line-height: 1.25; font-weight: 900; }
+.al-float__lead { display: block; font-size: 11px; letter-spacing: .08em; color: var(--al-yellow); }
+.al-float__amount { display: block; font-size: 13px; }
+.al-float__amount b { font-size: 26px; color: var(--al-yellow); margin: 0 2px; }
+.al-float__name { display: block; margin: 2px 40px 0 0; font-size: 14px; }
+.al-float__btn { display: block; margin: 10px 30px 0 0; padding: 7px 0; border-radius: 999px; background: var(--al-yellow); color: var(--al-cta); font-size: 11.5px; box-shadow: 0 3px 0 #b89c0c; white-space: nowrap; }
+.al-float__person { position: absolute; right: 2px; bottom: -46px; width: 38px; height: auto; }
+@media (min-width: 900px) { .al-float__amount b { font-size: 30px; } .al-float__name { font-size: 16px; } .al-float__btn { font-size: 13px; } .al-float__person { width: 46px; bottom: -56px; } }
+.al-float__close { position: absolute; top: -10px; left: -10px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: #333; color: #fff; font-size: 16px; line-height: 1; cursor: pointer; }
+
+/* 来場予約特典（ギフトカード）の中間バナー */
+.al-gift { padding: 40px 16px 8px; max-width: 760px; margin: 0 auto; }
+.al-gift__inner { position: relative; display: block; overflow: hidden; padding: 30px 16px 28px; border-radius: 18px; text-align: center; text-decoration: none; color: #fff;
+  background: linear-gradient(160deg, #164a9a 0%, var(--al-cta) 55%, #0a2756 100%);
+  box-shadow: 0 10px 24px rgba(15,54,117,.25); }
+.al-gift__inner::before { content: ""; position: absolute; inset: 8px; border: 1px solid rgba(244,215,34,.6); border-radius: 12px; pointer-events: none; }
+.al-gift__lead { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: .12em; color: var(--al-yellow); }
+.al-gift__amount { margin: 4px 0 0; font-size: 20px; font-weight: 900; line-height: 1.2; }
+.al-gift__amount b { font-size: 2.4em; color: var(--al-yellow); margin: 0 4px; letter-spacing: .02em; }
+.al-gift__slash { font-weight: 400; margin: 0 8px; color: var(--al-yellow); }
+.al-gift__name { margin: 2px 0 0; font-size: 22px; font-weight: 900; letter-spacing: .04em; }
+.al-gift__btn { position: relative; display: inline-block; margin-top: 22px; padding: 14px 34px 14px 64px; border-radius: 999px; background: var(--al-yellow); color: var(--al-cta); font-weight: 900; font-size: 16px; box-shadow: 0 5px 0 #b89c0c; animation: al-pulse 2s infinite; }
+.al-gift__card { position: absolute; left: -6px; top: -22px; width: 64px; padding: 9px 0 7px; border-radius: 6px; background: #fff; color: var(--al-cta); font-size: 12px; line-height: 1; font-weight: 900; box-shadow: 3px 3px 0 #dfe6f2, 0 2px 6px rgba(0,0,0,.25); transform: rotate(-12deg); }
+.al-gift__card small { display: block; width: 70%; margin: 3px auto 0; padding: 1px 0; background: var(--al-cta); color: #fff; font-size: 7px; }
+.al-gift__person { position: absolute; right: 8px; bottom: -70px; width: 56px; height: auto; }
+@media (min-width: 900px) { .al-gift__inner { padding: 40px 24px 36px; } .al-gift__amount { font-size: 26px; } .al-gift__name { font-size: 30px; } .al-gift__btn { font-size: 19px; } .al-gift__person { width: 86px; right: 40px; bottom: -110px; } }
+@media (max-width: 420px) { .al-gift__person { display: none; } }
+.al-gift__note { margin: 12px 0 0; font-size: 12px; color: var(--al-sub); text-align: center; }
+@keyframes al-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+@media (prefers-reduced-motion: reduce) { .al-gift__btn { animation: none; } }
 
 /* モーダル */
 .al-modal { border: 0; padding: 0; width: min(880px, 100% - 24px); max-height: calc(100% - 24px); border-radius: var(--al-radius); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
@@ -197,3 +263,89 @@ p { margin: 0; }
 .al-modal__body li { font-size: 13px; }
 .al-modal__body li .img { font-weight: 700; }
 .al-modal__foot { position: sticky; bottom: 0; background: linear-gradient(transparent, #fff 28%); padding: 30px 0 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 22px; }
+
+/* ラインナップの「詳しく見る」（ページを移らずに開く中身） */
+.al-more { margin-top: auto; align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; border: 1px solid var(--al-gold); border-radius: 999px; background: #fff; color: var(--al-ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transition: background .2s, color .2s; }
+.al-more::after { content: ""; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform .3s; }
+.al-more:hover, .al-more.is-open { background: var(--al-gold); color: #fff; }
+.al-more.is-open::after { transform: translateY(2px) rotate(-135deg); }
+.al-detail { margin-top: 28px; scroll-margin-top: calc(var(--al-head) + 12px); animation: al-open .45s ease; }
+@keyframes al-open { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.al-detail__inner { position: relative; background: #fff; border: 1px solid var(--al-line); border-top: 3px solid var(--al-gold); border-radius: 14px; padding: 28px 18px 24px; }
+@media (min-width: 900px) { .al-detail__inner { padding: 40px 48px 36px; } }
+.al-detail__close { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--al-tint); font-size: 20px; cursor: pointer; }
+.al-dt__title { font-family: "Zen Kaku Gothic New", sans-serif; font-size: 24px; margin: 4px 0 8px; }
+.al-dt__catch { font-size: 15px; font-weight: 700; color: var(--al-gold); line-height: 1.8; margin: 0 0 16px; }
+.al-dt__text { margin: 0 0 12px; }
+.al-dt__h { font-family: "Zen Kaku Gothic New", sans-serif; font-size: 16px; margin: 30px 0 14px; padding-left: 12px; border-left: 3px solid var(--al-gold); line-height: 1.5; }
+.al-dt__photos, .al-dt__plans, .al-dt__points, .al-dt__cards, .al-dt__basics { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.al-dt__photos { grid-template-columns: repeat(3, 1fr); }
+.al-dt__photos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; display: block; }
+.al-dt__points { grid-template-columns: 1fr; }
+@media (min-width: 700px) { .al-dt__points, .al-dt__cards { grid-template-columns: repeat(3, 1fr); } }
+.al-dt__points li { background: var(--al-tint); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+.al-dt__points img { width: 56px; height: 56px; object-fit: contain; }
+.al-dt__points span, .al-dt__cards span { font-size: 13px; line-height: 1.8; }
+.al-dt__merits { margin: 0; padding: 0; list-style: none; counter-reset: m; display: grid; gap: 10px; }
+.al-dt__merits li { counter-increment: m; position: relative; padding: 12px 14px 12px 52px; background: var(--al-tint); border-radius: 10px; font-size: 14px; }
+.al-dt__merits li::before { content: "0" counter(m); position: absolute; left: 14px; top: 12px; font-family: "Zen Kaku Gothic New", sans-serif; font-weight: 900; color: var(--al-gold); }
+.al-dt__merits b { display: block; }
+.al-dt__plans { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.al-dt__plans li { border: 1px solid var(--al-line); border-radius: 10px; padding: 10px; text-align: center; font-size: 13px; }
+.al-dt__plans img { width: 100%; height: auto; display: block; margin-bottom: 6px; }
+.al-dt__cards li { border: 1px solid var(--al-line); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+.al-dt__cards img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; }
+.al-dt__cards b { padding: 12px 14px 4px; }
+.al-dt__cards span { padding: 0 14px 14px; }
+.al-dt__basics { grid-template-columns: repeat(2, 1fr); }
+@media (min-width: 700px) { .al-dt__basics { grid-template-columns: repeat(3, 1fr); } }
+.al-dt__basics li { font-size: 12px; line-height: 1.7; background: var(--al-tint); border-radius: 10px; padding: 12px; }
+.al-dt__basics img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 6px; display: block; margin-bottom: 8px; }
+.al-dt__basics b { display: block; font-size: 13px; }
+.al-detail__foot { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 28px; }
+.al-btn--ghost { background: #fff; color: var(--al-ink); border: 1px solid var(--al-line); }
+
+/* 来場予約の上の特典・注意書き、下の注意書き */
+.al-perk { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; max-width: 760px; margin: 0 auto 14px; padding: 14px 18px; border: 2px solid var(--al-cta); border-radius: 12px; background: var(--al-cta-tint); }
+.al-perk__badge { margin: 0; padding: 4px 12px; border-radius: 999px; background: var(--al-cta); color: #fff; font-size: 12px; font-weight: 700; letter-spacing: .06em; }
+.al-perk__text { margin: 0; flex: 1 1 260px; font-weight: 700; }
+.al-perk__text b { color: var(--al-cta); }
+.al-perk__btn { padding: 7px 14px; border: 1px solid var(--al-cta); border-radius: 999px; background: #fff; color: var(--al-cta); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.al-perk__btn:hover { background: var(--al-cta); color: #fff; }
+.al-notice { max-width: 760px; margin: 0 auto 20px; padding: 12px 16px; background: var(--al-tint); border-left: 3px solid var(--al-gold); border-radius: 6px; font-size: 12.5px; line-height: 1.9; white-space: pre-line; }
+.al-attention { margin-top: 18px; }
+.al-attention__perk { margin: 8px 0 0; font-size: 12.5px; color: var(--al-cta); }
+.al-textbtn { margin-left: 4px; padding: 0; border: 0; background: none; color: var(--al-cta); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.al-modal--small { max-width: 640px; }
+.al-perk__conditions { white-space: pre-line; font-size: 13.5px; line-height: 1.9; margin: 0; padding: 16px; background: var(--al-cta-tint); border-radius: 10px; color: var(--al-ink); }
+
+/* 店舗・モデルハウス（地図と一覧） */
+.al-shops__tabs { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 0 0 18px; }
+.al-shops__tabs button { padding: 9px 18px; border: 1px solid var(--al-line); border-radius: 999px; background: #fff; color: var(--al-ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transition: background .2s, color .2s; }
+.al-shops__tabs button:hover { border-color: var(--al-cta); }
+.al-shops__tabs button.is-active { background: var(--al-cta); border-color: var(--al-cta); color: #fff; }
+.al-shops__mapwrap { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid var(--al-line); }
+.al-shops__map { height: 340px; background: #eef0ec; z-index: 0; }
+@media (min-width: 900px) { .al-shops__map { height: 460px; } }
+.al-shops__legend { list-style: none; margin: 0; padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12px; background: #fff; border-top: 1px solid var(--al-line); }
+.al-shops__legend li { display: flex; align-items: center; gap: 6px; }
+.al-shops__legend img { width: 16px; height: auto; }
+.al-shops__pop a { display: block; font-weight: 700; color: var(--al-cta); margin-bottom: 4px; }
+.al-shops__pop p { margin: 4px 0 0 !important; font-size: 12px; color: var(--al-sub); }
+.al-shops__count { margin: 22px 0 12px; font-weight: 700; }
+.al-shops__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; grid-template-columns: 1fr; }
+@media (min-width: 700px) { .al-shops__list { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1000px) { .al-shops__list { grid-template-columns: repeat(3, 1fr); } }
+.al-shop { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--al-line); border-radius: 12px; overflow: hidden; }
+.al-shop__img { position: relative; display: block; aspect-ratio: 690 / 483; background: var(--al-tint); }
+.al-shop__img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.al-shop__label { position: absolute; left: 10px; top: 10px; padding: 2px 10px; border-radius: 999px; background: rgba(255,255,255,.92); color: var(--al-ink); font-size: 11px; font-weight: 700; }
+.al-shop__label.is-shop { background: var(--al-cta); color: #fff; }
+.al-shop__body { display: flex; flex-direction: column; flex: 1; padding: 14px 16px 16px; }
+.al-shop__body h3 { margin: 0; font-size: 16px; line-height: 1.5; }
+.al-shop__catch { margin: 4px 0 0; font-size: 13px; color: var(--al-gold); font-weight: 700; }
+.al-shop__addr { margin: 6px 0 0; font-size: 12.5px; color: var(--al-sub); }
+.al-shop__btns { display: flex; gap: 8px; margin-top: auto; padding-top: 12px; }
+.al-shop__btn { flex: 1; text-align: center; padding: 8px 0; border: 1px solid var(--al-line); border-radius: 999px; color: var(--al-ink); text-decoration: none; font-size: 13px; font-weight: 700; }
+.al-shop__btn:hover { border-color: var(--al-cta); }
+.al-shop__btn--cta { background: var(--al-yellow); border-color: var(--al-yellow); color: var(--al-cta); }
