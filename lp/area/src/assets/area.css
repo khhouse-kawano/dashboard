@@ -112,10 +112,11 @@ p { margin: 0; }
 .al-sec--tint { background: var(--al-tint); }
 .al-wrap { width: min(1120px, 100% - 40px); margin: 0 auto; }
 .al-wrap--narrow { width: min(720px, 100% - 40px); }
-.al-sec__en { font-family: "Zen Kaku Gothic New", sans-serif; font-size: 12px; letter-spacing: .3em; color: var(--al-gold); font-weight: 700; }
-.al-sec__title { font-size: 26px; margin-top: 4px; letter-spacing: .08em; }
+/* v2.2.379 セクションの英字の見出しは大きく・ゴシック・くすんだ色（taiyodesign.co.jp を参考） */
+.al-sec__en { font-family: "Outfit", "Zen Kaku Gothic New", sans-serif; font-size: clamp(40px, 11vw, 96px); line-height: 1; letter-spacing: .02em; color: #b9ae9c; font-weight: 700; margin: 0 0 6px; text-transform: uppercase; opacity: .9; }
+.al-sec__title { font-size: 20px; margin-top: 4px; letter-spacing: .08em; color: var(--al-ink); }
 .al-sec__lead { margin-top: 14px; color: var(--al-sub); font-size: 14px; }
-@media (min-width: 900px) { .al-sec { padding: 110px 0; } .al-sec__title { font-size: 34px; } .al-sec__lead { font-size: 15px; } }
+@media (min-width: 900px) { .al-sec { padding: 110px 0; } .al-sec__title { font-size: 24px; } .al-sec__lead { font-size: 15px; } }
 
 /* ラインナップ */
 .al-lineup { display: grid; gap: 22px; margin-top: 36px; }
@@ -305,13 +306,7 @@ p { margin: 0; }
 .al-detail__foot { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 28px; }
 .al-btn--ghost { background: #fff; color: var(--al-ink); border: 1px solid var(--al-line); }
 
-/* 来場予約の上の特典・注意書き、下の注意書き */
-.al-perk { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; max-width: 760px; margin: 0 auto 14px; padding: 14px 18px; border: 2px solid var(--al-cta); border-radius: 12px; background: var(--al-cta-tint); }
-.al-perk__badge { margin: 0; padding: 4px 12px; border-radius: 999px; background: var(--al-cta); color: #fff; font-size: 12px; font-weight: 700; letter-spacing: .06em; }
-.al-perk__text { margin: 0; flex: 1 1 260px; font-weight: 700; }
-.al-perk__text b { color: var(--al-cta); }
-.al-perk__btn { padding: 7px 14px; border: 1px solid var(--al-cta); border-radius: 999px; background: #fff; color: var(--al-cta); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-.al-perk__btn:hover { background: var(--al-cta); color: #fff; }
+/* 来場予約の上の注意書き、下の注意書き */
 .al-notice { max-width: 760px; margin: 0 auto 20px; padding: 12px 16px; background: var(--al-tint); border-left: 3px solid var(--al-gold); border-radius: 6px; font-size: 12.5px; line-height: 1.9; white-space: pre-line; }
 .al-attention { margin-top: 18px; }
 .al-attention__perk { margin: 8px 0 0; font-size: 12.5px; color: var(--al-cta); }
