@@ -24,7 +24,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/area.css?v={{BUILD}}">
 </head>
-<body data-area="{{AREA}}">
+<body data-area="{{AREA}}" data-gmaps-key="{{GMAPS_KEY}}">
 <!-- Google Tag Manager (noscript) -->
 <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-5HFRLKR"
 height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
@@ -45,21 +45,75 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <main>
   <!-- ファーストビュー（エリアで変わるのは実績の行だけ） -->
   <section class="al-fv">
-    <div class="al-fv__photo">
-      <img src="https://kh-house.jp/wp-content/uploads/2026/11/S1A0867-scaled.jpg" alt="国分ハウジングで家を建てたご家族" width="2352" height="1568" fetchpriority="high">
+    <!-- 写真は数秒ごとにフェードで切り替わる（assets/area.js の setupSlides）。2枚目からは1枚目を出したあとに読む -->
+    <div class="al-fv__photo" data-slides>
+      <figure class="al-slide is-active">
+        <img src="https://kh-house.jp/wp-content/uploads/2026/11/S1A0867-1536x1024.jpg" fetchpriority="high" alt="国分ハウジングで家を建てたご家族" width="1536" height="1024">
+        <figcaption>施工実例　霧島市 I様邸</figcaption>
+      </figure>
+      <figure class="al-slide">
+        <img data-src="https://kh-house.jp/lp/modelhouse_kamimashiki/img/hiraya_ldk.webp" alt="平屋のモデルハウスのLDK" width="1536" height="1024">
+        <figcaption>モデルハウス　平屋のLDK</figcaption>
+      </figure>
+      <figure class="al-slide">
+        <img data-src="https://kh-house.jp/wp-content/uploads/2026/04/S_S1A6328-1536x1024.jpg" alt="平屋の外観とご家族" width="1536" height="1024">
+        <figcaption>施工実例　薩摩郡さつま町 H様邸</figcaption>
+      </figure>
+      <figure class="al-slide">
+        <img data-src="https://kh-house.jp/lp/modelhouse_kamimashiki/img/2f_living.webp" alt="2階建てのモデルハウスの吹き抜けのリビング" width="1536" height="1024">
+        <figcaption>モデルハウス　2階建ての吹き抜け</figcaption>
+      </figure>
+      <figure class="al-slide">
+        <img data-src="https://kh-house.jp/wp-content/uploads/2026/09/S1A4592-1536x1024.jpg" alt="ご家族がくつろぐリビング" width="1536" height="1024">
+        <figcaption>施工実例　出水市 M様邸</figcaption>
+      </figure>
+      <figure class="al-slide">
+        <img data-src="https://kh-house.jp/wp-content/uploads/2026/04/DSC08803-1536x1024.jpg" alt="お庭で過ごすご家族" width="1536" height="1024">
+        <figcaption>施工実例　出水市 S様邸</figcaption>
+      </figure>
+      <div class="al-slide__dots" data-slide-dots></div>
     </div>
     <div class="al-fv__body">
       <p class="al-fv__lead">家族の毎日を、いちばん近くで。</p>
       <h1 class="al-fv__title"><span>鹿児島・宮崎</span><span>着工棟数<em>No.1</em></span></h1>
-      <p class="al-fv__note">※住宅産業研究所調べ</p>
+      <p class="al-fv__note">※2025年度(株)住宅産業研究所調べ</p>
       <div class="al-fv__stat" data-stat hidden>
         <p class="al-fv__statText" data-stat-text></p>
         <p class="al-fv__statNote" data-stat-note></p>
       </div>
-      <a class="al-btn al-btn--cta" href="#reserve">モデルハウスの来場予約</a>
+      <a class="al-btn al-btn--cta" href="#reserve">お近くの店舗へ来場予約</a>
     </div>
     <img class="al-fv__badge" src="https://kh-house.jp/wp-content/themes/kokubu/img/index/imgHeroLogo.png" alt="鹿児島・宮崎シェアNo.1 国分ハウジンググループ 年間着工棟数 ※2025年度（株）住宅産業研究所調べ" width="230" height="316">
   </section>
+
+
+  <!-- ファーストビューの下のアンカーリンク（写真の背景つき） -->
+  <nav class="al-anchors" aria-label="このページの内容">
+    <a class="al-anchor" href="#lineup" style="--bg: url('https://kh-house.jp/lp/modelhouse_kamimashiki/img/hiraya_ext.webp')">
+      <span class="al-anchor__no">01</span>
+      <span class="al-anchor__en">LINEUP</span>
+      <span class="al-anchor__ja">豊富なラインナップ</span>
+      <span class="al-anchor__arrow" aria-hidden="true"></span>
+    </a>
+    <a class="al-anchor" href="#performance" style="--bg: url('https://kh-house.jp/wp-content/themes/kokubu/img/cost/imgSpec02.jpg')">
+      <span class="al-anchor__no">02</span>
+      <span class="al-anchor__en">PERFORMANCE</span>
+      <span class="al-anchor__ja">国分ハウジングの性能</span>
+      <span class="al-anchor__arrow" aria-hidden="true"></span>
+    </a>
+    <a class="al-anchor" href="#catalog" style="--bg: url('https://kh-house.jp/lp/modelhouse_kamimashiki/img/kitchen.webp')">
+      <span class="al-anchor__no">03</span>
+      <span class="al-anchor__en">CATALOG</span>
+      <span class="al-anchor__ja">資料請求</span>
+      <span class="al-anchor__arrow" aria-hidden="true"></span>
+    </a>
+    <a class="al-anchor al-anchor--cta" href="#reserve" style="--bg: url('https://kh-house.jp/lp/modelhouse_kamimashiki/img/2f_living.webp')">
+      <span class="al-anchor__no">04</span>
+      <span class="al-anchor__en">RESERVATION</span>
+      <span class="al-anchor__ja">来場予約する</span>
+      <span class="al-anchor__arrow" aria-hidden="true"></span>
+    </a>
+  </nav>
 
   <!-- 豊富なラインナップ -->
   <section class="al-sec" id="lineup">
@@ -79,7 +133,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
               <li>家族の気配を近くに感じられる</li>
               <li>階段のないバリアフリーな住まい</li>
             </ul>
-            <a class="al-link" href="https://kh-house.jp/hiraya/" target="_blank" rel="noopener">平屋スタイルを見る</a>
+            <button type="button" class="al-more" data-detail="hiraya" aria-expanded="false" aria-controls="lineup-detail">平屋を詳しく見る</button>
           </div>
         </article>
         <article class="al-card">
@@ -93,7 +147,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
               <li>備え付けの収納でお部屋すっきり</li>
               <li>家族の時間と自分の時間を両立</li>
             </ul>
-            <a class="al-link" href="https://kh-house.jp/2ndfloor/" target="_blank" rel="noopener">2階建てスタイルを見る</a>
+            <button type="button" class="al-more" data-detail="second" aria-expanded="false" aria-controls="lineup-detail">2階建てを詳しく見る</button>
           </div>
         </article>
         <article class="al-card">
@@ -104,9 +158,109 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             <p class="al-card__catch">価格も性能もちょうどイイ。</p>
             <p class="al-card__price">新価格 <b>1,380</b>万円（税抜）〜<span>税込1,518万円〜</span></p>
             <p class="al-card__small">※表記は本体工事費。付帯工事は別となります。</p>
-            <a class="al-link" href="https://kh-house.jp/lp/2611_fit/" target="_blank" rel="noopener">Fit を見る</a>
+            <button type="button" class="al-more" data-detail="fit" aria-expanded="false" aria-controls="lineup-detail">Fit を詳しく見る</button>
           </div>
         </article>
+      </div>
+      <!-- 「詳しく見る」で開く中身（ページを移らずにここで読める） -->
+      <div class="al-detail" id="lineup-detail" data-detail-box hidden>
+        <div class="al-detail__inner">
+          <button type="button" class="al-detail__close" data-detail-close aria-label="閉じる">×</button>
+
+          <article class="al-dt" data-detail-panel="hiraya" hidden>
+            <p class="al-card__tag">HIRAYA STYLE</p>
+            <h3 class="al-dt__title">平屋スタイル</h3>
+            <p class="al-dt__catch">ワンフロアで完結！<br>将来を見据えた暮らしが、月々5万円から叶う。</p>
+            <ul class="al-dt__photos">
+              <li><img src="https://kh-house.jp/wp-content/themes/kokubu/img/hiraya/imgHead01.jpg" alt="平屋の施工例" loading="lazy"></li>
+              <li><img src="https://kh-house.jp/wp-content/themes/kokubu/img/hiraya/imgHead02.jpg" alt="平屋の施工例" loading="lazy"></li>
+              <li><img src="https://kh-house.jp/wp-content/themes/kokubu/img/hiraya/imgHead03.jpg" alt="平屋の施工例" loading="lazy"></li>
+            </ul>
+            <h4 class="al-dt__h">CONCEPT　憧れの平屋を「生涯安心予算で」「無理なく」</h4>
+            <ul class="al-dt__points">
+              <li><img src="https://kh-house.jp/wp-content/themes/kokubu/img/hiraya/imgConcept01.png" alt="" loading="lazy"><b>家賃並みの安心価格</b><span>無理のない返済計画のために、今のアパートの家賃並みで建てられることを大切に。ご予算に応じた安心価格をお約束します。</span></li>
+              <li><img src="https://kh-house.jp/wp-content/themes/kokubu/img/hiraya/imgConcept02.png" alt="" loading="lazy"><b>高品質＆充実標準設備</b><span>低価格でありながら高品質を保つために、さまざまなコストダウンと企業努力を行っています。</span></li>
+              <li><img src="https://kh-house.jp/wp-content/themes/kokubu/img/hiraya/imgConcept03.png" alt="" loading="lazy"><b>資金計画・ライフプランシミュレーション</b><span>建てた後にご家族でかかると予想されるコストをもとに、資金計画と将来設計を個別にシミュレーションします。</span></li>
+            </ul>
+            <h4 class="al-dt__h">MERIT　平屋スタイルのメリット</h4>
+            <ol class="al-dt__merits">
+              <li><b>生活動線・家事動線が効率的</b>空間・スペースを必要なだけ。適材適所の間取り設計が、圧倒的な暮らしやすさの秘訣です。</li>
+              <li><b>家族の温もりを近くに感じられる</b>ひとつの階に生活空間があり、家族どうしのコミュニケーションも自然に生まれます。</li>
+              <li><b>バリアフリーで誰でも暮らしやすい</b>開放的で階段のない平屋は、年齢の変化にも柔軟に対応できる安心の住まいです。</li>
+            </ol>
+            <h4 class="al-dt__h">PLAN　プランの例</h4>
+            <ul class="al-dt__plans">
+              <li><img src="https://kh-house.jp/wp-content/uploads/2022/03/平屋_1_1.png" alt="平屋プラン1（22.04坪）" loading="lazy"><span>平屋プラン1　22.04坪</span></li>
+              <li><img src="https://kh-house.jp/wp-content/uploads/2022/03/平屋_2_1-1.png" alt="平屋プラン2（24.54坪）" loading="lazy"><span>平屋プラン2　24.54坪</span></li>
+            </ul>
+          </article>
+
+          <article class="al-dt" data-detail-panel="second" hidden>
+            <p class="al-card__tag">2ND FLOOR STYLE</p>
+            <h3 class="al-dt__title">2階建てスタイル</h3>
+            <p class="al-dt__catch">忙しい毎日を、彩りある生活へ。<br>家事ラク×充実した収納のある暮らし。</p>
+            <ul class="al-dt__photos">
+              <li><img src="https://kh-house.jp/wp-content/themes/kokubu/img/secondfloor/imgHead01.jpg" alt="2階建ての施工例" loading="lazy"></li>
+              <li><img src="https://kh-house.jp/wp-content/themes/kokubu/img/secondfloor/imgHead02.jpg" alt="2階建ての施工例" loading="lazy"></li>
+              <li><img src="https://kh-house.jp/wp-content/themes/kokubu/img/secondfloor/imgHead03.jpg" alt="2階建ての施工例" loading="lazy"></li>
+            </ul>
+            <h4 class="al-dt__h">CONCEPT　抜群の収納力と、家事動線を考えた理想の間取り</h4>
+            <p class="al-dt__text">家族共有のスペースとプライベートのスペースを分けられる2階建て。家族時間も自分時間も大切にして、収納や日々の家事を楽にする間取りで、日々の暮らしに彩りを。</p>
+            <ul class="al-dt__points">
+              <li><img src="https://kh-house.jp/wp-content/themes/kokubu/img/hiraya/imgConcept01.png" alt="" loading="lazy"><b>家賃並みの安心価格</b><span>無理のない返済計画のために、今のアパートの家賃並みで建てられることを大切に。ご予算に応じた安心価格をお約束します。</span></li>
+              <li><img src="https://kh-house.jp/wp-content/themes/kokubu/img/hiraya/imgConcept02.png" alt="" loading="lazy"><b>高品質＆充実標準設備</b><span>低価格でありながら高品質を保つために、さまざまなコストダウンと企業努力を行っています。</span></li>
+              <li><img src="https://kh-house.jp/wp-content/themes/kokubu/img/hiraya/imgConcept03.png" alt="" loading="lazy"><b>資金計画・ライフプランシミュレーション</b><span>建てた後にご家族でかかると予想されるコストをもとに、資金計画と将来設計を個別にシミュレーションします。</span></li>
+            </ul>
+            <h4 class="al-dt__h">MERIT　2階建てスタイルのメリット</h4>
+            <ol class="al-dt__merits">
+              <li><b>高効率による時短</b>生活動線を考えた間取りで、料理や洗濯など毎日の家事が効率的になるよう設計します。</li>
+              <li><b>お部屋すっきりの抜群収納</b>備え付けの収納で収納家具を最小限に。すっきりしたお部屋で見栄えもばっちり。</li>
+              <li><b>共有・個のスペースの分離</b>自分時間やリモートワークに対応できる個のスペース。家族のつながりと自分だけの時間を両立します。</li>
+            </ol>
+            <h4 class="al-dt__h">PLAN　プランの例</h4>
+            <ul class="al-dt__plans">
+              <li><img src="https://kh-house.jp/wp-content/uploads/2022/03/２F_1-1.png" alt="2階建てプラン2（31.31坪）" loading="lazy"><span>2階建てプラン2　31.31坪</span></li>
+            </ul>
+          </article>
+
+          <article class="al-dt" data-detail-panel="fit" hidden>
+            <p class="al-card__tag">NEW / Fit</p>
+            <h3 class="al-dt__title">新商品「Fit」</h3>
+            <p class="al-dt__catch">価格も性能もちょうどイイ。<br>自由も性能も、あきらめない。</p>
+            <p class="al-card__price">新価格 <b>1,380</b>万円（税抜）〜<span>税込1,518万円〜　※表記は本体工事費。付帯工事は別となります。</span></p>
+            <ul class="al-dt__photos">
+              <li><img src="https://kh-house.jp/lp/2611_fit/img/fv_living.webp" alt="Fit のリビング" loading="lazy"></li>
+              <li><img src="https://kh-house.jp/lp/2611_fit/img/fv_kitchen.webp" alt="Fit のキッチン" loading="lazy"></li>
+              <li><img src="https://kh-house.jp/lp/2611_fit/img/fv_house.webp" alt="Fit の外観" loading="lazy"></li>
+            </ul>
+            <h4 class="al-dt__h">REASON　国分ハウジングが選ばれる3つの理由</h4>
+            <ul class="al-dt__cards">
+              <li><img src="https://kh-house.jp/lp/2611_fit/img/reason1.webp" alt="" loading="lazy"><b>01 高気密・高断熱</b><span>「オプションで断熱」はもう古い。断熱等級5の断熱性能を実現可能。家中の温度差を無くし、ヒートショックのリスクを減らす健康的な暮らしを。</span></li>
+              <li><img src="https://kh-house.jp/lp/2611_fit/img/reason2.webp" alt="" loading="lazy"><b>02 第1種熱交換換気システム</b><span>窓を開けなくても、森の中にいるような綺麗な空気が循環。花粉やPM2.5をブロックし、アレルギー対策にも有効な「空気の質」を提供します。</span></li>
+              <li><img src="https://kh-house.jp/lp/2611_fit/img/reason3.webp" alt="" loading="lazy"><b>03 耐震等級3相当×制震ダンパー</b><span>最高ランクの耐震性能に加え、地震の揺れを吸収する制振装置を標準採用。繰り返す地震にも強く、資産価値を守り抜く構造です。</span></li>
+            </ul>
+            <h4 class="al-dt__h">DESIGN　理想を叶える自由設計</h4>
+            <ul class="al-dt__cards">
+              <li><img src="https://kh-house.jp/lp/2611_fit/img/design1.webp" alt="" loading="lazy"><b>間取りのプロに相談</b><span>規格プランから選ぶのではなく、白紙の状態からご要望をヒアリング。変形地や狭小地でも、自由な発想で唯一無二の価値へ。</span></li>
+              <li><img src="https://kh-house.jp/lp/2611_fit/img/design2.webp" alt="" loading="lazy"><b>デザインコードの開放</b><span>1万通り以上のプランデータを「構造の知恵」として活用し、自由なのに無駄が無い、美しい設計を実現します。</span></li>
+              <li><img src="https://kh-house.jp/lp/2611_fit/img/design3.webp" alt="" loading="lazy"><b>インテリアも完全フリー</b><span>素材・色・照明・造作家具・外構まで、経験豊富なインテリアコーディネーターと共にこだわり抜けます。</span></li>
+            </ul>
+            <h4 class="al-dt__h">BASIC　ローコストで快適な暮らしを実現する高性能な標準仕様</h4>
+            <ul class="al-dt__basics">
+              <li><img src="https://kh-house.jp/lp/2611_fit/img/basic1.webp" alt="" loading="lazy"><b>断熱材＋遮熱シート</b>隙間なく発泡する断熱材と遮熱シートで家全体を包み込みます。</li>
+              <li><img src="https://kh-house.jp/lp/2611_fit/img/basic2.webp" alt="" loading="lazy"><b>第一種換気システム</b>室温を変えずに新鮮な空気へ。花粉やPM2.5も除去します。</li>
+              <li><img src="https://kh-house.jp/lp/2611_fit/img/basic3.webp" alt="" loading="lazy"><b>耐震ダンパー</b>耐震×制震の「Kダンパー」が揺れを吸収。メンテナンスフリー。</li>
+              <li><img src="https://kh-house.jp/lp/2611_fit/img/basic4.webp" alt="" loading="lazy"><b>超長期60年保証</b>10年ごとの定期点検と必要な有償メンテナンスで、最長60年の安心。</li>
+              <li><img src="https://kh-house.jp/lp/2611_fit/img/basic5.webp" alt="" loading="lazy"><b>防蟻20年保証</b>シロアリから家を守る、安心の20年長期保証。</li>
+              <li><img src="https://kh-house.jp/lp/2611_fit/img/basic6.webp" alt="" loading="lazy"><b>住宅設備延長保証10年</b>給湯器・キッチン・お風呂・トイレなどを、メーカー保証の終了後も無償修理。</li>
+            </ul>
+          </article>
+
+          <div class="al-detail__foot">
+            <a class="al-btn al-btn--cta" href="#reserve" data-detail-reserve>モデルハウスで実物を見る（来場予約）</a>
+            <button type="button" class="al-btn al-btn--ghost" data-detail-close>閉じる</button>
+          </div>
+        </div>
       </div>
       <ul class="al-strip" aria-label="モデルハウスの写真">
         <li><img src="https://kh-house.jp/lp/modelhouse_kamimashiki/img/hiraya_ldk.webp" alt="平屋のLDK" loading="lazy"></li>
@@ -116,6 +270,19 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </ul>
     </div>
   </section>
+
+
+  <!-- 来場予約特典（ギフトカード）。Fit LP（/lp/fit/）の中間CTAを参考に、色は kh-house.jp の紺・黄 -->
+  <div class="al-gift">
+    <a class="al-gift__inner" href="#reserve" data-cta="gift1">
+      <p class="al-gift__lead">ご来場予約キャンペーン</p>
+      <p class="al-gift__amount"><span class="al-gift__slash">＼</span>最大<b>20,000</b>円分<span class="al-gift__slash">／</span></p>
+      <p class="al-gift__name">ギフトカードプレゼント!!</p>
+      <span class="al-gift__btn"><span class="al-gift__card" aria-hidden="true">GIFT<small>CARD</small></span>ご来場予約はこちら</span>
+      <img class="al-gift__person" src="https://kh-house.jp/lp/fit/img/woman_basic.webp" alt="" width="250" height="755" loading="lazy">
+    </a>
+    <p class="al-gift__note">※特典進呈には条件がございます。<button type="button" class="al-textbtn" data-perk-open>特典進呈条件を見る</button></p>
+  </div>
 
   <!-- 国分ハウジングの性能 -->
   <section class="al-sec al-sec--tint" id="performance">
@@ -184,6 +351,19 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     </div>
   </section>
 
+
+  <!-- 来場予約特典（ギフトカード）。Fit LP（/lp/fit/）の中間CTAを参考に、色は kh-house.jp の紺・黄 -->
+  <div class="al-gift">
+    <a class="al-gift__inner" href="#reserve" data-cta="gift2">
+      <p class="al-gift__lead">ご来場予約キャンペーン</p>
+      <p class="al-gift__amount"><span class="al-gift__slash">＼</span>最大<b>20,000</b>円分<span class="al-gift__slash">／</span></p>
+      <p class="al-gift__name">ギフトカードプレゼント!!</p>
+      <span class="al-gift__btn"><span class="al-gift__card" aria-hidden="true">GIFT<small>CARD</small></span>ご来場予約はこちら</span>
+      <img class="al-gift__person" src="https://kh-house.jp/lp/fit/img/woman_basic.webp" alt="" width="250" height="755" loading="lazy">
+    </a>
+    <p class="al-gift__note">※特典進呈には条件がございます。<button type="button" class="al-textbtn" data-perk-open>特典進呈条件を見る</button></p>
+  </div>
+
   <!-- 資料請求 -->
   <section class="al-sec al-sec--tint" id="catalog">
     <div class="al-wrap">
@@ -200,12 +380,48 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     </div>
   </section>
 
+  <!-- 店舗・モデルハウス（https://kh-house.jp/modelhouse/ を参考。地図と一覧は kh-house.jp の店舗・モデルハウスのページから読む） -->
+  <section class="al-sec al-shops" id="shops" data-shops>
+    <div class="al-wrap">
+      <p class="al-sec__en">SHOP &amp; MODEL HOUSE</p>
+      <h2 class="al-sec__title">店舗・モデルハウス</h2>
+      <p class="al-sec__lead">お近くの店舗・モデルハウスで、実際の住まいを体感してください。</p>
+      <div class="al-shops__tabs" role="tablist" data-shops-tabs>
+        <button type="button" role="tab" data-shops-area="kagoshima">鹿児島エリア</button>
+        <button type="button" role="tab" data-shops-area="miyazaki">宮崎エリア</button>
+        <button type="button" role="tab" data-shops-area="kumamoto">熊本エリア</button>
+        <button type="button" role="tab" data-shops-area="oita">大分エリア</button>
+      </div>
+      <div class="al-shops__mapwrap">
+        <div class="al-shops__map" data-shops-map aria-label="店舗・モデルハウスの地図"></div>
+        <ul class="al-shops__legend" aria-label="地図の印">
+          <li><img src="https://kh-house.jp/wp-content/themes/kokubu/img/common/imgPinMap03.png" alt="" width="20" height="28">店舗</li>
+          <li><img src="https://kh-house.jp/wp-content/themes/kokubu/img/common/imgPinMap04.png" alt="" width="20" height="28">モデルハウス併設店舗</li>
+          <li><img src="https://kh-house.jp/wp-content/themes/kokubu/img/common/imgPinMap01.png" alt="" width="20" height="28">モデルハウス</li>
+          <li><img src="https://kh-house.jp/wp-content/themes/kokubu/img/common/imgPinMap02.png" alt="" width="20" height="28">まちかどモデルハウス</li>
+        </ul>
+      </div>
+      <p class="al-shops__count" data-shops-count></p>
+      <ul class="al-shops__list" data-shops-list></ul>
+      <p class="al-center"><button type="button" class="al-more" data-shops-more hidden></button></p>
+      <p class="al-voice__status" data-shops-status hidden></p>
+      <p class="al-center"><a class="al-link" href="https://kh-house.jp/modelhouse/" target="_blank" rel="noopener">すべての店舗・モデルハウスを見る</a></p>
+    </div>
+  </section>
+
   <!-- 来場予約（エリアで変わるのは来場希望場所の選択肢だけ） -->
   <section class="al-sec" id="reserve">
     <div class="al-wrap al-wrap--narrow">
       <p class="al-sec__en">RESERVATION</p>
       <h2 class="al-sec__title">来場予約する</h2>
       <p class="al-sec__lead">モデルハウスで、国分ハウジングの家づくりを体感してください。</p>
+      <!-- 上の注意書き・特典（文は Dashboard のキャンペーン設定から読んで差し替える。読めないときはこの文のまま） -->
+      <div class="al-perk">
+        <p class="al-perk__badge">ご来場予約特典</p>
+        <p class="al-perk__text">最大 <b>20,000円分</b> のギフトカード（Amazonギフトコード）を進呈（条件あり）</p>
+        <button type="button" class="al-perk__btn" data-perk-open>特典進呈条件を見る</button>
+      </div>
+      <p class="al-notice" data-form-notice>時間を指定してじっくりヒアリングをご希望の方や、初めてのご予約で特典をご希望の方は、必ず事前のご予約をお願いいたします。また「来場希望日」 欄で ”翌日” を希望される場合は、”前日18:00まで” にご予約ください。※当日のご予約はご来場希望の店舗へ直接お電話ください。ご予約の皆さまへスムーズなご案内をさせていただくため、ご理解・ご協力のほどお願いいたします。弊社からの、予約の確認をもってご予約の確定とさせていただきます。予めご了承ください。</p>
       <form id="khg-form" class="al-form">
         <p class="al-field">
           <label for="f-shop">来場希望場所<em>必須</em></label>
@@ -229,16 +445,16 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
           </select>
         </p>
         <div class="al-row">
-          <p class="al-field"><label for="f-sei">姓<em>必須</em></label><input id="f-sei" type="text" name="sei" required autocomplete="family-name"></p>
-          <p class="al-field"><label for="f-mei">名<em>必須</em></label><input id="f-mei" type="text" name="mei" required autocomplete="given-name"></p>
+          <p class="al-field"><label for="f-sei">姓<em>必須</em></label><input id="f-sei" type="text" name="sei" placeholder="お名前(姓)をご入力ください。" required autocomplete="family-name"></p>
+          <p class="al-field"><label for="f-mei">名<em>必須</em></label><input id="f-mei" type="text" name="mei" placeholder="お名前(名)をご入力ください。" required autocomplete="given-name"></p>
         </div>
         <div class="al-row">
-          <p class="al-field"><label for="f-seiKana">せい<em>必須</em></label><input id="f-seiKana" type="text" name="seiKana" required></p>
-          <p class="al-field"><label for="f-meiKana">めい<em>必須</em></label><input id="f-meiKana" type="text" name="meiKana" required></p>
+          <p class="al-field"><label for="f-seiKana">せい<em>必須</em></label><input id="f-seiKana" type="text" name="seiKana" placeholder="お名前(せい)をご入力ください。" required></p>
+          <p class="al-field"><label for="f-meiKana">めい<em>必須</em></label><input id="f-meiKana" type="text" name="meiKana" placeholder="お名前(めい)をご入力ください。" required></p>
         </div>
-        <p class="al-field"><label for="f-phone">電話番号<em>必須</em></label><input id="f-phone" type="tel" name="phone" required autocomplete="tel"></p>
-        <p class="al-field"><label for="f-mail">メールアドレス<em>必須</em></label><input id="f-mail" type="email" name="mail" required autocomplete="email"></p>
-        <p class="al-field"><label for="f-line">LINE ID<i>任意</i></label><input id="f-line" type="text" name="line_id"></p>
+        <p class="al-field"><label for="f-phone">電話番号<em>必須</em></label><input id="f-phone" type="tel" name="phone" placeholder="携帯番号(半角数字、-(ハイフン)不要)" required autocomplete="tel"></p>
+        <p class="al-field"><label for="f-mail">メールアドレス<em>必須</em></label><input id="f-mail" type="email" name="mail" placeholder="メールアドレスをご入力ください。" required autocomplete="email"></p>
+        <p class="al-field"><label for="f-line">LINE ID<i>任意</i></label><input id="f-line" type="text" name="line_id" placeholder="LINE IDをご入力ください"></p>
         <p class="al-field">
           <label for="f-age">年齢<em>必須</em></label>
           <select id="f-age" name="age" required>
@@ -251,12 +467,12 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
           </select>
         </p>
         <div class="al-row">
-          <p class="al-field"><label for="f-zip">郵便番号<em>必須</em></label><input id="f-zip" type="text" name="zip" required autocomplete="postal-code" inputmode="numeric"></p>
-          <p class="al-field"><label for="f-pref">都道府県<em>必須</em></label><input id="f-pref" type="text" name="pref" required autocomplete="address-level1"></p>
+          <p class="al-field"><label for="f-zip">郵便番号<em>必須</em></label><input id="f-zip" type="text" name="zip" placeholder="郵便番号(半角数字、-(ハイフン)不要)" required autocomplete="postal-code" inputmode="numeric"></p>
+          <p class="al-field"><label for="f-pref">都道府県<em>必須</em></label><input id="f-pref" type="text" name="pref" placeholder="都道府県をご入力ください。" required autocomplete="address-level1"></p>
         </div>
-        <p class="al-field"><label for="f-city">市区町村<em>必須</em></label><input id="f-city" type="text" name="city" required autocomplete="address-level2"></p>
-        <p class="al-field"><label for="f-town">町名<em>必須</em></label><input id="f-town" type="text" name="town" required></p>
-        <p class="al-field"><label for="f-street">番地<em>必須</em></label><input id="f-street" type="text" name="street" required></p>
+        <p class="al-field"><label for="f-city">市区町村<em>必須</em></label><input id="f-city" type="text" name="city" placeholder="市・区名をご入力ください。" required autocomplete="address-level2"></p>
+        <p class="al-field"><label for="f-town">町名<em>必須</em></label><input id="f-town" type="text" name="town" placeholder="町村名をご入力ください。" required></p>
+        <p class="al-field"><label for="f-street">番地<em>必須</em></label><input id="f-street" type="text" name="street" placeholder="番地・建物名をご入力ください。" required></p>
         <div class="al-row">
           <p class="al-field"><label for="f-date">来場希望日<em>必須</em></label><input id="f-date" type="date" name="date" required></p>
           <p class="al-field">
@@ -305,8 +521,11 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             <label><input type="checkbox" name="awareness_media" value="その他"> その他</label>
           </span>
         </div>
-        <p class="al-field"><label for="f-question">ご要望・ご質問<i>任意</i></label><textarea id="f-question" name="question" rows="4"></textarea></p>
-        <p class="al-privacy">お客様に入力して頂いた氏名・住所・電話番号・E-mailアドレス等の個人情報は今後、弊社もしくは関係会社において、弊社が出展または主催する展示会・セミナーのご案内、弊社が提供する商品・サービスに関するご案内など各種情報のご提供、及び弊社営業部門からのご連絡などを目的として利用させて頂きます。弊社は、ご提供いただいた個人情報を、法令に基づく命令などを除いて、あらかじめお客様の同意を得ないで第三者に提供することはありません。</p>
+        <p class="al-field"><label for="f-question">ご要望・ご質問<i>任意</i></label><textarea id="f-question" name="question" rows="4" placeholder="その他ご質問やご希望がございましたらご記入ください。"></textarea></p>
+        <div class="al-attention">
+          <p class="al-privacy" data-form-attention>お客様に入力して頂いた氏名・住所・電話番号・E-mailアドレス等の個人情報は今後、弊社もしくは関係会社において、弊社が出展または主催する展示会・セミナーのご案内、弊社が提供する商品・サービスに関するご案内など各種情報のご提供、及び弊社営業部門からのご連絡などを目的として利用させて頂きます。弊社は、ご提供いただいた個人情報を、法令に基づく命令などを除いて、あらかじめお客様の同意を得ないで第三者に提供することはありません。</p>
+          <p class="al-attention__perk">ご来場予約特典の進呈には条件がございます。<button type="button" class="al-textbtn" data-perk-open>特典進呈条件を見る</button></p>
+        </div>
         <p class="al-center"><button type="submit" id="khg-submit" class="al-btn al-btn--cta al-btn--wide">送信する</button></p>
         <p id="khg-error" class="al-error" role="alert" hidden></p>
       </form>
@@ -320,7 +539,45 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <p class="al-footer__copy">© KOKUBU HOUSING</p>
 </footer>
 
-<a class="al-float" href="#reserve" data-float>来場予約する</a>
+<!-- 追従バナー（Fit LP の追従ギフトカードを参考。×で閉じられる。ファーストビューを過ぎたら出し、フォームでは隠す） -->
+<div class="al-float" data-float>
+  <a class="al-float__inner" href="#reserve" data-cta="float">
+    <span class="al-float__lead">ご来場予約特典</span>
+    <span class="al-float__amount">最大<b>20,000</b>円分</span>
+    <span class="al-float__name">ギフトカード<br>プレゼント!!</span>
+    <span class="al-float__btn">ご来場予約はこちら</span>
+    <img class="al-float__person" src="https://kh-house.jp/lp/fit/img/woman_basic.webp" alt="" width="250" height="755" loading="lazy">
+  </a>
+  <button type="button" class="al-float__close" data-float-close aria-label="閉じる">×</button>
+</div>
+
+<!-- 特典進呈条件のモーダル（文は Dashboard のキャンペーン設定から読んで差し替える） -->
+<dialog class="al-modal al-modal--small" data-perk-modal aria-labelledby="al-perk-title">
+  <div class="al-modal__inner">
+    <button type="button" class="al-modal__close" data-perk-close aria-label="閉じる">×</button>
+    <p class="al-modal__place">ご来場予約特典</p>
+    <h3 class="al-modal__title" id="al-perk-title">特典進呈条件</h3>
+    <p class="al-perk__conditions" data-perk-text>＜初回来場特典(1万円分)＞
+・初めてのご来場であること(1家族様1回限り)
+・1年以内に弊社施工可能エリアにてマイホームの建築を検討されていること(リフォームを除く)
+・事前来場予約の場合はご来場予約後に担当者からの電話連絡等でご来場日時を確約されていること
+
+＜事前審査申込特典(1万円分)＞
+・事前審査をお申し込みいただくこと
+・事前審査をお申し込み済の場合は審査結果をご提示いただくこと
+・全額自己資金で建築をご予定の方は自己資金証明書をご掲示いただくこと
+
+※他キャンペーンとの併用はできません
+※本キャンペーンは予告なく変更または終了する場合がございます
+※未成年者へ特典進呈はできません
+※建築予定のご本人以外へ特典進呈はできません
+※上記条件を満たすお客様のみAmazonギフトコードをメールにて進呈いたします
+※八代店/佐賀店は特典進呈額が異なります</p>
+    <div class="al-modal__foot">
+      <button type="button" class="al-btn al-btn--cta" data-perk-reserve>来場予約へ進む</button>
+    </div>
+  </div>
+</dialog>
 
 <!-- オーナー様の声のモーダル -->
 <dialog class="al-modal" data-modal aria-labelledby="al-modal-title">
