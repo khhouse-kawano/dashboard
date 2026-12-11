@@ -27,6 +27,9 @@ const template = readFileSync(join(src, 'index.html'), 'utf8');
 for (const [area, pref] of Object.entries(AREAS)) {
   const html = template
     .replaceAll('{{AREA}}', area)
+    .replaceAll('{{AREA_EN}}', area.toUpperCase())
+    .replaceAll('{{AREA_SHORT}}', pref.replace(/県$/, ''))
+    .replaceAll('{{PREF}}', pref)
     .replaceAll('{{TITLE}}', `${pref}で注文住宅を建てるなら｜鹿児島・宮崎 着工棟数No.1｜【公式】国分ハウジング`)
     .replaceAll('{{DESCRIPTION}}', `${pref}で家づくりをお考えの方へ。鹿児島・宮崎 着工棟数No.1の国分ハウジング。平屋・2階建て・Fit のラインナップ、高性能な標準仕様、オーナー様の声、お近くの店舗への来場予約。`)
     .replaceAll('{{BUILD}}', build)
