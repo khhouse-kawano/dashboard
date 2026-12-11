@@ -10,9 +10,14 @@ import { query } from '../../db/pool';
  *   kumamoto            … 出店（2025年1月）から当月までの契約数と、その長さ（Y年Mヶ月）
  *   oita                … 同上。起点は市況分析（マーケット情報）の自社の着工（注文）で、大分県のいちばん古い着工月
  *
- * 数え方：契約者一覧（contract_customer。スプレッドシート「受注完工【KHG】」の取り込み。マーケット情報と同じ表）の
- *   注文・解約でない・事業所が国分ハウジング（KH〜）・建築地の県がそのエリア・契約計上年月日がその期間。
- *   ⚠️ 起点の着工月だけはマーケット情報に合わせてグループ全体（ブランドを問わない）で見る。
+ * 数え方（v2.2.378〜）：会社実績（/company 全社報告用フォーマット）・歩留まりと同じ数え方にする。
+ *   注文の顧客（master_data）で、Dashboard に出す（show_dashboard = 1）・状況が「契約済み」か「解約」・契約日の月がその期間・
+ *   担当店舗がそのエリアの課の店舗（店舗の一覧 shop_list の section。注文事業）。
+ *   ⚠️ エリアは shop_list.area ではなく section で決める（利用者の指示。area は DJH延岡店が鹿児島県のように課と合わない行がある）。
+ *   ⚠️ 課の行の数字（会社実績）と合わせるため、ブランド（KH・DJH・なごみ など）は問わない。
+ *   ⚠️ 会社実績は「解約」も契約に数える（companyAggregate.ts の isContracted・teamSummary/kpi.ts も同じ）。それに合わせる。
+ *   ⚠️ v2.2.377 は契約者一覧（contract_customer）の建築地の県で数えていたが、会社実績と合わないので v2.2.378 で変えた。
+ *   ⚠️ 起点の着工月（大分）だけは今までどおりマーケット情報（contract_customer）のグループ全体のいちばん古い着工月。
  * ⚠️ 返すのは件数と期間だけ（お客様の情報は返さない）。
  * ⚠️ 1時間は同じ結果を返す（LP は誰でも何度でも開くため、毎回数えない）。
  * ⚠️ 契約者一覧はスプレッドシートからの取り込みなので、取り込みが止まると数字も止まる。
@@ -21,6 +26,8 @@ import { query } from '../../db/pool';
 
 interface AreaDef {
   pref: string;
+  /** 数える課（shop_list.section）。⚠️ 会社実績の課の行と同じ。ブランドは問わない（課の行に全ブランドの店舗が入る） */
+  sections: string[];
   /** year：1年前の月〜当月／since：起点の月〜当月 */
   mode: 'year' | 'since';
   /** since のときの起点（'YYYY-MM'）。null は着工のいちばん古い月 */
@@ -28,14 +35,14 @@ interface AreaDef {
 }
 
 const LP_AREAS: Record<string, AreaDef> = {
-  kagoshima: { pref: '鹿児島県', mode: 'year' },
-  miyazaki: { pref: '宮崎県', mode: 'year' },
-  kumamoto: { pref: '熊本県', mode: 'since', since: '2025-01' },
-  oita: { pref: '大分県', mode: 'since', since: null },
+  kagoshima: { pref: '鹿児島県', sections: ['鹿児島営業1課', '鹿児島営業2課', '鹿児島営業3課'], mode: 'year' },
+  miyazaki: { pref: '宮崎県', sections: ['宮崎営業課'], mode: 'year' },
+  kumamoto: { pref: '熊本県', sections: ['熊本営業課'], mode: 'since', since: '2025-01' },
+  oita: { pref: '大分県', sections: ['大分営業課'], mode: 'since', since: null },
 };
 
-/** 数える事業所（国分ハウジング）。contract_customer.shop は「KH鹿児島」「KH本社」のような名前 */
-const BRAND_SHOP_PREFIX = 'KH';
+/** 契約に数える状況（⚠️ 会社実績の isContracted と同じ） */
+const CONTRACTED = ['契約済み', '解約'];
 const CACHE_MS = 60 * 60 * 1000;
 
 interface CountRow extends RowDataPacket { n: number }
@@ -92,12 +99,26 @@ const firstConstructionMonth = async (pref: string): Promise<string | null> => {
   return row?.m ?? null;
 };
 
-const countContracts = async (pref: string, from: string, to: string): Promise<number> => {
+/** from〜to の月（'YYYY/MM'。両端を含む） */
+const monthsOf = (from: string, to: string): string[] => {
+  const out: string[] = [];
+  for (let ym = from; ym <= to; ym = addMonths(ym, 1)) out.push(ym.replace('-', '/'));
+  return out;
+};
+
+/**
+ * 契約数（会社実績の注文の契約と同じ数え方）。
+ * ⚠️ 契約日は文字（'YYYY/MM/DD' と 'YYYY-MM-DD' が混在）。'-' を '/' にした先頭7文字で月を比べる。
+ */
+const countContracts = async (sections: string[], from: string, to: string): Promise<number> => {
+  const months = monthsOf(from, to);
   const [row] = await query<CountRow>(
-    `SELECT COUNT(*) AS n FROM contract_customer
-      WHERE category = '注文' AND status <> '解約' AND shop LIKE ? AND pref = ?
-        AND contractDate >= ? AND contractDate < ?`,
-    [`${BRAND_SHOP_PREFIX}%`, pref, `${from}-01`, `${addMonths(to, 1)}-01`],
+    `SELECT COUNT(*) AS n FROM master_data
+      WHERE show_dashboard = 1
+        AND status IN (?, ?)
+        AND LEFT(REPLACE(step_migration_item_01J82Z5F1RR18Z792C7KZS88QG, '-', '/'), 7) IN (${months.map(() => '?').join(',')})
+        AND in_charge_store IN (SELECT shop FROM shop_list WHERE division = '注文事業' AND section IN (${sections.map(() => '?').join(',')}))`,
+    [...CONTRACTED, ...months, ...sections],
   );
   return Number(row?.n ?? 0);
 };
@@ -120,7 +141,7 @@ export const runAreaLpStats = async (body: Record<string, unknown>): Promise<Are
     if (since === null) return { httpStatus: 404, body: { status: 'error', message: 'このエリアの実績はまだありません。' } };
     from = since;
   }
-  const count = await countContracts(def.pref, from, to);
+  const count = await countContracts(def.sections, from, to);
   const stats: AreaLpStats = {
     status: 'ok',
     area,
