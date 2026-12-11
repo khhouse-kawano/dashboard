@@ -72,9 +72,14 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <figcaption>施工実例　出水市 S様邸</figcaption>
       </figure>
       <div class="al-slide__dots" data-slide-dots></div>
+      <!-- v2.2.380 写真の上に白い文字でエリア名とタイトル（taiyodesign.co.jp・一条工務店のエリアページを参考）。{{…}} は build.mjs が入れる -->
+      <div class="al-fv__over">
+        <p class="al-fv__areaEn" aria-hidden="true">{{AREA_EN}}</p>
+        <p class="al-fv__catch"><span><b>{{PREF}}</b>で</span><span>注文住宅を建てるなら</span><span>国分ハウジングへ！</span></p>
+        <p class="al-fv__copy">{{AREA_SHORT}}の気候と暮らしを知りつくした地元の住宅会社が、<br>家族の毎日にちょうどいい住まいを、無理のない予算でかたちにします。</p>
+      </div>
     </div>
     <div class="al-fv__body">
-      <p class="al-fv__lead">家族の毎日を、いちばん近くで。</p>
       <h1 class="al-fv__title"><span>鹿児島・宮崎</span><span>着工棟数<em>No.1</em></span></h1>
       <p class="al-fv__note">※2025年度(株)住宅産業研究所調べ</p>
       <div class="al-fv__stat" data-stat hidden>
@@ -119,7 +124,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <section class="al-sec" id="lineup">
     <div class="al-wrap">
       <p class="al-sec__en">LINEUP</p>
-      <h2 class="al-sec__title">豊富なラインナップ</h2>
+      <h2 class="al-sec__title"><span class="al-sec__area">{{AREA_SHORT}}で選ばれる</span>豊富なラインナップ</h2>
       <p class="al-sec__lead">暮らし方に合わせて選べる、3つのスタイル。<br>どれも国分ハウジングの高性能な標準仕様でお届けします。</p>
       <div class="al-lineup">
         <article class="al-card">
@@ -288,7 +293,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <section class="al-sec al-sec--tint" id="performance">
     <div class="al-wrap">
       <p class="al-sec__en">PERFORMANCE</p>
-      <h2 class="al-sec__title">国分ハウジングの性能</h2>
+      <h2 class="al-sec__title"><span class="al-sec__area">{{AREA_SHORT}}の気候に応える</span>国分ハウジングの性能</h2>
       <p class="al-sec__lead">「夏涼しくて冬暖かい」そんな当たり前の住まいを。<br>他社ではオプションになる設備の多くが、標準仕様です。</p>
       <div class="al-perf">
         <article class="al-perf__item">
@@ -384,7 +389,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <section class="al-sec al-shops" id="shops" data-shops>
     <div class="al-wrap">
       <p class="al-sec__en">SHOP &amp; MODEL HOUSE</p>
-      <h2 class="al-sec__title">店舗・モデルハウス</h2>
+      <h2 class="al-sec__title"><span class="al-sec__area">{{PREF}}の</span>店舗・モデルハウス</h2>
       <p class="al-sec__lead">お近くの店舗・モデルハウスで、実際の住まいを体感してください。</p>
       <div class="al-shops__tabs" role="tablist" data-shops-tabs>
         <button type="button" role="tab" data-shops-area="kagoshima">鹿児島エリア</button>
@@ -413,7 +418,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <section class="al-sec" id="reserve">
     <div class="al-wrap al-wrap--narrow">
       <p class="al-sec__en">RESERVATION</p>
-      <h2 class="al-sec__title">来場予約する</h2>
+      <h2 class="al-sec__title"><span class="al-sec__area">{{PREF}}のお近くの店舗へ</span>来場予約する</h2>
       <!-- 上の注意書き（文は Dashboard のキャンペーン設定から読んで差し替える。読めないときはこの文のまま）。v2.2.379 リード文と特典の枠は外した（利用者の指示） -->
       <p class="al-notice" data-form-notice>時間を指定してじっくりヒアリングをご希望の方や、初めてのご予約で特典をご希望の方は、必ず事前のご予約をお願いいたします。また「来場希望日」 欄で ”翌日” を希望される場合は、”前日18:00まで” にご予約ください。※当日のご予約はご来場希望の店舗へ直接お電話ください。ご予約の皆さまへスムーズなご案内をさせていただくため、ご理解・ご協力のほどお願いいたします。弊社からの、予約の確認をもってご予約の確定とさせていただきます。予めご了承ください。</p>
       <form id="khg-form" class="al-form">

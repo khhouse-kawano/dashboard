@@ -52,20 +52,36 @@ p { margin: 0; }
 
 /* ファーストビュー */
 .al-fv { position: relative; display: grid; background: var(--al-tint); overflow: hidden; }
-.al-fv__photo { position: relative; height: 56vw; max-height: 560px; overflow: hidden; background: #d9d3c7; }
+.al-fv__photo { position: relative; height: 132vw; max-height: 720px; overflow: hidden; background: #d9d3c7; }
 .al-slide { position: absolute; inset: 0; margin: 0; opacity: 0; transition: opacity 1.6s ease; }
 .al-slide.is-active { opacity: 1; z-index: 1; }
 .al-slide img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; display: block; transform: scale(1.06); }
 .al-slide.is-active img { animation: al-zoom 7s ease-out forwards; }
 @keyframes al-zoom { from { transform: scale(1.06); } to { transform: scale(1); } }
-.al-slide figcaption { position: absolute; left: 14px; bottom: 12px; font-size: 11px; letter-spacing: .08em; color: #fff; background: rgba(0,0,0,.38); padding: 3px 10px; border-radius: 999px; }
+.al-slide figcaption { position: absolute; z-index: 3; left: 14px; top: 12px; font-size: 11px; letter-spacing: .08em; color: #fff; background: rgba(0,0,0,.38); padding: 3px 10px; border-radius: 999px; }
 .al-slide__dots { position: absolute; right: 14px; bottom: 14px; z-index: 3; display: flex; gap: 7px; }
 .al-slide__dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 999px; background: rgba(255,255,255,.55); cursor: pointer; transition: width .4s, background .4s; }
 .al-slide__dots button.is-active { width: 22px; background: #fff; }
+/* v2.2.380 スマホは縦長の枠なので、写真を左右にゆっくり動かして全体を見せる（左端 → 右端・少しずつ引く） */
+@media (max-width: 899px) {
+  .al-slide img { object-position: 0% 50%; }
+  .al-slide.is-active img { animation: al-pan 6.5s ease-in-out forwards; }
+  .al-slide figcaption { top: 12px; bottom: auto; }
+}
+@keyframes al-pan { from { object-position: 0% 50%; transform: scale(1.08); } to { object-position: 100% 50%; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .al-slide { transition: none; } .al-slide.is-active img { animation: none; transform: none; } }
 .al-fv__body { padding: 28px 22px 40px; }
-.al-fv__lead { font-size: 13px; color: var(--al-sub); letter-spacing: .12em; }
-.al-fv__title { margin-top: 8px; font-size: 30px; line-height: 1.35; letter-spacing: .06em; }
+/* v2.2.380 エリア名を大きく */
+.al-fv__over { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; justify-content: flex-end; padding: 24px 20px 56px; color: #fff; pointer-events: none; background: linear-gradient(180deg, rgba(0,0,0,0) 30%, rgba(0,0,0,.55) 100%); }
+.al-fv__areaEn { margin: 0; font-family: "Outfit", sans-serif; font-weight: 700; font-size: clamp(40px, 12vw, 96px); line-height: .95; letter-spacing: .02em; color: rgba(255,255,255,.55); }
+.al-fv__catch { margin: 8px 0 0; font-family: "Zen Kaku Gothic New", sans-serif; font-weight: 900; font-size: 27px; line-height: 1.45; letter-spacing: .04em; text-shadow: 0 2px 12px rgba(0,0,0,.35); }
+.al-fv__catch span { display: block; }
+.al-fv__catch b { font-size: 1.2em; }
+.al-fv__copy { margin: 12px 0 0; font-size: 12px; line-height: 1.9; letter-spacing: .05em; text-shadow: 0 1px 6px rgba(0,0,0,.4); }
+@media (min-width: 900px) { .al-fv__over { padding: 40px 44px 64px; } .al-fv__catch { font-size: 40px; } .al-fv__copy { font-size: 14px; } }
+@media (max-width: 899px) { .al-fv__copy br { display: none; } }
+.al-sec__area { display: block; font-size: .8em; color: var(--al-cta); letter-spacing: .06em; margin-bottom: 2px; }
+.al-fv__title { margin-top: 14px; font-size: 20px; line-height: 1.35; letter-spacing: .06em; }
 .al-fv__title span { display: block; }
 .al-fv__title em { font-style: normal; color: var(--al-gold); font-size: 1.5em; margin-left: .15em; font-family: "Zen Kaku Gothic New", serif; }
 .al-fv__note { font-size: 11px; color: var(--al-sub); margin-top: 2px; }
@@ -79,7 +95,7 @@ p { margin: 0; }
   .al-fv { grid-template-columns: 1.25fr 1fr; min-height: calc(100vh - var(--al-head)); max-height: 820px; }
   .al-fv__photo { height: auto; max-height: none; }
   .al-fv__body { align-self: center; padding: 48px 56px; }
-  .al-fv__title { font-size: 46px; }
+  .al-fv__title { font-size: 26px; }
   .al-fv__statText { font-size: 20px; }
   .al-fv__statText b { font-size: 48px; }
   .al-fv__badge { top: auto; bottom: 28px; right: auto; left: calc(55.5% - 160px); width: 140px; padding: 10px; }
